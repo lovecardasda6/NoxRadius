@@ -1,0 +1,120 @@
+<?php
+
+declare(strict_types=1);
+
+session_start();
+
+require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/auth.php';
+
+$pass = 0;
+$fail = 0;
+
+function check(string $name, bool $ok): void
+{
+    global $pass, $fail;
+    if ($ok) {
+        $pass++;
+        echo "PASS: $name\n";
+    } else {
+        $fail++;
+        echo "FAIL: $name\n";
+    }
+}
+
+$root = dirname(__DIR__);
+
+$_SESSION['user_id'] = 1;
+$_SESSION['user'] = ['id' => 1, 'username' => 'admin', 'full_name' => 'Administrator', 'role' => 'admin'];
+
+check('sidebar partial exists', is_file($root . '/templates/partials/sidebar.php'));
+check('placeholder template exists', is_file($root . '/templates/placeholder.php'));
+
+$side = file_get_contents($root . '/templates/partials/sidebar.php');
+check('sidebar uses BASE_URL links', strpos($side, "BASE_URL . '/dashboard.php'") !== false);
+check('sidebar has Dashboard', strpos($side, 'Dashboard') !== false);
+check('sidebar has Main group', strpos($side, "'section' => 'Main'") !== false);
+check('sidebar has CRM group', strpos($side, "'section' => 'CRM'") !== false);
+check('sidebar has Networks group', strpos($side, "'section' => 'Networks'") !== false);
+check('sidebar has Ticket group', strpos($side, "'section' => 'Ticket'") !== false);
+check('sidebar has System group', strpos($side, "'section' => 'System'") !== false);
+check('sidebar has Masterfile', strpos($side, 'Masterfile') !== false);
+check('sidebar has Finance', strpos($side, 'Finance & Transactions') !== false);
+check('sidebar has Inventory', strpos($side, 'Inventory') !== false);
+check('sidebar has IP Pool', strpos($side, 'IP Pool') !== false);
+check('sidebar has NAS', strpos($side, "'NAS'") !== false);
+check('sidebar has OLT Management', strpos($side, 'OLT Management') !== false);
+check('sidebar has OLT after NAS', strpos($side, "'label' => 'NAS'") < strpos($side, "'label' => 'OLT Management'"));
+check('sidebar has Nodes', strpos($side, 'Nodes') !== false);
+check('sidebar has Topology Tree', strpos($side, 'Topology Tree') !== false);
+check('sidebar has Health Monitoring', strpos($side, 'Health Monitoring') !== false);
+check('sidebar has Subscribers', strpos($side, 'Subscribers') !== false);
+check('sidebar has Live Maps', strpos($side, 'Live Maps') !== false);
+check('sidebar has Internal', strpos($side, 'Internal') !== false);
+check('sidebar has Monitoring', strpos($side, 'Monitoring') !== false);
+check('sidebar has Branch', strpos($side, "'label' => 'Branch'") !== false);
+check('sidebar has Department', strpos($side, 'Department') !== false);
+check('sidebar has Employee', strpos($side, "'label' => 'Employee'") !== false);
+check('sidebar has Report Manager', strpos($side, 'Report Manager') !== false);
+check('sidebar has Audit Log', strpos($side, 'Audit Log') !== false);
+check('sidebar has Ticket New', strpos($side, "'label' => 'New'") !== false);
+check('sidebar has Ticket List', strpos($side, "'label' => 'List'") !== false);
+check('sidebar has Ticket Internal', strpos($side, "'label' => 'Internal'") !== false);
+check('sidebar has Ticket Escalated', strpos($side, "'label' => 'Escalated'") !== false);
+check('sidebar filters by permission', strpos($side, 'auth_can(') !== false);
+check('sidebar renders groups', strpos($side, 'nav-group') !== false);
+
+$placeholders = [
+    'pages/main/internal.php' => 'internal',
+    'pages/main/monitoring.php' => 'monitoring',
+    'pages/masterfile/index.php' => 'masterfile',
+    'pages/subscribers/index.php' => 'subscribers',
+    'pages/live-maps/index.php' => 'live-maps',
+    'pages/networks/ip-pool.php' => 'ip-pool',
+    'pages/networks/nas.php' => 'nas',
+    'pages/networks/olt-management.php' => 'olt-management',
+    'pages/networks/nodes.php' => 'nodes',
+    'pages/networks/topology-tree.php' => 'topology-tree',
+    'pages/networks/health-monitoring.php' => 'health-monitoring',
+    'pages/finance/index.php' => 'finance',
+    'pages/inventory/index.php' => 'inventory',
+    'pages/tickets/new.php' => 'ticket-new',
+    'pages/tickets/index.php' => 'ticket-list',
+    'pages/tickets/internal.php' => 'ticket-internal',
+    'pages/tickets/escalated.php' => 'ticket-escalated',
+    'pages/departments/index.php' => 'departments',
+    'pages/reports/index.php' => 'reports',
+];
+
+foreach ($placeholders as $file => $pageKey) {
+    $path = $root . '/' . $file;
+    check("placeholder exists: $file", is_file($path));
+    $content = file_get_contents($path);
+    check("placeholder activePage correct: $file", $content !== false && strpos($content, "'$pageKey'") !== false);
+    check("placeholder uses shared template: $file", $content !== false && strpos($content, 'templates/placeholder.php') !== false);
+}
+
+$dash = file_get_contents($root . '/dashboard.php');
+check('dashboard no longer defines local nav', strpos($dash, '$nav = [') === false);
+check('dashboard still sets activePage', strpos($dash, '$activePage = \'dashboard\'') !== false);
+
+$branches = file_get_contents($root . '/pages/branches/index.php');
+check('branches no longer defines local nav', strpos($branches, '$nav = [') === false);
+
+$employees = file_get_contents($root . '/pages/employees/index.php');
+check('employees no longer defines local nav', strpos($employees, '$nav = [') === false);
+
+$audit = file_get_contents($root . '/pages/audit/index.php');
+check('audit no longer defines local nav', strpos($audit, '$nav = [') === false);
+
+$dashJs = file_get_contents($root . '/assets/js/dashboard.js');
+check('dashboard.js handles nav groups', strpos($dashJs, 'initNavGroups') !== false);
+check('dashboard.js persists group state', strpos($dashJs, 'localStorage.setItem(key,') !== false);
+
+$css = file_get_contents($root . '/assets/css/dashboard.css');
+check('dashboard.css has nav-group styles', strpos($css, '.nav-group') !== false);
+check('dashboard.css has placeholder icon', strpos($css, '.placeholder-icon') !== false);
+
+echo "\nResult: $pass passed, $fail failed\n";
+exit($fail > 0 ? 1 : 0);

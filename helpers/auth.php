@@ -1,0 +1,104 @@
+<?php
+
+function auth_require(): void
+{
+    if (!auth_check()) {
+        header('Location: ' . BASE_URL . '/login.php');
+        exit;
+    }
+}
+
+function auth_require_role(string $role): void
+{
+    auth_require();
+
+    if (auth_user_role() !== $role) {
+        http_response_code(403);
+        exit('Forbidden');
+    }
+}
+
+function auth_require_any_role(array $roles): void
+{
+    auth_require();
+
+    if (!in_array(auth_user_role(), $roles, true)) {
+        http_response_code(403);
+        exit('Forbidden');
+    }
+}
+
+function auth_role_permissions(string $role): array
+{
+    $map = [
+        'admin' => ['*'],
+        'staff' => [
+            'branches.view', 'branches.manage',
+            'employees.view', 'employees.manage',
+            'audit.view',
+        ],
+        'viewer' => [
+            'branches.view',
+            'employees.view',
+        ],
+    ];
+
+    return $map[$role] ?? [];
+}
+
+function auth_can(string $permission): bool
+{
+    if (!auth_check()) {
+        return false;
+    }
+
+    $perms = auth_role_permissions((string) auth_user_role());
+
+    if (in_array('*', $perms, true)) {
+        return true;
+    }
+
+    return in_array($permission, $perms, true);
+}
+
+function auth_require_permission(string $permission): void
+{
+    auth_require();
+
+    if (!auth_can($permission)) {
+        http_response_code(403);
+        exit('Forbidden');
+    }
+}
+
+function auth_check(): bool
+{
+    return isset($_SESSION['user_id']) && !empty($_SESSION['user_id']);
+}
+
+function auth_user(): ?array
+{
+    return $_SESSION['user'] ?? null;
+}
+
+function auth_user_id(): ?int
+{
+    return $_SESSION['user_id'] ?? null;
+}
+
+function auth_user_role(): ?string
+{
+    return $_SESSION['user']['role'] ?? null;
+}
+
+function auth_login(array $user): void
+{
+    $_SESSION['user_id'] = $user['id'];
+    $_SESSION['user'] = $user;
+}
+
+function auth_logout(): void
+{
+    session_unset();
+    session_destroy();
+}
