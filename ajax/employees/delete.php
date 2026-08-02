@@ -15,19 +15,20 @@ auth_require_permission('employees.manage');
 csrf_require();
 
 $id = (int) ($_POST['id'] ?? 0);
+$remarks = trim((string) ($_POST['remarks'] ?? ''));
 
 if ($id <= 0) {
     json_response(false, 'Invalid employee ID.');
 }
 
 try {
-    $existing = db_fetch_one('SELECT * FROM employees WHERE id = :id', ['id' => $id]);
+    $existing = db_fetch_one('SELECT * FROM employees WHERE id = :id AND deleted_at IS NULL', ['id' => $id]);
 
     if ($existing === null) {
         json_response(false, 'Employee not found.');
     }
 
-    db_delete('employees', 'id = :id', ['id' => $id]);
+    soft_delete('employees', $id, $remarks);
     audit_log(
         'employees',
         'delete',

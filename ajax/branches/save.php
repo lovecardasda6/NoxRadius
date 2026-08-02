@@ -31,13 +31,13 @@ $data = [
 
 try {
     if ($id > 0) {
-        $existing = db_fetch_one('SELECT * FROM branches WHERE id = :id', ['id' => $id]);
+        $existing = db_fetch_one('SELECT * FROM branches WHERE id = :id AND deleted_at IS NULL', ['id' => $id]);
 
         if ($existing === null) {
             json_response(false, 'Branch not found.');
         }
 
-        db_update('branches', $data, 'id = :id', ['id' => $id]);
+        db_update('branches', audit_update_columns($data), 'id = :id', ['id' => $id]);
 
         $new = db_fetch_one('SELECT * FROM branches WHERE id = :id', ['id' => $id]);
         audit_log('branches', 'update', 'Updated branch ' . $new['name'], audit_encode($existing), audit_encode($new));
@@ -45,7 +45,7 @@ try {
         json_response(true, 'Branch updated successfully.', ['id' => $id]);
     }
 
-    $newId = db_insert('branches', $data);
+    $newId = db_insert('branches', audit_add_columns($data));
     $new = db_fetch_one('SELECT * FROM branches WHERE id = :id', ['id' => $newId]);
     audit_log('branches', 'add', 'Added branch ' . $new['name'], null, audit_encode($new));
 

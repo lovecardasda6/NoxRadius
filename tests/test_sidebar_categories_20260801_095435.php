@@ -39,7 +39,10 @@ check('sidebar has CRM group', strpos($side, "'section' => 'CRM'") !== false);
 check('sidebar has Networks group', strpos($side, "'section' => 'Networks'") !== false);
 check('sidebar has Ticket group', strpos($side, "'section' => 'Ticket'") !== false);
 check('sidebar has System group', strpos($side, "'section' => 'System'") !== false);
-check('sidebar has Masterfile', strpos($side, 'Masterfile') !== false);
+check('sidebar has Masterfile group', strpos($side, "'section' => 'Masterfile'") !== false);
+check('sidebar has Items and Services', strpos($side, 'Items and Services') !== false);
+check('sidebar has Supplier', strpos($side, "'label' => 'Supplier'") !== false);
+check('sidebar has Supplier before Items', strpos($side, "'label' => 'Supplier'") < strpos($side, "'label' => 'Items and Services'"));
 check('sidebar has Finance', strpos($side, 'Finance & Transactions') !== false);
 check('sidebar has Inventory', strpos($side, 'Inventory') !== false);
 check('sidebar has IP Pool', strpos($side, 'IP Pool') !== false);
@@ -48,6 +51,8 @@ check('sidebar has OLT Management', strpos($side, 'OLT Management') !== false);
 check('sidebar has OLT after NAS', strpos($side, "'label' => 'NAS'") < strpos($side, "'label' => 'OLT Management'"));
 check('sidebar has Nodes', strpos($side, 'Nodes') !== false);
 check('sidebar has Topology Tree', strpos($side, 'Topology Tree') !== false);
+check('sidebar has Live Map', strpos($side, "'label' => 'Live Map'") !== false);
+check('sidebar has Live Map after Topology', strpos($side, "'label' => 'Topology Tree'") < strpos($side, "'label' => 'Live Map'"));
 check('sidebar has Health Monitoring', strpos($side, 'Health Monitoring') !== false);
 check('sidebar has Subscribers', strpos($side, 'Subscribers') !== false);
 check('sidebar has Live Maps', strpos($side, 'Live Maps') !== false);
@@ -69,12 +74,12 @@ $placeholders = [
     'pages/main/internal.php' => 'internal',
     'pages/main/monitoring.php' => 'monitoring',
     'pages/masterfile/index.php' => 'masterfile',
+    'pages/items/index.php' => 'items-services',
+    'pages/suppliers/index.php' => 'supplier',
     'pages/subscribers/index.php' => 'subscribers',
     'pages/live-maps/index.php' => 'live-maps',
     'pages/networks/ip-pool.php' => 'ip-pool',
-    'pages/networks/nas.php' => 'nas',
     'pages/networks/olt-management.php' => 'olt-management',
-    'pages/networks/nodes.php' => 'nodes',
     'pages/networks/topology-tree.php' => 'topology-tree',
     'pages/networks/health-monitoring.php' => 'health-monitoring',
     'pages/finance/index.php' => 'finance',

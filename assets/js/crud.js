@@ -3,6 +3,16 @@
 
   var CRUD = {};
 
+  CRUD.escHtml = function (str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  };
+
   CRUD.initTable = function (selector) {
     if (typeof $.fn.DataTable === "undefined") return null;
 
@@ -45,6 +55,25 @@
       confirmButtonText: "Yes, delete"
     }).then(function (result) {
       callback(result.isConfirmed);
+    });
+  };
+
+  CRUD.confirmDelete = function (message, callback) {
+    if (typeof Swal === "undefined") return callback(false);
+    Swal.fire({
+      title: "Are you sure?",
+      text: message,
+      icon: "warning",
+      input: "text",
+      inputPlaceholder: "Reason (optional)",
+      inputAttributes: { maxlength: 255 },
+      showCancelButton: true,
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#6b7280",
+      confirmButtonText: "Yes, delete"
+    }).then(function (result) {
+      if (!result.isConfirmed) return callback(false);
+      callback(true, result.value || "");
     });
   };
 
@@ -113,9 +142,9 @@
     $(".btn-delete").off("click").on("click", function () {
       var id = $(this).data("id");
       var name = $(this).data("name");
-      CRUD.confirm("Delete branch \"" + name + "\"?", function (ok) {
+      CRUD.confirmDelete("Delete branch \"" + name + "\"?", function (ok, remarks) {
         if (!ok) return;
-        crudPost("../../ajax/branches/delete.php", { id: id, csrf_token: global.NX_CSRF }, "Branch deleted!", "Failed to delete branch.");
+        crudPost("../../ajax/branches/delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "Branch deleted!", "Failed to delete branch.");
       });
     });
   };
@@ -168,9 +197,9 @@
     $(".btn-delete").off("click").on("click", function () {
       var id = $(this).data("id");
       var name = $(this).data("name");
-      CRUD.confirm("Delete employee \"" + name + "\"?", function (ok) {
+      CRUD.confirmDelete("Delete employee \"" + name + "\"?", function (ok, remarks) {
         if (!ok) return;
-        crudPost("../../ajax/employees/delete.php", { id: id, csrf_token: global.NX_CSRF }, "Employee deleted!", "Failed to delete employee.");
+        crudPost("../../ajax/employees/delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "Employee deleted!", "Failed to delete employee.");
       });
     });
   };
@@ -195,6 +224,205 @@
       $("#prevRecord").text(prev);
       $("#newRecord").text(next);
       $("#recordModal").modal("show");
+    });
+  };
+
+  CRUD.initNodes = function () {
+    CRUD.initTable("#nodesTable");
+
+    var parentSearchEl = $("#parent_search");
+    var parentDatalist = $("#parentDatalist");
+    var parentIdInput = $("#parent_id");
+    var parentCurrent = $("#parentCurrent");
+    var clearParent = $("#clearParent");
+    var searchTimer = null;
+    var parentMap = {};
+
+    function setParent(id, name) {
+      parentIdInput.val(id ? String(id) : "");
+      parentSearchEl.val(name || "");
+      if (id) {
+        parentCurrent.html('<i class="bi bi-link-45deg"></i> Parent: <strong>' + CRUD.escHtml(name) + '</strong> <a href="javascript:void(0)" id="clearParent">Clear</a>');
+        parentSearchEl.addClass("is-valid");
+      } else {
+        parentCurrent.html("No parent selected. <a href=\"javascript:void(0)\" id=\"clearParent\" class=\"d-none\">Clear</a>");
+        parentSearchEl.removeClass("is-valid");
+      }
+      bindClearParent();
+    }
+
+    function bindClearParent() {
+      $("#clearParent").off("click").on("click", function () {
+        setParent("", "");
+      });
+    }
+
+    function resolveParent(term) {
+      var key = term.toLowerCase().trim();
+      var match = parentMap[key];
+      if (match) {
+        setParent(String(match.id), match.name);
+      } else {
+        parentIdInput.val("");
+        parentSearchEl.removeClass("is-valid");
+      }
+    }
+
+    function parentSearch(term) {
+      $.getJSON("../../ajax/networks/search_nodes.php", { term: term }, function (data) {
+        parentMap = {};
+        parentDatalist.empty();
+        (data || []).forEach(function (item) {
+          parentMap[item.name.toLowerCase()] = item;
+          $('<option value="' + CRUD.escHtml(item.name) + '">' + CRUD.escHtml(item.type) + (parseInt(item.is_active, 10) === 1 ? "" : " (inactive)") + "</option>").appendTo(parentDatalist);
+        });
+      });
+    }
+
+    parentSearchEl.off("input").on("input", function () {
+      var term = $(this).val();
+      clearTimeout(searchTimer);
+      if (term === "") {
+        parentIdInput.val("");
+        parentSearchEl.removeClass("is-valid");
+        return;
+      }
+      searchTimer = setTimeout(function () {
+        parentSearch(term);
+      }, 300);
+    });
+
+    parentSearchEl.off("change").on("change", function () {
+      resolveParent($(this).val());
+    });
+
+    function syncColorHex() {
+      var color = $("#line_color").val() || "#2563eb";
+      $("#line_color_hex").val(color);
+    }
+
+    $("#line_color").off("input").on("input", syncColorHex);
+    $("#line_color_hex").off("input").on("input", function () {
+      var val = $(this).val();
+      if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+        $("#line_color").val(val);
+      }
+    });
+
+    $("#btnAutoLocate").off("click").on("click", function () {
+      if (!navigator.geolocation) {
+        CRUD.toast("error", "Geolocation is not supported by this browser.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          $("#latitude").val(pos.coords.latitude.toFixed(7));
+          $("#longitude").val(pos.coords.longitude.toFixed(7));
+          CRUD.toast("success", "Coordinates set.");
+        },
+        function () {
+          CRUD.toast("error", "Unable to get your location. Check browser permissions.");
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    $(".btn-edit").off("click").on("click", function () {
+      var row = $(this).closest("tr");
+
+      $("#nodeModalTitle").text("Edit Node");
+      $("#nodeId").val(row.data("id"));
+      $("#name").val(row.data("name"));
+      $("#type").val(row.data("type"));
+      setParent(row.data("parent-id"), row.data("parent-name"));
+      $("#ports").val(row.data("ports") !== "" ? row.data("ports") : "");
+      $("#latitude").val(row.data("lat"));
+      $("#longitude").val(row.data("lng"));
+      $("#coverage_m").val(row.data("coverage") !== "" ? row.data("coverage") : "");
+      $("#line_color").val(row.data("color") || "#2563eb");
+      $("#line_color_hex").val(row.data("color") || "#2563eb");
+      $("#note").val(row.data("note"));
+      $("#is_active").prop("checked", parseInt(row.data("active"), 10) === 1);
+      $("#nodeModal").modal("show");
+    });
+
+    $("#addNodeBtn").off("click").on("click", function () {
+      $("#nodeModalTitle").text("Add Node");
+      $("#nodeForm")[0].reset();
+      $("#nodeId").val("");
+      $("#line_color").val("#2563eb");
+      $("#line_color_hex").val("#2563eb");
+      $("#is_active").prop("checked", true);
+      setParent("", "");
+    });
+
+    $("#nodeForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var data = $(this).serialize();
+      crudPost("../../ajax/networks/save.php", data, "Node saved!", "Failed to save node.");
+    });
+
+    $(".btn-delete").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("name");
+      CRUD.confirmDelete("Delete node \"" + name + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/networks/delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "Node deleted!", "Failed to delete node.");
+      });
+    });
+  };
+
+  CRUD.initNas = function () {
+    CRUD.initTable("#nasTable");
+
+    $("#toggleSecret").off("click").on("click", function () {
+      var input = $("#secret");
+      var icon = $(this).find("i");
+      if (input.attr("type") === "password") {
+        input.attr("type", "text");
+        icon.removeClass("bi-eye").addClass("bi-eye-slash");
+      } else {
+        input.attr("type", "password");
+        icon.removeClass("bi-eye-slash").addClass("bi-eye");
+      }
+    });
+
+    $(".btn-edit").off("click").on("click", function () {
+      var row = $(this).closest("tr");
+
+      $("#nasModalTitle").text("Edit NAS");
+      $("#nasId").val(row.data("id"));
+      $("#nasname").val(row.data("nasname"));
+      $("#shortname").val(row.data("shortname"));
+      $("#type").val(row.data("type") || "other");
+      $("#ports").val(row.data("ports") !== "" ? row.data("ports") : "");
+      $("#secret").val(row.data("secret"));
+      $("#server").val(row.data("server"));
+      $("#community").val(row.data("community"));
+      $("#description").val(row.data("description"));
+      $("#nasModal").modal("show");
+    });
+
+    $("#addNasBtn").off("click").on("click", function () {
+      $("#nasModalTitle").text("Add NAS");
+      $("#nasForm")[0].reset();
+      $("#nasId").val("");
+      $("#type").val("other");
+    });
+
+    $("#nasForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var data = $(this).serialize();
+      crudPost("../../ajax/networks/save_nas.php", data, "NAS saved!", "Failed to save NAS.");
+    });
+
+    $(".btn-delete").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("name");
+      CRUD.confirmDelete("Delete NAS \"" + name + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/networks/delete_nas.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "NAS deleted!", "Failed to delete NAS.");
+      });
     });
   };
 

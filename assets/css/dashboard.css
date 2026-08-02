@@ -449,6 +449,20 @@ a {
   color: var(--nx-primary);
 }
 
+.color-swatch {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--nx-radius);
+  border: 1px solid var(--nx-border);
+  vertical-align: middle;
+}
+
+/* ===== Parent node autocomplete (datalist) ===== */
+.autocomplete-wrap {
+  position: relative;
+}
+
 /* ===== DataTables overrides ===== */
 .dataTables_wrapper .dataTables_filter input {
   border: 1px solid var(--nx-border);

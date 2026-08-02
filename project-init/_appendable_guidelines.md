@@ -238,6 +238,47 @@ After implementation and before marking complete, create all required documentat
 - Hide management buttons (`Add`, `Edit`, `Delete`) when the user only has `.view` permission.
 - Role changes require an admin account.
 
+---
+
+## 17. Record Audit Columns & Soft Delete
+
+### Purpose
+- Business records (suppliers, items, tickets, subscribers, inventory, NAS, nodes, branches, employees, etc.) MUST track who created/updated/deleted them and when, and MUST support **soft delete** instead of permanent deletion.
+
+### Required Columns
+Every business table MUST include these columns:
+
+| Column | Type | Purpose |
+| --- | --- | --- |
+| `created_by` | INT UNSIGNED NULL | ID of the user who created the record |
+| `updated_by` | INT UNSIGNED NULL | ID of the user who last updated the record |
+| `created_at` | DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP | When the record was created |
+| `updated_at` | DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP | When the record was last updated |
+| `deleted_by` | INT UNSIGNED NULL | ID of the user who soft-deleted the record (NULL = not deleted) |
+| `deleted_at` | DATETIME NULL | When the record was soft-deleted (NULL = not deleted) |
+| `deleted_remarks` | VARCHAR(255) NULL | Optional reason/remarks for the deletion |
+
+### Soft Delete Rules
+- **Never permanently delete a business record.** Use soft delete: set `deleted_at`, `deleted_by`, and optionally `deleted_remarks` instead of calling `db_delete`.
+- Soft-deleted records MUST be excluded from default list queries (e.g., `WHERE deleted_at IS NULL`).
+- The UI may offer a filter/tab to view deleted records, and optionally restore them (restore = clear `deleted_at`/`deleted_by`/`deleted_remarks`).
+- "Delete" buttons in the UI perform a soft delete and record an audit entry with action `delete`.
+- Restoring a record MUST record an audit entry with action `update` (or `restore` if introduced later) showing the before/after state.
+- The audit trail in `audit_logs` (Section 15) remains the permanent append-only history; the `deleted_*` columns complement it at the row level.
+- Foreign key references from child records to a soft-deleted parent remain valid (parent is not removed), preserving referential integrity.
+
+### Insert/Update Rules
+- On **insert**: set `created_by` and `created_at` (created_at defaults automatically). Do NOT set `updated_by` on insert unless the record is immediately updated.
+- On **update**: set `updated_by` to the current user id; `updated_at` updates automatically via `ON UPDATE CURRENT_TIMESTAMP`.
+- All CRUD AJAX endpoints MUST capture the current user id from the session (`$_SESSION['user_id']`) and persist the appropriate audit column.
+
+### Implementation Notes
+- Add a new migration for any existing table that needs these columns; do not edit old migrations (Section 2).
+- Use a `NULL deleted_at` check for "active" records in queries.
+- When writing new migrations, always include these columns for new business tables.
+
+---
+
 ## Changelog
 
 | Date | Added By | Section | Summary |
@@ -253,3 +294,4 @@ After implementation and before marking complete, create all required documentat
 | 2026-08-01 | User request | 13. DataTables | Added incremental row number column convention for all DataTables |
 | 2026-08-01 | User request | 15. Audit Log Rules | Added audit_log requirements (action add/update/delete, description, prev/new record, user, timestamp) |
 | 2026-08-01 | User request | 16. Authorization & Roles | Added role-based access control and permission map (admin/staff/viewer) |
+| 2026-08-01 | User request | 17. Record Audit Columns & Soft Delete | Added created_by/updated_by/created_at/updated_at/deleted_by/deleted_at/deleted_remarks columns and soft-delete rule for all business records |

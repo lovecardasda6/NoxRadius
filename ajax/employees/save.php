@@ -44,13 +44,13 @@ $data = [
 
 try {
     if ($id > 0) {
-        $existing = db_fetch_one('SELECT * FROM employees WHERE id = :id', ['id' => $id]);
+        $existing = db_fetch_one('SELECT * FROM employees WHERE id = :id AND deleted_at IS NULL', ['id' => $id]);
 
         if ($existing === null) {
             json_response(false, 'Employee not found.');
         }
 
-        db_update('employees', $data, 'id = :id', ['id' => $id]);
+        db_update('employees', audit_update_columns($data), 'id = :id', ['id' => $id]);
 
         $new = db_fetch_one('SELECT * FROM employees WHERE id = :id', ['id' => $id]);
         audit_log(
@@ -64,7 +64,7 @@ try {
         json_response(true, 'Employee updated successfully.', ['id' => $id]);
     }
 
-    $newId = db_insert('employees', $data);
+    $newId = db_insert('employees', audit_add_columns($data));
     $new = db_fetch_one('SELECT * FROM employees WHERE id = :id', ['id' => $newId]);
     audit_log(
         'employees',

@@ -13,7 +13,7 @@ auth_require_permission('branches.view');
 
 $canManage = auth_can('branches.manage');
 
-$branches = db_fetch_all('SELECT id, name, code, address, city, status FROM branches ORDER BY name');
+$branches = db_fetch_all('SELECT id, name, code, address, city, status FROM branches WHERE deleted_at IS NULL ORDER BY name');
 $pageTitle = 'Branches';
 $activePage = 'branches';
 ?>

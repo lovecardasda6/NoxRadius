@@ -18,9 +18,10 @@ $employees = db_fetch_all(
             b.id AS branch_id, b.name AS branch_name
      FROM employees e
      LEFT JOIN branches b ON b.id = e.branch_id
+     WHERE e.deleted_at IS NULL
      ORDER BY e.last_name, e.first_name'
 );
-$branches = db_fetch_all('SELECT id, name FROM branches WHERE status = "active" ORDER BY name');
+$branches = db_fetch_all('SELECT id, name FROM branches WHERE status = "active" AND deleted_at IS NULL ORDER BY name');
 
 $pageTitle = 'Employees';
 $activePage = 'employees';
