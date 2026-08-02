@@ -37,11 +37,13 @@ function auth_role_permissions(string $role): array
             'employees.view', 'employees.manage',
             'networks.view', 'networks.manage',
             'audit.view',
+            'sms_gateway.view', 'sms_gateway.manage',
         ],
         'viewer' => [
             'branches.view',
             'employees.view',
             'networks.view',
+            'sms_gateway.view',
         ],
     ];
 

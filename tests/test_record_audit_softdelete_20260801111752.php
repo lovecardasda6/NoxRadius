@@ -51,8 +51,9 @@ check('helpers/audit.php has audit_created_by', function_exists('audit_created_b
 check('audit_add_columns sets created_by', (audit_add_columns(['name' => 'x'])['created_by'] ?? null) === 1);
 check('audit_update_columns sets updated_by', (audit_update_columns(['name' => 'x'])['updated_by'] ?? null) === 1);
 
-db_query('DELETE FROM branches');
-db_query('DELETE FROM audit_logs');
+db_query('START TRANSACTION');
+
+$baseVisibleCount = count(db_fetch_all('SELECT id FROM branches WHERE deleted_at IS NULL'));
 
 $id = db_insert('branches', audit_add_columns([
     'name' => 'Soft Delete Branch',
@@ -82,7 +83,7 @@ check('deleted_by set', (int) $row['deleted_by'] === 1);
 check('deleted_remarks set', $row['deleted_remarks'] === 'Test remarks');
 
 $visible = db_fetch_all('SELECT id FROM branches WHERE deleted_at IS NULL');
-check('soft-deleted record hidden from list', count($visible) === 0);
+check('soft-deleted record hidden from list', count($visible) === $baseVisibleCount);
 
 $secondDelete = soft_delete('branches', $id, 'again');
 check('soft_delete ignores already deleted', (int) $secondDelete === 0);
@@ -90,8 +91,7 @@ check('soft_delete ignores already deleted', (int) $secondDelete === 0);
 $row = db_fetch_one('SELECT * FROM branches WHERE id = :id', ['id' => $id]);
 check('record still exists in table', $row !== null);
 
-db_query('DELETE FROM branches');
-db_query('DELETE FROM audit_logs');
+db_query('ROLLBACK');
 
 $branchPage = file_get_contents('C:/laragon/www/NoxRadius/pages/branches/index.php');
 check('branches page filters deleted_at IS NULL', strpos($branchPage, 'deleted_at IS NULL') !== false);

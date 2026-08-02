@@ -34,6 +34,7 @@ $sidebarNav = [
         ['page' => 'ticket-escalated', 'label' => 'Escalated', 'href' => BASE_URL . '/pages/tickets/escalated.php', 'icon' => 'bi bi-arrow-up-circle'],
     ]],
     ['section' => 'System', 'icon' => 'bi bi-gear-fill', 'items' => [
+        ['page' => 'sms-gateway', 'label' => 'SMS Gateway', 'href' => BASE_URL . '/pages/sms-gateway/index.php', 'icon' => 'bi bi-chat-dots', 'permission' => 'sms_gateway.view'],
         ['page' => 'branches', 'label' => 'Branch', 'href' => BASE_URL . '/pages/branches/index.php', 'icon' => 'bi bi-building', 'permission' => 'branches.view'],
         ['page' => 'departments', 'label' => 'Department', 'href' => BASE_URL . '/pages/departments/index.php', 'icon' => 'bi bi-diagram-3', 'permission' => null],
         ['page' => 'employees', 'label' => 'Employee', 'href' => BASE_URL . '/pages/employees/index.php', 'icon' => 'bi bi-person-badge', 'permission' => 'employees.view'],

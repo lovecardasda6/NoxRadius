@@ -24,7 +24,8 @@
         search: "Search:",
         info: "Showing _START_ to _END_ of _TOTAL_ records",
         infoEmpty: "Showing 0 to 0 of 0 records",
-        infoFiltered: "(filtered from _MAX_ total records)"
+        infoFiltered: "(filtered from _MAX_ total records)",
+        zeroRecords: "No records found."
       },
       columnDefs: [{ orderable: false, targets: [0] }],
       drawCallback: function () {
@@ -423,6 +424,176 @@
         if (!ok) return;
         crudPost("../../ajax/networks/delete_nas.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "NAS deleted!", "Failed to delete NAS.");
       });
+    });
+  };
+
+  CRUD.initSmsGateway = function () {
+    CRUD.initTable("#smsLogTable");
+    CRUD.initTable("#smsTemplateTable");
+
+    var sendBtn = $("#smsSendSubmitBtn");
+    var configBtn = $("#smsConfigSaveBtn");
+
+    $("#toggleAuthToken").off("click").on("click", function () {
+      var input = $("#auth_token");
+      var icon = $(this).find("i");
+      if (input.attr("type") === "password") {
+        input.attr("type", "text");
+        icon.removeClass("bi-eye").addClass("bi-eye-slash");
+      } else {
+        input.attr("type", "password");
+        icon.removeClass("bi-eye-slash").addClass("bi-eye");
+      }
+    });
+
+    $("#message").off("input").on("input", function () {
+      var len = $(this).val().length;
+      $("#messageCount").text(len + " / 160");
+      $("#messageCount").toggleClass("text-danger", len > 160);
+    });
+
+    function countRecipients(value) {
+      var text = String(value || "").replace(/,|;/g, "\n");
+      var parts = text.split(/\r\n|\r|\n/);
+      var n = 0;
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].trim() !== "") n++;
+      }
+      return n;
+    }
+
+    $("#recipients").off("input").on("input", function () {
+      var n = countRecipients($(this).val());
+      $("#recipientsCount").text(n + (n === 1 ? " recipient" : " recipients"));
+    });
+
+    $("#templateSelect").off("change").on("change", function () {
+      var body = $("#templateSelect option:selected").data("body") || "";
+      $("#message").val(body).trigger("input");
+    });
+
+    $(".btn-use-template").off("click").on("click", function () {
+      $("#message").val($(this).data("body") || "").trigger("input");
+      CRUD.toast("success", "Template loaded.");
+    });
+
+    $("#template_body").off("input").on("input", function () {
+      var len = $(this).val().length;
+      $("#templateBodyCount").text(len + " / 160");
+      $("#templateBodyCount").toggleClass("text-danger", len > 160);
+    });
+
+    $("#addTemplateBtn").off("click").on("click", function () {
+      $("#smsTemplateModalTitle").text("Add Template");
+      $("#smsTemplateForm")[0].reset();
+      $("#templateId").val("");
+      $("#template_active").prop("checked", true);
+      $("#templateBodyCount").text("0 / 160").removeClass("text-danger");
+    });
+
+    $(".btn-edit").off("click").on("click", function () {
+      $("#smsTemplateModalTitle").text("Edit Template");
+      $("#templateId").val($(this).data("id"));
+      $("#template_name").val($(this).data("name"));
+      $("#template_body").val($(this).data("body") || "");
+      $("#template_active").prop("checked", parseInt($(this).data("active"), 10) === 1);
+      var len = String($(this).data("body") || "").length;
+      $("#templateBodyCount").text(len + " / 160").removeClass("text-danger");
+      $("#smsTemplateModal").modal("show");
+    });
+
+    $("#smsTemplateForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      crudPost("../../ajax/sms-gateway/template_save.php", $(this).serialize(), "Template saved!", "Failed to save template.");
+    });
+
+    $(".btn-delete").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("name");
+      CRUD.confirmDelete("Delete SMS template \"" + name + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/sms-gateway/template_delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "Template deleted!", "Failed to delete template.");
+      });
+    });
+
+    $("#smsConfigForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      if (configBtn.length) {
+        configBtn.prop("disabled", true);
+      }
+      $.ajax({
+        url: "../../ajax/sms-gateway/config_save.php",
+        method: "POST",
+        data: $(this).serialize(),
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Configuration saved!");
+            setTimeout(function () { location.reload(); }, 700);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to save configuration.");
+            if (configBtn.length) {
+              configBtn.prop("disabled", false);
+            }
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to save configuration.");
+          if (configBtn.length) {
+            configBtn.prop("disabled", false);
+          }
+        });
+    });
+
+    $("#smsSendForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      if (sendBtn.length) {
+        sendBtn.prop("disabled", true);
+      }
+      $.ajax({
+        url: "../../ajax/sms-gateway/send.php",
+        method: "POST",
+        data: $(this).serialize(),
+        dataType: "json"
+      })
+      .done(function (res) {
+        if (res && res.success) {
+          if (res.failed > 0) {
+            CRUD.toast("warning", res.message || "Some SMS messages failed.");
+          } else {
+            CRUD.toast("success", res.message || "SMS sent!");
+          }
+          setTimeout(function () { location.reload(); }, 900);
+        } else {
+          CRUD.toast("error", (res && res.message) || "Failed to send SMS.");
+          if (sendBtn.length) {
+            sendBtn.prop("disabled", false);
+          }
+        }
+      })
+        .fail(function () {
+          CRUD.toast("error", "Failed to send SMS.");
+          if (sendBtn.length) {
+            sendBtn.prop("disabled", false);
+          }
+        });
+    });
+
+    $(".btn-view").off("click").on("click", function () {
+      $("#smsDetailRecipient").text($(this).data("recipient"));
+
+      var status = $(this).data("status");
+      var statusEl = $("#smsDetailStatus");
+      statusEl.empty();
+      var badge = $('<span class="badge"></span>');
+      badge.addClass(status === "sent" ? "bg-success" : "bg-danger").text(status);
+      statusEl.append(badge);
+
+      $("#smsDetailMessage").text($(this).data("message") || "— no message —");
+      $("#smsDetailResponse").text($(this).data("response") || "— no response —");
+      $("#smsDetailError").text($(this).data("error") || "— no error —");
+      $("#smsDetailsModal").modal("show");
     });
   };
 
