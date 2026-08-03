@@ -22,7 +22,7 @@ $nodes = db_fetch_all(
      ORDER BY n.name'
 );
 
-$nodeTypes = ['OLT', 'ONU', 'Router', 'Switch', 'Splitter', 'Access Point', 'Server', 'Tower', 'Repeater', 'Gateway', 'Other'];
+$nodeTypes = ['NAP', 'OLT', 'ONU', 'Router', 'Switch', 'Splitter', 'Access Point', 'Server', 'Tower', 'Repeater', 'Gateway', 'Other'];
 
 $pageTitle = 'Nodes';
 $activePage = 'nodes';

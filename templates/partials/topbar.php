@@ -2,7 +2,8 @@
 
 $pageTitle = $pageTitle ?? 'Dashboard';
 $user = auth_user();
-$fullName = ($user['full_name'] ?? '') !== '' ? $user['full_name'] : ($user['username'] ?? '');
+$userName = ($user['full_name'] ?? '') !== '' ? $user['full_name'] : ($user['username'] ?? '');
+$topbarName = $topbarName ?? $userName;
 ?>
 <header class="topbar">
     <button class="icon-btn d-lg-none" id="sidebarToggle" type="button" aria-label="Toggle sidebar">
@@ -11,7 +12,7 @@ $fullName = ($user['full_name'] ?? '') !== '' ? $user['full_name'] : ($user['use
     <h1 class="page-title"><?= htmlspecialchars($pageTitle) ?></h1>
     <div class="ms-auto d-flex align-items-center gap-2">
         <span class="text-muted-c small d-none d-md-inline" id="topbarClock"></span>
-        <span class="user-chip"><i class="bi bi-person-circle"></i> <?= htmlspecialchars($fullName) ?></span>
+        <span class="user-chip"><i class="bi bi-person-circle"></i> <?= htmlspecialchars($topbarName) ?></span>
         <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle theme">
             <i class="bi bi-moon-stars-fill"></i>
         </button>

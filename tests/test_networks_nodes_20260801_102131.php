@@ -42,7 +42,9 @@ check('networks.manage denied for viewer', !auth_can('networks.manage'));
 
 $_SESSION['user']['role'] = 'admin';
 
-db_query('DELETE FROM nodes');
+db_query('START TRANSACTION');
+
+$baseCount = db_fetch_one('SELECT COUNT(*) AS c FROM nodes')['c'];
 
 $id1 = db_insert('nodes', [
     'parent_id' => null,
@@ -95,7 +97,7 @@ $del = db_fetch_one('SELECT * FROM audit_logs WHERE module = "nodes" AND action 
 check('audit node delete logged', $del !== null);
 
 $count = db_fetch_one('SELECT COUNT(*) AS c FROM nodes')['c'];
-check('nodes cleaned up', (int) $count === 0);
+check('nodes cleaned up', (int) $count === (int) $baseCount);
 
 $page = file_get_contents('C:/laragon/www/NoxRadius/pages/networks/nodes.php');
 check('page has auth_require_permission', strpos($page, "auth_require_permission('networks.view')") !== false);
@@ -151,6 +153,8 @@ check('css has autocomplete-wrap', strpos($css, '.autocomplete-wrap') !== false)
 
 $sidebar = file_get_contents('C:/laragon/www/NoxRadius/templates/partials/sidebar.php');
 check('sidebar gates nodes by permission', strpos($sidebar, "'page' => 'nodes'") !== false && strpos($sidebar, "'permission' => 'networks.view'") !== false);
+
+db_query('ROLLBACK');
 
 echo "\nResult: $pass passed, $fail failed\n";
 exit($fail > 0 ? 1 : 0);

@@ -13,7 +13,7 @@ $sidebarNav = [
         ['page' => 'items-services', 'label' => 'Items and Services', 'href' => BASE_URL . '/pages/items/index.php', 'icon' => 'bi bi-box-seam'],
     ]],
     ['section' => 'CRM', 'icon' => 'bi bi-people-fill', 'items' => [
-        ['page' => 'subscribers', 'label' => 'Subscribers', 'href' => BASE_URL . '/pages/subscribers/index.php', 'icon' => 'bi bi-person-badge'],
+        ['page' => 'subscribers', 'label' => 'Subscribers', 'href' => BASE_URL . '/pages/subscribers/index.php', 'icon' => 'bi bi-person-badge', 'permission' => 'subscribers.view'],
         ['page' => 'live-maps', 'label' => 'Live Maps', 'href' => BASE_URL . '/pages/live-maps/index.php', 'icon' => 'bi bi-geo-alt'],
     ]],
     ['section' => 'Networks', 'icon' => 'bi bi-hdd-network-fill', 'items' => [

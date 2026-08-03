@@ -1,0 +1,730 @@
+<?php
+
+declare(strict_types=1);
+
+session_start();
+
+require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../helpers/auth.php';
+require_once __DIR__ . '/../../helpers/csrf.php';
+require_once __DIR__ . '/../../helpers/subscribers.php';
+
+auth_require_permission('subscribers.view');
+
+$id = (int) ($_GET['id'] ?? 0);
+
+$s = db_fetch_one(
+    'SELECT s.*, b.name AS branch_name, p.name AS plan_name, n.name AS node_name, n.type AS node_type
+     FROM subscribers s
+     LEFT JOIN branches b ON b.id = s.branch_id AND b.deleted_at IS NULL
+     LEFT JOIN internet_plans p ON p.id = s.plan_id
+     LEFT JOIN nodes n ON n.id = s.node_id AND n.deleted_at IS NULL
+     WHERE s.id = :id AND s.deleted_at IS NULL',
+    ['id' => $id]
+);
+
+if ($s === null) {
+    header('Location: index.php');
+    exit;
+}
+
+$pageTitle = 'Subscriber Profile';
+$activePage = 'subscribers';
+
+$fullName = subscriber_full_name($s);
+$topbarName = $fullName;
+$canManage = auth_can('subscribers.manage');
+$ro = $canManage ? '' : ' readonly';
+$dis = $canManage ? '' : ' disabled';
+$accountId = 100000 + (int) $s['id'];
+$gps = '';
+if ($s['latitude'] !== null && $s['longitude'] !== null) {
+    $gps = rtrim(rtrim((string) $s['latitude'], '0'), '.') . ', ' . rtrim(rtrim((string) $s['longitude'], '0'), '.');
+}
+
+$badge = match ($s['status']) {
+    'active' => 'success',
+    'suspended' => 'warning',
+    'disconnected' => 'danger',
+    default => 'secondary',
+};
+
+$mapHref = '';
+if ($s['latitude'] !== null && $s['longitude'] !== null) {
+    $mapHref = BASE_URL . '/pages/live-maps/index.php?focus_lat=' . rawurlencode((string) $s['latitude'])
+        . '&focus_lng=' . rawurlencode((string) $s['longitude'])
+        . '&focus_name=' . rawurlencode($fullName);
+}
+
+$timeline = db_fetch_all(
+    'SELECT id, username, action, description, created_at
+     FROM audit_logs
+     WHERE module = "subscribers" AND description LIKE :p
+     ORDER BY id DESC LIMIT 50',
+    ['p' => '%' . $fullName . '%']
+);
+
+$plans = db_fetch_all('SELECT id, name FROM internet_plans WHERE deleted_at IS NULL ORDER BY name');
+
+$napNodes = db_fetch_all(
+    'SELECT id, name, type FROM nodes
+     WHERE deleted_at IS NULL AND type IN ("NAP", "Access Point")
+     ORDER BY name'
+);
+
+$h = function (mixed $value): string {
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+};
+
+$row = function (string $label, string $value): string {
+    $value = $value === '' ? '—' : $value;
+    return '<div class="col-md-4 mb-3">
+                <div class="text-muted-c small text-uppercase">' . htmlspecialchars($label) . '</div>
+                <div class="fw-medium">' . $value . '</div>
+            </div>';
+};
+?>
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= htmlspecialchars($fullName) ?> - NoxRadius</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="../../assets/css/dashboard.css" rel="stylesheet">
+</head>
+<body>
+
+<?php include __DIR__ . '/../../templates/partials/sidebar.php'; ?>
+
+<main class="main">
+    <?php include __DIR__ . '/../../templates/partials/topbar.php'; ?>
+
+    <div class="page-content">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <span class="text-muted-c small">Subscriber profile</span>
+            <a href="index.php" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Back to Subscribers
+            </a>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                                <i class="bi bi-person-fill fs-4 text-primary"></i>
+                            </div>
+                            <div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <h4 class="mb-0"><?= htmlspecialchars($fullName) ?></h4>
+                                    <span class="badge bg-<?= $badge ?>"><?= htmlspecialchars(strtoupper($s['status'])) ?></span>
+                                </div>
+                                <div class="text-muted-c small">Account ID: <?= $accountId ?></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="row text-center">
+                            <div class="col-6 col-lg-3 mb-2">
+                                <div class="text-muted-c small text-uppercase">Client Type</div>
+                                <div class="fw-semibold"><?= htmlspecialchars($s['client_type']) ?></div>
+                            </div>
+                            <div class="col-6 col-lg-3 mb-2">
+                                <div class="text-muted-c small text-uppercase">Internet Plan</div>
+                                <div class="fw-semibold"><?= htmlspecialchars($s['plan_name'] ?? '—') ?></div>
+                            </div>
+                            <div class="col-6 col-lg-2 mb-2">
+                                <div class="text-muted-c small text-uppercase">Expiration</div>
+                                <div class="fw-semibold"><?= $s['expiration_date'] !== null && $s['expiration_date'] !== '' ? $h(date('d/m/Y', strtotime((string) $s['expiration_date']))) : 'N/A' ?></div>
+                            </div>
+                            <div class="col-6 col-lg-2 mb-2">
+                                <div class="text-muted-c small text-uppercase">Branch</div>
+                                <div class="fw-semibold"><?= htmlspecialchars($s['branch_name'] ?? '—') ?></div>
+                            </div>
+                            <div class="col-12 col-lg-2 mb-2">
+                                <div class="text-muted-c small text-uppercase">GPS Coordinate</div>
+                                <?php if ($mapHref !== ''): ?>
+                                    <a href="<?= $h($mapHref) ?>" target="_blank" rel="noopener" title="Open in Live Maps">
+                                        <i class="bi bi-map"></i> <?= htmlspecialchars($gps) ?>
+                                    </a>
+                                <?php else: ?>
+                                    <div class="fw-semibold small">—</div>
+                                <?php endif; ?>
+                            </div>
+                </div>
+                <div class="row align-items-center mt-3 pt-3 border-top">
+                    <div class="col-md-12 d-flex align-items-center gap-3 flex-wrap">
+                        <span class="text-muted-c small">Created: <strong><?= $h(date('d/m/Y H:i', strtotime((string) $s['created_at']))) ?></strong></span>
+                        <?php if ($canManage): ?>
+                            <span class="text-muted-c mx-1">|</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="expiration"><i class="bi bi-calendar2-event"></i> Change Expiration Date</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="plan"><i class="bi bi-router"></i> Change Internet Plan</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="client_type"><i class="bi bi-tag"></i> Change Client Type</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="location"><i class="bi bi-geo-alt"></i> Change Location</button>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+            </div>
+        </div>
+
+        <ul class="nav nav-tabs mb-4" id="profileTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="tab-personal" data-bs-toggle="tab" data-bs-target="#pane-personal" type="button" role="tab">Personal Info</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-network" data-bs-toggle="tab" data-bs-target="#pane-network" type="button" role="tab">Network / Radius</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-billing" data-bs-toggle="tab" data-bs-target="#pane-billing" type="button" role="tab">Billing</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-monitoring" data-bs-toggle="tab" data-bs-target="#pane-monitoring" type="button" role="tab">Monitoring</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-tickets" data-bs-toggle="tab" data-bs-target="#pane-tickets" type="button" role="tab">Tickets</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-documents" data-bs-toggle="tab" data-bs-target="#pane-documents" type="button" role="tab">Documents &amp; Files</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-inventory" data-bs-toggle="tab" data-bs-target="#pane-inventory" type="button" role="tab">Inventory / Equipment</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-audit" data-bs-toggle="tab" data-bs-target="#pane-audit" type="button" role="tab">Audit Timeline</button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="profileTabsContent">
+            <div class="tab-pane fade show active" id="pane-personal" role="tabpanel" tabindex="0">
+                <form id="profilePersonalForm" method="post" novalidate>
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
+
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="bi bi-person-lines-fill"></i> Primary Details</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label for="first_name" class="form-label">First Name <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="first_name" name="first_name" value="<?= $h($s['first_name']) ?>"<?= $ro ?> required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="middle_name" class="form-label">Middle Name</label>
+                                    <input type="text" class="form-control" id="middle_name" name="middle_name" value="<?= $h($s['middle_name']) ?>"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="last_name" class="form-label">Last Name <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="last_name" name="last_name" value="<?= $h($s['last_name']) ?>"<?= $ro ?> required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="suffix" class="form-label">Extension</label>
+                                    <input type="text" class="form-control" id="suffix" name="suffix" value="<?= $h($s['suffix']) ?>" placeholder="e.g. Jr, Sr"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="gender" class="form-label">Gender</label>
+                                    <select class="form-select" id="gender" name="gender"<?= $dis ?>>
+                                        <option value="">Select Gender...</option>
+                                        <?php foreach (subscriber_genders() as $g): ?>
+                                            <option value="<?= $h($g) ?>" <?= $s['gender'] === $g ? 'selected' : '' ?>><?= $h($g) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="client_type" class="form-label">Client Type <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="client_type" name="client_type"<?= $dis ?> required>
+                                        <?php foreach (subscriber_client_types() as $ct): ?>
+                                            <option value="<?= $h($ct) ?>" <?= $s['client_type'] === $ct ? 'selected' : '' ?>><?= $h($ct) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="country" class="form-label">Country</label>
+                                    <input type="text" class="form-control" id="country" name="country" value="<?= $h($s['country']) ?>"<?= $ro ?>>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="bi bi-envelope"></i> Contact Information</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="email" class="form-label">Email</label>
+                                    <input type="email" class="form-control" id="email" name="email" value="<?= $h($s['email']) ?>"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="phone" class="form-label">Phone</label>
+                                    <input type="text" class="form-control" id="phone" name="phone" value="<?= $h($s['phone']) ?>" placeholder="e.g. 0917 123 4567"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="mobile_number" class="form-label">Mobile Number</label>
+                                    <input type="text" class="form-control" id="mobile_number" name="mobile_number" value="<?= $h($s['mobile_number']) ?>" placeholder="e.g. 0917 123 4567"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="secondary_mobile_number" class="form-label">Secondary Mobile Number</label>
+                                    <input type="text" class="form-control" id="secondary_mobile_number" name="secondary_mobile_number" value="<?= $h($s['secondary_mobile_number']) ?>" placeholder="e.g. 0917 123 4567"<?= $ro ?>>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="bi bi-geo-alt"></i> Installation Address</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="latitude" class="form-label">Latitude</label>
+                                    <input type="text" class="form-control" id="latitude" name="latitude" value="<?= $h($s['latitude'] ?? '') ?>" placeholder="e.g. 14.5995"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="longitude" class="form-label">Longitude</label>
+                                    <input type="text" class="form-control" id="longitude" name="longitude" value="<?= $h($s['longitude'] ?? '') ?>" placeholder="e.g. 120.9842"<?= $ro ?>>
+                                </div>
+                                <div class="col-12">
+                                    <label for="general_address" class="form-label">General Address</label>
+                                    <input type="text" class="form-control" id="general_address" name="general_address" value="<?= $h($s['general_address']) ?>"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="house_no" class="form-label">House/Block/Lot No.</label>
+                                    <input type="text" class="form-control" id="house_no" name="house_no" value="<?= $h($s['house_no']) ?>"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="street" class="form-label">Street</label>
+                                    <input type="text" class="form-control" id="street" name="street" value="<?= $h($s['street']) ?>"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="subdivision" class="form-label">Subdivision/Village</label>
+                                    <input type="text" class="form-control" id="subdivision" name="subdivision" value="<?= $h($s['subdivision']) ?>"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="barangay" class="form-label">Barangay <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="barangay" name="barangay" value="<?= $h($s['barangay']) ?>"<?= $ro ?> required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="city" class="form-label">City/Municipality <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="city" name="city" value="<?= $h($s['city']) ?>"<?= $ro ?> required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="province" class="form-label">Province <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="province" name="province" value="<?= $h($s['province']) ?>"<?= $ro ?> required>
+                                </div>
+                                <div class="col-12">
+                                    <label for="notes" class="form-label">Notes</label>
+                                    <textarea class="form-control" id="notes" name="notes" rows="3"<?= $ro ?>><?= $h($s['notes']) ?></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="bi bi-info-circle"></i> Additional Information</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label for="date_of_birth" class="form-label">Date of Birth</label>
+                                    <input type="date" class="form-control" id="date_of_birth" name="date_of_birth" value="<?= $h($s['date_of_birth'] ?? '') ?>"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-8">
+                                    <label for="place_of_birth" class="form-label">Place of Birth</label>
+                                    <input type="text" class="form-control" id="place_of_birth" name="place_of_birth" value="<?= $h($s['place_of_birth']) ?>"<?= $ro ?>>
+                                </div>
+                                <div class="col-12">
+                                    <label for="additional_notes" class="form-label">Additional Notes</label>
+                                    <textarea class="form-control" id="additional_notes" name="additional_notes" rows="3" placeholder="Any additional notes about this subscriber..."<?= $ro ?>><?= $h($s['additional_notes']) ?></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <?php if ($canManage): ?>
+                        <div class="d-flex justify-content-end mb-4">
+                            <button type="submit" class="btn btn-primary" id="profileSaveBtn">
+                                <i class="bi bi-check-lg"></i> Save Personal Information
+                            </button>
+                        </div>
+                    <?php endif; ?>
+                </form>
+            </div>
+
+            <div class="tab-pane fade" id="pane-network" role="tabpanel" tabindex="0">
+                <form id="networkForm" method="post" novalidate>
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
+                    <input type="hidden" name="field" value="network">
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="bi bi-shield-lock"></i> Network / Radius</div>
+                        <div class="card-body">
+                            <div class="row">
+                                <?= $row('PPPoE/Hotspot Username', htmlspecialchars($s['pppoe_username'])) ?>
+                                <?= $row('Radius Password', htmlspecialchars($s['radius_password'])) ?>
+                                <?= $row('Simultaneous Use', htmlspecialchars((string) $s['simultaneous_use'])) ?>
+                                <?= $row('Status', htmlspecialchars(ucfirst($s['status']))) ?>
+                            </div>
+                            <div class="row g-3 mt-1">
+                                <div class="col-md-6">
+                                    <label for="network_node_name" class="form-label">Network Access Point (NAP)</label>
+                                    <div class="position-relative">
+                                        <input type="text" class="form-control" id="network_node_name" placeholder="Type to search or click to choose..." autocomplete="off"<?= $ro ?>>
+                                        <input type="hidden" id="network_node_id" name="node_id" value="">
+                                        <ul class="list-group position-absolute w-100 d-none" id="networkNodeList" style="z-index:1050;max-height:220px;overflow-y:auto;"></ul>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="network_port_number" class="form-label">Port Number</label>
+                                    <input type="text" class="form-control" id="network_port_number" name="port_number" placeholder="e.g. 1, 2, 3"<?= $ro ?>>
+                                </div>
+                                <?php if (count($napNodes) === 0): ?>
+                                    <div class="col-12">
+                                        <div class="form-text">No NAP / Access Point nodes yet. Add one under Networks &rsaquo; Nodes.</div>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($canManage): ?>
+                                <div class="d-flex justify-content-end mt-3">
+                                    <button type="submit" class="btn btn-primary" id="networkSaveBtn">
+                                        <i class="bi bi-check-lg"></i> Save Network Details
+                                    </button>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="tab-pane fade" id="pane-billing" role="tabpanel" tabindex="0">
+                <div class="card mb-4">
+                    <div class="card-header"><i class="bi bi-cash-stack"></i> Billing</div>
+                    <div class="card-body text-muted-c">No data yet.</div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="pane-monitoring" role="tabpanel" tabindex="0">
+                <div class="card mb-4">
+                    <div class="card-header"><i class="bi bi-activity"></i> Monitoring</div>
+                    <div class="card-body text-muted-c">No data yet.</div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="pane-tickets" role="tabpanel" tabindex="0">
+                <div class="card mb-4">
+                    <div class="card-header"><i class="bi bi-life-preserver"></i> Tickets</div>
+                    <div class="card-body text-muted-c">No data yet.</div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="pane-documents" role="tabpanel" tabindex="0">
+                <div class="card mb-4">
+                    <div class="card-header"><i class="bi bi-folder2"></i> Documents &amp; Files</div>
+                    <div class="card-body text-muted-c">No data yet.</div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="pane-inventory" role="tabpanel" tabindex="0">
+                <div class="card mb-4">
+                    <div class="card-header"><i class="bi bi-box-seam"></i> Inventory / Equipment</div>
+                    <div class="card-body text-muted-c">No data yet.</div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="pane-audit" role="tabpanel" tabindex="0">
+                <div class="card mb-4">
+                    <div class="card-header"><i class="bi bi-clock-history"></i> Audit Timeline</div>
+                    <div class="card-body p-0">
+                        <?php if (count($timeline) === 0): ?>
+                            <div class="text-muted-c p-3">No activity recorded yet.</div>
+                        <?php else: ?>
+                            <ul class="list-group list-group-flush">
+                                <?php foreach ($timeline as $log): ?>
+                                    <?php
+                                    $actionBadge = match ($log['action']) {
+                                        'add' => 'success',
+                                        'update' => 'info',
+                                        'delete' => 'danger',
+                                        default => 'secondary',
+                                    };
+                                    ?>
+                                    <li class="list-group-item d-flex align-items-start gap-3">
+                                        <span class="badge bg-<?= $actionBadge ?> mt-1"><?= htmlspecialchars(ucfirst($log['action'])) ?></span>
+                                        <div class="flex-grow-1">
+                                            <div><?= htmlspecialchars($log['description']) ?></div>
+                                            <div class="text-muted-c small">
+                                                by <?= htmlspecialchars($log['username']) ?> &middot; <?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $log['created_at']))) ?>
+                                            </div>
+                                        </div>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div id="nxToast"></div>
+
+<div class="modal fade" id="quickEditModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" id="quickEditForm" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
+            <input type="hidden" name="field" id="qe_field" value="">
+            <div class="modal-header">
+                <h5 class="modal-title" id="quickEditTitle">Quick Edit</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="qe-group" data-qe="expiration">
+                    <div class="mb-2">
+                        <label for="qe_expiration_date" class="form-label">Expiration Date</label>
+                        <input type="date" class="form-control" id="qe_expiration_date" name="expiration_date">
+                    </div>
+                    <div class="form-text">A Network Access Point (NAP) and Port Number must be set first under the Network / Radius tab. Leave the expiration date empty to clear (reverts status to pending).</div>
+                </div>
+                <div class="qe-group d-none" data-qe="plan">
+                    <label for="qe_plan_id" class="form-label">Internet Plan</label>
+                    <select class="form-select" id="qe_plan_id" name="plan_id">
+                        <option value="">Select Plan...</option>
+                        <?php foreach ($plans as $plan): ?>
+                            <option value="<?= (int) $plan['id'] ?>"><?= htmlspecialchars((string) $plan['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="qe-group d-none" data-qe="client_type">
+                    <label for="qe_client_type" class="form-label">Client Type</label>
+                    <select class="form-select" id="qe_client_type" name="client_type">
+                        <?php foreach (subscriber_client_types() as $ct): ?>
+                            <option value="<?= htmlspecialchars($ct) ?>"><?= htmlspecialchars($ct) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="qe-group d-none" data-qe="location">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="qe_latitude" class="form-label">Latitude</label>
+                            <input type="text" class="form-control" id="qe_latitude" name="latitude" placeholder="e.g. 14.5995">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="qe_longitude" class="form-label">Longitude</label>
+                            <input type="text" class="form-control" id="qe_longitude" name="longitude" placeholder="e.g. 120.9842">
+                        </div>
+                    </div>
+                    <div class="form-text">Leave both empty to clear.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="quickEditSaveBtn">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="../../assets/js/dashboard.js"></script>
+<script>
+    $(function () {
+        var subData = {
+            expiration: <?= json_encode($s['expiration_date'] ?? null) ?>,
+            plan_id: <?= json_encode((int) $s['plan_id']) ?>,
+            client_type: <?= json_encode($s['client_type']) ?>,
+            latitude: <?= json_encode($s['latitude']) ?>,
+            longitude: <?= json_encode($s['longitude']) ?>,
+            node_id: <?= json_encode($s['node_id']) ?>,
+            port_number: <?= json_encode($s['port_number']) ?>,
+            node_name: <?= json_encode($s['node_name']) ?>,
+            node_type: <?= json_encode($s['node_type']) ?>,
+            naps: <?= json_encode($napNodes, JSON_UNESCAPED_UNICODE) ?>
+        };
+
+        function renderNapList(filter) {
+            var list = $("#networkNodeList").empty();
+            var q = (filter || "").toLowerCase();
+            $.each(subData.naps, function (i, n) {
+                var text = n.type + " — " + n.name;
+                if (q && text.toLowerCase().indexOf(q) === -1) {
+                    return;
+                }
+                $("<li>").addClass("list-group-item list-group-item-action nap-option").text(text)
+                    .attr("data-id", String(n.id)).appendTo(list);
+            });
+            if (list.children().length === 0) {
+                list.addClass("d-none");
+            } else {
+                list.removeClass("d-none");
+            }
+        }
+
+        $(".btn-quick").on("click", function () {
+            var field = $(this).data("field");
+            $("#qe_field").val(field);
+            $(".qe-group").addClass("d-none");
+            $('.qe-group[data-qe="' + field + '"]').removeClass("d-none");
+            var titles = {
+                expiration: "Change Expiration Date",
+                plan: "Change Internet Plan",
+                client_type: "Change Client Type",
+                location: "Change Location"
+            };
+            $("#quickEditTitle").text(titles[field] || "Quick Edit");
+            if (field === "expiration") {
+                $("#qe_expiration_date").val(subData.expiration || "");
+            }
+            if (field === "plan") {
+                $("#qe_plan_id").val(subData.plan_id ? String(subData.plan_id) : "");
+            }
+            if (field === "client_type") {
+                $("#qe_client_type").val(subData.client_type || "");
+            }
+            if (field === "location") {
+                $("#qe_latitude").val(subData.latitude == null ? "" : subData.latitude);
+                $("#qe_longitude").val(subData.longitude == null ? "" : subData.longitude);
+            }
+            $("#quickEditModal").modal("show");
+        });
+
+        $("#network_node_name").on("focus", function () {
+            renderNapList($(this).val());
+        });
+
+        $("#network_node_name").on("input", function () {
+            var val = $(this).val();
+            var matched = "";
+            $.each(subData.naps, function (i, n) {
+                var text = n.type + " — " + n.name;
+                if (text === val) {
+                    matched = String(n.id);
+                }
+            });
+            $("#network_node_id").val(matched);
+            renderNapList(val);
+        });
+
+        $("#network_node_name").on("keydown", function (e) {
+            if (e.key === "Escape") {
+                $("#networkNodeList").addClass("d-none");
+            }
+        });
+
+        $("#networkNodeList").on("mousedown", ".nap-option", function (e) {
+            e.preventDefault();
+            $("#network_node_id").val(String($(this).data("id")));
+            $("#network_node_name").val($(this).text());
+            $("#networkNodeList").addClass("d-none");
+        });
+
+        $(document).on("mousedown", function (e) {
+            if (!$(e.target).closest("#network_node_name").length && !$(e.target).closest("#networkNodeList").length) {
+                $("#networkNodeList").addClass("d-none");
+            }
+        });
+
+        $("#quickEditForm").on("submit", function (e) {
+            e.preventDefault();
+            var btn = $("#quickEditSaveBtn");
+            btn.prop("disabled", true);
+            $.ajax({
+                url: "../../ajax/subscribers/quick_update.php",
+                method: "POST",
+                data: $(this).serialize(),
+                dataType: "json"
+            })
+                .done(function (res) {
+                    if (res && res.success) {
+                        $("#quickEditModal").modal("hide");
+                        Swal.fire({ icon: "success", title: res.message || "Saved!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        setTimeout(function () { location.reload(); }, 700);
+                    } else {
+                        Swal.fire({ icon: "error", title: (res && res.message) || "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        btn.prop("disabled", false);
+                    }
+                })
+                .fail(function () {
+                    Swal.fire({ icon: "error", title: "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                    btn.prop("disabled", false);
+                });
+        });
+
+        if (subData.node_id && subData.node_name) {
+            $("#network_node_id").val(String(subData.node_id));
+            $("#network_node_name").val((subData.node_type ? subData.node_type + " — " : "") + subData.node_name);
+        }
+        $("#network_port_number").val(subData.port_number || "");
+
+        $("#networkForm").on("submit", function (e) {
+            e.preventDefault();
+            var btn = $("#networkSaveBtn");
+            if (btn.length) {
+                btn.prop("disabled", true);
+            }
+            $.ajax({
+                url: "../../ajax/subscribers/quick_update.php",
+                method: "POST",
+                data: $(this).serialize(),
+                dataType: "json"
+            })
+                .done(function (res) {
+                    if (res && res.success) {
+                        Swal.fire({ icon: "success", title: res.message || "Network details saved!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        setTimeout(function () { location.reload(); }, 700);
+                    } else {
+                        Swal.fire({ icon: "error", title: (res && res.message) || "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        if (btn.length) {
+                            btn.prop("disabled", false);
+                        }
+                    }
+                })
+                .fail(function () {
+                    Swal.fire({ icon: "error", title: "Failed to save network details.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                    if (btn.length) {
+                        btn.prop("disabled", false);
+                    }
+                });
+        });
+
+        $("#profilePersonalForm").on("submit", function (e) {
+            e.preventDefault();
+            var btn = $("#profileSaveBtn");
+            if (btn.length) {
+                btn.prop("disabled", true);
+            }
+            $.ajax({
+                url: "../../ajax/subscribers/save_profile.php",
+                method: "POST",
+                data: $(this).serialize(),
+                dataType: "json"
+            })
+                .done(function (res) {
+                    if (res && res.success) {
+                        Swal.fire({ icon: "success", title: res.message || "Personal information saved!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        setTimeout(function () { location.reload(); }, 700);
+                    } else {
+                        Swal.fire({ icon: "error", title: (res && res.message) || "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        if (btn.length) {
+                            btn.prop("disabled", false);
+                        }
+                    }
+                })
+                .fail(function () {
+                    Swal.fire({ icon: "error", title: "Failed to save personal information.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                    if (btn.length) {
+                        btn.prop("disabled", false);
+                    }
+                });
+        });
+    });
+</script>
+</body>
+</html>

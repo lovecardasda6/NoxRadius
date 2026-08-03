@@ -16,6 +16,8 @@
 
     var naps = window.NX_NAPS || [];
     var isEmpty = !!window.NX_LIVE_MAP_EMPTY;
+    var focus = window.NX_FOCUS || null;
+    var hasFocus = !!(focus && typeof focus.lat === "number" && typeof focus.lng === "number" && isFinite(focus.lat) && isFinite(focus.lng));
 
     var map = L.map("liveMap");
 
@@ -24,8 +26,23 @@
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
+    if (hasFocus) {
+      L.circleMarker([focus.lat, focus.lng], {
+        radius: 12,
+        color: "#fff",
+        weight: 3,
+        fillColor: "#d97706",
+        fillOpacity: 0.95,
+        className: "nap-marker"
+      }).bindPopup(
+        '<div class="nap-name">' + escHtml(focus.name || "Focus Location") + "</div>" +
+        "<div><strong>Coords:</strong> " + focus.lat.toFixed(6) + ", " + focus.lng.toFixed(6) + "</div>",
+        { minWidth: 200 }
+      ).addTo(map);
+    }
+
     if (isEmpty || naps.length === 0) {
-      map.setView([14.5995, 120.9842], 11);
+      map.setView([focus.lat, focus.lng], 16);
       return;
     }
 
@@ -88,7 +105,9 @@
       markers.push(marker);
     });
 
-    if (bounds.length === 1) {
+    if (hasFocus) {
+      map.setView([focus.lat, focus.lng], 16);
+    } else if (bounds.length === 1) {
       map.setView(bounds[0], 14);
     } else if (bounds.length > 1) {
       map.fitBounds(bounds, { padding: [40, 40] });

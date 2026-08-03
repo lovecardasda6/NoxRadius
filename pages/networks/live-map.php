@@ -31,6 +31,17 @@ foreach ($naps as $nap) {
 
 $pageTitle = 'Live Map';
 $activePage = 'live-map';
+
+$focusLat = isset($_GET['focus_lat']) ? (float) $_GET['focus_lat'] : null;
+$focusLng = isset($_GET['focus_lng']) ? (float) $_GET['focus_lng'] : null;
+$focusName = isset($_GET['focus_name']) ? trim((string) $_GET['focus_name']) : '';
+$hasFocus = $focusLat !== null && $focusLng !== null && is_finite($focusLat) && is_finite($focusLng)
+    && $focusLat >= -90 && $focusLat <= 90 && $focusLng >= -180 && $focusLng <= 180;
+if (!$hasFocus) {
+    $focusLat = null;
+    $focusLng = null;
+    $focusName = '';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
@@ -137,6 +148,7 @@ $activePage = 'live-map';
 <script>
     window.NX_NAPS = <?= json_encode($naps, JSON_UNESCAPED_UNICODE) ?>;
     window.NX_LIVE_MAP_EMPTY = <?= json_encode($total === 0) ?>;
+    window.NX_FOCUS = <?= json_encode(['lat' => $focusLat, 'lng' => $focusLng, 'name' => $focusName]) ?>;
 </script>
 <script src="../../assets/js/live-map.js"></script>
 </body>

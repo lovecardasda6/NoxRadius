@@ -597,6 +597,109 @@
     });
   };
 
+  CRUD.initSubscribers = function () {
+    CRUD.initTable("#subscribersTable");
+  };
+
+  CRUD.initSubscriberForm = function () {
+    var $first = $("#first_name");
+    var $last = $("#last_name");
+    var $username = $("#pppoe_username");
+    var $password = $("#radius_password");
+
+    function slugifyName() {
+      var f = String($first.val() || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+      var l = String($last.val() || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+      return (f + l);
+    }
+
+    function randomPin() {
+      return String(Math.floor(1000000000 + Math.random() * 9000000000));
+    }
+
+    var usernameTouched = false;
+    if ($username.length) {
+      if ($username.val() === "") {
+        $username.val(slugifyName() || "subscriber");
+      }
+      usernameTouched = $username.val() !== "";
+
+      $username.off("input").on("input", function () { usernameTouched = true; });
+
+      $first.add($last).off("input").on("input", function () {
+        if (!usernameTouched && !$username.is(":focus")) {
+          $username.val(slugifyName() || "subscriber");
+        }
+      });
+
+      $("#btnRegenUsername").off("click").on("click", function () {
+        $username.val(slugifyName() || "subscriber");
+        usernameTouched = true;
+        CRUD.toast("success", "Username generated.");
+      });
+    }
+
+    if ($password.length) {
+      if ($password.val() === "") {
+        $password.val(randomPin());
+      }
+
+      $("#btnRegenPin").off("click").on("click", function () {
+        $password.val(randomPin());
+        CRUD.toast("success", "Password generated.");
+      });
+    }
+
+    $("#btnAutoLocateSub").off("click").on("click", function () {
+      if (!navigator.geolocation) {
+        CRUD.toast("error", "Geolocation is not supported by this browser.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          $("#latitude").val(pos.coords.latitude.toFixed(7));
+          $("#longitude").val(pos.coords.longitude.toFixed(7));
+          CRUD.toast("success", "Coordinates set.");
+        },
+        function () {
+          CRUD.toast("error", "Unable to get your location. Check browser permissions.");
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    $("#subscriberForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var btn = $("#subscriberSaveBtn");
+      if (btn.length) {
+        btn.prop("disabled", true);
+      }
+      $.ajax({
+        url: "../../ajax/subscribers/save.php",
+        method: "POST",
+        data: $(this).serialize(),
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Subscriber saved!");
+            setTimeout(function () { window.location.href = "index.php"; }, 700);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to save subscriber.");
+            if (btn.length) {
+              btn.prop("disabled", false);
+            }
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to save subscriber.");
+          if (btn.length) {
+            btn.prop("disabled", false);
+          }
+        });
+    });
+  };
+
   global.initCrud = function (module) {
     $(function () {
       if (typeof CRUD["init" + module[0].toUpperCase() + module.slice(1)] === "function") {

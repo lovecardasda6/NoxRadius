@@ -71,6 +71,8 @@ $seedViewer = db_fetch_one('SELECT id FROM users WHERE username = :u', ['u' => '
 check('staff user seeded', $seedStaff !== null);
 check('viewer user seeded', $seedViewer !== null);
 
+db_query('START TRANSACTION');
+
 $id = db_insert('branches', ['name' => 'Audit Test Branch', 'code' => 'AUD', 'address' => '1 Test St', 'city' => 'Testville', 'status' => 'active']);
 check('branch insert works', (int)$id > 0);
 
@@ -127,6 +129,8 @@ $guidelines = file_get_contents($root . '/project-init/_appendable_guidelines.md
 check('guidelines has audit section', strpos($guidelines, '## 15. Audit Log Rules') !== false);
 check('guidelines has roles section', strpos($guidelines, '## 16. Authorization & Roles') !== false);
 check('guidelines changelog updated', strpos($guidelines, 'Audit Log Rules') !== false);
+
+db_query('ROLLBACK');
 
 echo "\nResult: $pass passed, $fail failed\n";
 exit($fail > 0 ? 1 : 0);

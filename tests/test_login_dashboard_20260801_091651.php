@@ -53,9 +53,9 @@ check('dashboard includes sidebar partial', strpos($dash, 'partials/sidebar.php'
 check('dashboard includes topbar partial', strpos($dash, 'partials/topbar.php') !== false);
 
 $topbar = file_get_contents($root . '/templates/partials/topbar.php');
-check('topbar shows logged-in user', strpos($topbar, '$fullName') !== false);
+check('topbar shows logged-in user', strpos($topbar, '$topbarName') !== false && strpos($topbar, '$userName') !== false);
 check('topbar has logout link', strpos($topbar, 'logout.php') !== false);
-check('topbar escapes user name', strpos($topbar, 'htmlspecialchars($fullName)') !== false);
+check('topbar escapes user name', strpos($topbar, 'htmlspecialchars($topbarName)') !== false);
 
 $dashJs = file_get_contents($root . '/assets/js/dashboard.js');
 check('dashboard.js renumbers # per page', strpos($dashJs, 'api.page.info().start + i + 1') !== false);

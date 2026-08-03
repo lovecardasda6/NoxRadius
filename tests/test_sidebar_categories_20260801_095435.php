@@ -76,8 +76,6 @@ $placeholders = [
     'pages/masterfile/index.php' => 'masterfile',
     'pages/items/index.php' => 'items-services',
     'pages/suppliers/index.php' => 'supplier',
-    'pages/subscribers/index.php' => 'subscribers',
-    'pages/live-maps/index.php' => 'live-maps',
     'pages/networks/ip-pool.php' => 'ip-pool',
     'pages/networks/olt-management.php' => 'olt-management',
     'pages/networks/topology-tree.php' => 'topology-tree',
@@ -99,6 +97,11 @@ foreach ($placeholders as $file => $pageKey) {
     check("placeholder activePage correct: $file", $content !== false && strpos($content, "'$pageKey'") !== false);
     check("placeholder uses shared template: $file", $content !== false && strpos($content, 'templates/placeholder.php') !== false);
 }
+
+$liveMaps = file_get_contents($root . '/pages/live-maps/index.php');
+check('live-maps is a real page', $liveMaps !== false && strpos($liveMaps, 'Subscribers Live Maps') !== false);
+check('live-maps no longer uses placeholder template', $liveMaps === false || strpos($liveMaps, 'templates/placeholder.php') === false);
+check('live-maps still sets activePage', $liveMaps !== false && strpos($liveMaps, "'live-maps'") !== false);
 
 $dash = file_get_contents($root . '/dashboard.php');
 check('dashboard no longer defines local nav', strpos($dash, '$nav = [') === false);
