@@ -39,6 +39,7 @@ function auth_role_permissions(string $role): array
             'audit.view',
             'sms_gateway.view', 'sms_gateway.manage',
             'subscribers.view', 'subscribers.manage',
+            'tickets.view', 'tickets.manage',
         ],
         'viewer' => [
             'branches.view',
@@ -46,6 +47,7 @@ function auth_role_permissions(string $role): array
             'networks.view',
             'sms_gateway.view',
             'subscribers.view',
+            'tickets.view',
         ],
     ];
 

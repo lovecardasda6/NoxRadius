@@ -8,6 +8,7 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/auth.php';
 require_once __DIR__ . '/../../helpers/subscribers.php';
+require_once __DIR__ . '/../../helpers/olt.php';
 
 auth_require_permission('subscribers.view');
 
@@ -15,16 +16,25 @@ $points = db_fetch_all(
     'SELECT s.id, s.node_id, s.first_name, s.middle_name, s.last_name, s.suffix, s.status,
             s.latitude, s.longitude, s.pppoe_username,
             p.name AS plan_name, b.name AS branch_name,
-            EXISTS(SELECT 1 FROM radacct r WHERE r.username = s.pppoe_username AND r.acctstoptime IS NULL) AS is_online
+            EXISTS(SELECT 1 FROM radacct r WHERE r.username = s.pppoe_username AND r.acctstoptime IS NULL) AS is_online,
+            ol.state AS link_state
      FROM subscribers s
      LEFT JOIN internet_plans p ON p.id = s.plan_id
      LEFT JOIN branches b ON b.id = s.branch_id AND b.deleted_at IS NULL
+     LEFT JOIN subscriber_onu so ON so.subscriber_id = s.id
+     LEFT JOIN onu_link_status ol ON ol.olt_id = so.olt_id AND ol.pon_port = so.pon_port AND ol.onu_index = so.onu_index
      WHERE s.latitude IS NOT NULL AND s.longitude IS NOT NULL AND s.deleted_at IS NULL
      ORDER BY s.first_name, s.last_name'
 );
 
-$subColor = function (string $status, bool $online): string {
+$subColor = function (string $status, bool $online, ?string $linkState): string {
     if ($status === 'active') {
+        if ($linkState === 'offline_po') {
+            return '#7c3aed';
+        }
+        if ($linkState === 'offline_los') {
+            return '#b91c1c';
+        }
         return $online ? '#16a34a' : '#f97316';
     }
     if ($status === 'suspended') {
@@ -44,13 +54,24 @@ $naps = db_fetch_all(
 
 $total = count($points);
 $onlineCount = 0;
+$offlinePoCount = 0;
+$offlineLosCount = 0;
 foreach ($points as $i => $point) {
     $online = ((int) $point['is_online']) === 1;
+    $linkState = ($point['link_state'] ?? '') === '' ? null : (string) $point['link_state'];
     $points[$i]['online'] = $online;
-    $points[$i]['color'] = $subColor((string) $point['status'], $online);
+    $points[$i]['color'] = $subColor((string) $point['status'], $online, $linkState);
     $points[$i]['name'] = subscriber_full_name($point);
     if ($online) {
         $onlineCount++;
+    }
+    if ($linkState !== null && $linkState !== 'online') {
+        $points[$i]['offline_cause'] = olt_state_short($linkState);
+        if ($linkState === 'offline_po') {
+            $offlinePoCount++;
+        } elseif ($linkState === 'offline_los') {
+            $offlineLosCount++;
+        }
     }
 }
 
@@ -137,7 +158,7 @@ $activePage = 'live-maps';
 
     <div class="page-content">
         <div class="row g-3 mb-3">
-            <div class="col-6 col-md-3">
+            <div class="col-6 col-md-2">
                 <div class="stat-tile">
                     <div class="stat-icon" style="background-color: #2563eb;"><i class="bi bi-person-badge-fill"></i></div>
                     <div class="stat-body">
@@ -146,7 +167,7 @@ $activePage = 'live-maps';
                     </div>
                 </div>
             </div>
-            <div class="col-6 col-md-3">
+            <div class="col-6 col-md-2">
                 <div class="stat-tile">
                     <div class="stat-icon" style="background-color: #16a34a;"><i class="bi bi-check-circle-fill"></i></div>
                     <div class="stat-body">
@@ -155,16 +176,34 @@ $activePage = 'live-maps';
                     </div>
                 </div>
             </div>
-            <div class="col-6 col-md-3">
+            <div class="col-6 col-md-2">
+                <div class="stat-tile">
+                    <div class="stat-icon" style="background-color: #7c3aed;"><i class="bi bi-power"></i></div>
+                    <div class="stat-body">
+                        <div class="stat-value"><?= $offlinePoCount ?></div>
+                        <div class="stat-label">Offline · Power</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="stat-tile">
+                    <div class="stat-icon" style="background-color: #b91c1c;"><i class="bi bi-activity"></i></div>
+                    <div class="stat-body">
+                        <div class="stat-value"><?= $offlineLosCount ?></div>
+                        <div class="stat-label">Offline · LOS</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
                 <div class="stat-tile">
                     <div class="stat-icon" style="background-color: #f97316;"><i class="bi bi-clock"></i></div>
                     <div class="stat-body">
-                        <div class="stat-value"><?= $total - $onlineCount ?></div>
+                        <div class="stat-value"><?= $total - $onlineCount - $offlinePoCount - $offlineLosCount ?></div>
                         <div class="stat-label">Offline</div>
                     </div>
                 </div>
             </div>
-            <div class="col-6 col-md-3">
+            <div class="col-6 col-md-2">
                 <div class="stat-tile">
                     <div class="stat-icon" style="background-color: #6b7280;"><i class="bi bi-geo-alt-fill"></i></div>
                     <div class="stat-body">
@@ -180,6 +219,8 @@ $activePage = 'live-maps';
                 <span>Subscriber Locations</span>
                 <div class="map-legend">
                     <span class="legend-chip"><span class="legend-dot" style="background-color:#16a34a;"></span> Active / Online</span>
+                    <span class="legend-chip"><span class="legend-dot" style="background-color:#7c3aed;"></span> Offline · Power</span>
+                    <span class="legend-chip"><span class="legend-dot" style="background-color:#b91c1c;"></span> Offline · LOS</span>
                     <span class="legend-chip"><span class="legend-dot" style="background-color:#f97316;"></span> Active / Offline</span>
                     <span class="legend-chip"><span class="legend-dot" style="background-color:#ec4899;"></span> Suspended / Online</span>
                     <span class="legend-chip"><span class="legend-dot" style="background-color:#dc2626;"></span> Suspended / Offline</span>
@@ -187,7 +228,7 @@ $activePage = 'live-maps';
                     <span class="legend-chip"><span class="legend-dot" style="background-color:#2563eb;border-radius:2px;"></span> NAP Location</span>
                 </div>
             </div>
-            <div class="card-body p-0">
+            <div class="card-body p-4">
                 <div id="subscribersMap"></div>
             </div>
         </div>

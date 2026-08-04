@@ -6,7 +6,7 @@ $sidebarNav = [
     ['page' => 'dashboard', 'label' => 'Dashboard', 'href' => BASE_URL . '/dashboard.php', 'icon' => 'bi bi-grid-1x2-fill', 'permission' => null],
     ['section' => 'Main', 'icon' => 'bi bi-house-fill', 'items' => [
         ['page' => 'internal', 'label' => 'Internal', 'href' => BASE_URL . '/pages/main/internal.php', 'icon' => 'bi bi-diagram-2'],
-        ['page' => 'monitoring', 'label' => 'Monitoring', 'href' => BASE_URL . '/pages/main/monitoring.php', 'icon' => 'bi bi-activity'],
+        ['page' => 'monitoring', 'label' => 'Monitoring', 'href' => BASE_URL . '/pages/main/monitoring.php', 'icon' => 'bi bi-activity', 'permission' => 'networks.view'],
     ]],
     ['section' => 'Masterfile', 'icon' => 'bi bi-collection-fill', 'items' => [
         ['page' => 'supplier', 'label' => 'Supplier', 'href' => BASE_URL . '/pages/suppliers/index.php', 'icon' => 'bi bi-truck'],
@@ -19,7 +19,9 @@ $sidebarNav = [
     ['section' => 'Networks', 'icon' => 'bi bi-hdd-network-fill', 'items' => [
         ['page' => 'ip-pool', 'label' => 'IP Pool', 'href' => BASE_URL . '/pages/networks/ip-pool.php', 'icon' => 'bi bi-hdd'],
         ['page' => 'nas', 'label' => 'NAS', 'href' => BASE_URL . '/pages/networks/nas.php', 'icon' => 'bi bi-router', 'permission' => 'networks.view'],
-        ['page' => 'olt-management', 'label' => 'OLT Management', 'href' => BASE_URL . '/pages/networks/olt-management.php', 'icon' => 'bi bi-hdd-stack-fill'],
+        ['page' => 'olt-management', 'label' => 'OLT Management', 'href' => BASE_URL . '/pages/networks/olt-management.php', 'icon' => 'bi bi-hdd-stack-fill', 'permission' => 'networks.view'],
+        ['page' => 'zones', 'label' => 'Zones', 'href' => BASE_URL . '/pages/networks/zones.php', 'icon' => 'bi bi-geo-alt', 'permission' => 'networks.view'],
+        ['page' => 'los-subscribers', 'label' => 'LOS Subscribers', 'href' => BASE_URL . '/pages/networks/los-subscribers.php', 'icon' => 'bi bi-signal-slash', 'permission' => 'networks.view'],
         ['page' => 'nodes', 'label' => 'Nodes', 'href' => BASE_URL . '/pages/networks/nodes.php', 'icon' => 'bi bi-diagram-3', 'permission' => 'networks.view'],
         ['page' => 'topology-tree', 'label' => 'Topology Tree', 'href' => BASE_URL . '/pages/networks/topology-tree.php', 'icon' => 'bi bi-bezier2'],
         ['page' => 'live-map', 'label' => 'Live Map', 'href' => BASE_URL . '/pages/networks/live-map.php', 'icon' => 'bi bi-map', 'permission' => 'networks.view'],
@@ -28,10 +30,10 @@ $sidebarNav = [
     ['page' => 'finance', 'label' => 'Finance & Transactions', 'href' => BASE_URL . '/pages/finance/index.php', 'icon' => 'bi bi-cash-stack', 'permission' => null],
     ['page' => 'inventory', 'label' => 'Inventory', 'href' => BASE_URL . '/pages/inventory/index.php', 'icon' => 'bi bi-box-seam', 'permission' => null],
     ['section' => 'Ticket', 'icon' => 'bi bi-life-preserver', 'items' => [
-        ['page' => 'ticket-new', 'label' => 'New', 'href' => BASE_URL . '/pages/tickets/new.php', 'icon' => 'bi bi-plus-circle'],
-        ['page' => 'ticket-list', 'label' => 'List', 'href' => BASE_URL . '/pages/tickets/index.php', 'icon' => 'bi bi-list-ul'],
-        ['page' => 'ticket-internal', 'label' => 'Internal', 'href' => BASE_URL . '/pages/tickets/internal.php', 'icon' => 'bi bi-people'],
-        ['page' => 'ticket-escalated', 'label' => 'Escalated', 'href' => BASE_URL . '/pages/tickets/escalated.php', 'icon' => 'bi bi-arrow-up-circle'],
+        ['page' => 'ticket-new', 'label' => 'New', 'href' => BASE_URL . '/pages/tickets/new.php', 'icon' => 'bi bi-plus-circle', 'permission' => 'tickets.manage'],
+        ['page' => 'ticket-list', 'label' => 'List', 'href' => BASE_URL . '/pages/tickets/index.php', 'icon' => 'bi bi-list-ul', 'permission' => 'tickets.view'],
+        ['page' => 'ticket-internal', 'label' => 'Internal', 'href' => BASE_URL . '/pages/tickets/internal.php', 'icon' => 'bi bi-people', 'permission' => 'tickets.view'],
+        ['page' => 'ticket-escalated', 'label' => 'Escalated', 'href' => BASE_URL . '/pages/tickets/escalated.php', 'icon' => 'bi bi-arrow-up-circle', 'permission' => 'tickets.view'],
     ]],
     ['section' => 'System', 'icon' => 'bi bi-gear-fill', 'items' => [
         ['page' => 'sms-gateway', 'label' => 'SMS Gateway', 'href' => BASE_URL . '/pages/sms-gateway/index.php', 'icon' => 'bi bi-chat-dots', 'permission' => 'sms_gateway.view'],

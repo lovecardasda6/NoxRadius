@@ -6,7 +6,7 @@ require_once __DIR__ . '/db_helper.php';
 
 function olt_states(): array
 {
-    return ['online', 'offline_po', 'offline_los', 'offline_unknown'];
+    return ['online', 'offline_po', 'offline_los', 'wait_auth', 'offline_unknown'];
 }
 
 function olt_state_label(string $state): string
@@ -15,6 +15,7 @@ function olt_state_label(string $state): string
         'online' => 'Online',
         'offline_po' => 'Offline · Power',
         'offline_los' => 'Offline · LOS',
+        'wait_auth' => 'Waiting Auth',
         default => 'Offline',
     };
 }
@@ -25,6 +26,7 @@ function olt_state_color(string $state): string
         'online' => '#16a34a',
         'offline_po' => '#7c3aed',
         'offline_los' => '#b91c1c',
+        'wait_auth' => '#d97706',
         default => '#f97316',
     };
 }
@@ -35,6 +37,7 @@ function olt_state_short(string $state): string
         'online' => 'online',
         'offline_po' => 'offline/po',
         'offline_los' => 'offline/los',
+        'wait_auth' => 'wait/auth',
         default => 'offline',
     };
 }
@@ -44,6 +47,7 @@ function olt_state_short(string $state): string
  * - Working  -> online
  * - Dying Gasp -> offline_po (power lost at the ONT)
  * - LOS -> offline_los (no light / fiber cut)
+ * - Waiting Auth -> wait_auth (ONU detected but not yet authorized)
  * - anything else offline (Offline, Auth Fail, Config Fail, Deactivated) -> offline_unknown
  */
 function olt_parse_vsol_state(string $raw): string
@@ -53,6 +57,7 @@ function olt_parse_vsol_state(string $raw): string
         str_contains($raw, 'working'), str_contains($raw, 'online') => 'online',
         str_contains($raw, 'dying'), str_contains($raw, 'power') => 'offline_po',
         str_contains($raw, 'los'), str_contains($raw, 'signal'), str_contains($raw, 'fibre') => 'offline_los',
+        str_contains($raw, 'wait'), str_contains($raw, 'authz') => 'wait_auth',
         default => 'offline_unknown',
     };
 }
@@ -156,6 +161,7 @@ function olt_sample_onus(array $olt): array
         3 => ['LOS', 'VSOLTEST0003'],
         4 => ['Working', 'VSOLTEST0004'],
         5 => ['Offline', 'VSOLTEST0005'],
+        6 => ['Waiting Auth', 'VSOLTEST0006'],
     ];
     foreach ($states as $index => [$raw, $serial]) {
         $rows[] = [

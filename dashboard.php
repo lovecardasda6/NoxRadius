@@ -124,7 +124,7 @@ $alerts = [
                         <span>Active RADIUS Sessions</span>
                         <a href="pages/sessions/index.php" class="small">View all</a>
                     </div>
-                    <div class="card-body p-0">
+                    <div class="card-body p-4">
                         <div class="table-responsive">
                             <table id="onlineTable" class="table table-hover align-middle mb-0 w-100">
                                 <thead>
@@ -175,7 +175,7 @@ $alerts = [
                         <span>Recent Alerts</span>
                         <a href="pages/tickets/index.php" class="small">Tickets</a>
                     </div>
-                    <div class="card-body p-0">
+                    <div class="card-body p-4">
                         <ul class="alert-list">
                             <?php foreach ($alerts as $alert): ?>
                                 <li>

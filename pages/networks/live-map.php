@@ -132,7 +132,7 @@ if (!$hasFocus) {
                 <span>NAP Locations</span>
                 <span class="text-muted-c small"><?= $total ?> point(s) with coordinates</span>
             </div>
-            <div class="card-body p-0">
+            <div class="card-body p-4">
                 <div id="liveMap"></div>
             </div>
         </div>

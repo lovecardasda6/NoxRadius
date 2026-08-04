@@ -84,6 +84,10 @@ a {
   padding: 0.75rem 1rem;
 }
 
+.card-body {
+  padding: 1.5rem;
+}
+
 .form-control,
 .form-select {
   border-radius: 0 !important;
@@ -107,11 +111,13 @@ a {
   color: var(--nx-muted);
   border-bottom-width: 1px;
   white-space: nowrap;
+  padding: 0.85rem 0.9rem;
 }
 
 .table td {
   vertical-align: middle;
   border-color: var(--nx-border);
+  padding: 0.85rem 0.9rem;
 }
 
 /* ===== Sidebar ===== */
@@ -380,6 +386,20 @@ a {
 
 .stat-tile .stat-trend .down {
   color: var(--nx-danger);
+}
+
+.stat-tile.monitor-tile {
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.stat-tile.monitor-tile:hover {
+  border-color: var(--nx-primary);
+}
+
+.stat-tile.monitor-tile.active {
+  border-color: var(--nx-primary);
+  box-shadow: 0 0 0 2px rgba(var(--nx-primary-rgb), 0.25);
 }
 
 /* ===== Chart containers ===== */

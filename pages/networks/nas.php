@@ -59,7 +59,7 @@ $activePage = 'nas';
             <div class="card-header d-flex align-items-center justify-content-between">
                 <span>NAS / RADIUS Clients</span>
             </div>
-            <div class="card-body p-0">
+            <div class="card-body p-4">
                 <div class="table-responsive">
                     <table id="nasTable" class="table table-hover align-middle mb-0 w-100">
                         <thead>

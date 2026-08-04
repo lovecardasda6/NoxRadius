@@ -15,11 +15,12 @@ auth_require_permission('subscribers.view');
 $id = (int) ($_GET['id'] ?? 0);
 
 $s = db_fetch_one(
-    'SELECT s.*, b.name AS branch_name, p.name AS plan_name, n.name AS node_name, n.type AS node_type
+    'SELECT s.*, b.name AS branch_name, p.name AS plan_name, n.name AS node_name, n.type AS node_type, z.zone_code AS zone_name
      FROM subscribers s
      LEFT JOIN branches b ON b.id = s.branch_id AND b.deleted_at IS NULL
      LEFT JOIN internet_plans p ON p.id = s.plan_id
      LEFT JOIN nodes n ON n.id = s.node_id AND n.deleted_at IS NULL
+     LEFT JOIN zones z ON z.id = s.zone_id AND z.deleted_at IS NULL
      WHERE s.id = :id AND s.deleted_at IS NULL',
     ['id' => $id]
 );
@@ -73,6 +74,47 @@ $napNodes = db_fetch_all(
      ORDER BY name'
 );
 
+require_once __DIR__ . '/../../helpers/olt.php';
+
+$oltDevices = db_fetch_all(
+    'SELECT id, model, management_ip FROM olt_devices WHERE deleted_at IS NULL ORDER BY model'
+);
+
+$onu = db_fetch_one(
+    'SELECT so.olt_id, so.pon_port, so.onu_index, so.ont_serial, o.model AS olt_model,
+            ol.state AS link_state, ol.raw_state AS link_raw, ol.last_change AS link_changed
+     FROM subscriber_onu so
+     LEFT JOIN olt_devices o ON o.id = so.olt_id
+     LEFT JOIN onu_link_status ol ON ol.olt_id = so.olt_id AND ol.pon_port = so.pon_port AND ol.onu_index = so.onu_index
+     WHERE so.subscriber_id = :id',
+    ['id' => $id]
+);
+$activeTickets = db_fetch_all(
+    'SELECT t.*
+     FROM tickets t
+     WHERE t.subscriber_id = :id AND t.deleted_at IS NULL AND t.status NOT IN ("resolved", "closed")
+     ORDER BY FIELD(t.priority, "urgent", "high", "medium", "low"), t.created_at DESC',
+    ['id' => $id]
+);
+
+$allTickets = db_fetch_all(
+    'SELECT t.*
+     FROM tickets t
+     WHERE t.subscriber_id = :id AND t.deleted_at IS NULL
+     ORDER BY t.created_at DESC',
+    ['id' => $id]
+);
+
+$logouts = db_fetch_all(
+    'SELECT acctstoptime, acctstarttime, acctsessiontime, acctterminatecause
+     FROM radacct
+     WHERE username = :u AND acctstoptime IS NOT NULL
+     ORDER BY acctstoptime DESC',
+    ['u' => $s['pppoe_username']]
+);
+
+$zones = db_fetch_all('SELECT id, zone_code FROM zones WHERE deleted_at IS NULL ORDER BY zone_code');
+
 $h = function (mixed $value): string {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 };
@@ -112,42 +154,81 @@ $row = function (string $label, string $value): string {
             </a>
         </div>
 
+        <div class="row g-3">
+            <div class="col-3">
+                <div class="row g-3">
+                    <div class="col-12">
+
         <div class="card mb-4">
             <div class="card-body">
-                <div class="row align-items-center">
-                    <div class="col-md-6">
-                        <div class="d-flex align-items-center gap-3">
-                            <div class="rounded-circle bg-primary bg-opacity-10 p-3">
-                                <i class="bi bi-person-fill fs-4 text-primary"></i>
-                            </div>
-                            <div>
-                                <div class="d-flex align-items-center gap-2 flex-wrap">
-                                    <h4 class="mb-0"><?= htmlspecialchars($fullName) ?></h4>
-                                    <span class="badge bg-<?= $badge ?>"><?= htmlspecialchars(strtoupper($s['status'])) ?></span>
-                                </div>
-                                <div class="text-muted-c small">Account ID: <?= $accountId ?></div>
-                            </div>
-                        </div>
+                <div class="d-flex align-items-center gap-3 mb-3 pb-3 border-bottom">
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                        <i class="bi bi-person-fill fs-4 text-primary"></i>
                     </div>
-                    <div class="col-md-6">
-                        <div class="row text-center">
-                            <div class="col-6 col-lg-3 mb-2">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <h4 class="mb-0"><?= htmlspecialchars($fullName) ?></h4>
+                            <span class="badge bg-<?= $badge ?>"><?= htmlspecialchars(strtoupper($s['status'])) ?></span>
+                        </div>
+                        <div class="text-muted-c small">Account ID: <?= $accountId ?></div>
+                    </div>
+                </div>
+                <div class="profile-stats">
+                    <div class="profile-stat mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
                                 <div class="text-muted-c small text-uppercase">Client Type</div>
                                 <div class="fw-semibold"><?= htmlspecialchars($s['client_type']) ?></div>
                             </div>
-                            <div class="col-6 col-lg-3 mb-2">
+                            <?php if ($canManage): ?>
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="client_type"><i class="bi bi-pencil"></i></button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="profile-stat mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
                                 <div class="text-muted-c small text-uppercase">Internet Plan</div>
                                 <div class="fw-semibold"><?= htmlspecialchars($s['plan_name'] ?? '—') ?></div>
                             </div>
-                            <div class="col-6 col-lg-2 mb-2">
+                            <?php if ($canManage): ?>
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="plan"><i class="bi bi-pencil"></i></button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="profile-stat mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
+                                <div class="text-muted-c small text-uppercase">Zone</div>
+                                <div class="fw-semibold"><?= htmlspecialchars($s['zone_name'] ?? '—') ?></div>
+                            </div>
+                            <?php if ($canManage): ?>
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="zone"><i class="bi bi-pencil"></i></button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="profile-stat mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
                                 <div class="text-muted-c small text-uppercase">Expiration</div>
                                 <div class="fw-semibold"><?= $s['expiration_date'] !== null && $s['expiration_date'] !== '' ? $h(date('d/m/Y', strtotime((string) $s['expiration_date']))) : 'N/A' ?></div>
                             </div>
-                            <div class="col-6 col-lg-2 mb-2">
+                            <?php if ($canManage): ?>
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="expiration"><i class="bi bi-pencil"></i></button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="profile-stat mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
                                 <div class="text-muted-c small text-uppercase">Branch</div>
                                 <div class="fw-semibold"><?= htmlspecialchars($s['branch_name'] ?? '—') ?></div>
                             </div>
-                            <div class="col-12 col-lg-2 mb-2">
+                        </div>
+                    </div>
+                    <div class="profile-stat mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
                                 <div class="text-muted-c small text-uppercase">GPS Coordinate</div>
                                 <?php if ($mapHref !== ''): ?>
                                     <a href="<?= $h($mapHref) ?>" target="_blank" rel="noopener" title="Open in Live Maps">
@@ -157,24 +238,70 @@ $row = function (string $label, string $value): string {
                                     <div class="fw-semibold small">—</div>
                                 <?php endif; ?>
                             </div>
+                            <?php if ($canManage): ?>
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="location"><i class="bi bi-pencil"></i></button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="profile-stat mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
+                                <div class="text-muted-c small text-uppercase">Last Logoff</div>
+                                <?php if (count($logouts) > 0): ?>
+                                    <div class="fw-semibold"><?= $h(date('d/m/Y H:i', strtotime((string) $logouts[0]['acctstoptime']))) ?></div>
+                                <?php else: ?>
+                                    <div class="fw-semibold small">—</div>
+                                <?php endif; ?>
+                            </div>
+                            <?php if (count($logouts) > 0): ?>
+                                <button type="button" class="btn btn-sm btn-outline-secondary btn-logout-history" title="View logout history">
+                                    <i class="bi bi-clock-history"></i>
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                 </div>
                 <div class="row align-items-center mt-3 pt-3 border-top">
-                    <div class="col-md-12 d-flex align-items-center gap-3 flex-wrap">
+                    <div class="col-md-12">
                         <span class="text-muted-c small">Created: <strong><?= $h(date('d/m/Y H:i', strtotime((string) $s['created_at']))) ?></strong></span>
-                        <?php if ($canManage): ?>
-                            <span class="text-muted-c mx-1">|</span>
-                            <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="expiration"><i class="bi bi-calendar2-event"></i> Change Expiration Date</button>
-                            <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="plan"><i class="bi bi-router"></i> Change Internet Plan</button>
-                            <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="client_type"><i class="bi bi-tag"></i> Change Client Type</button>
-                            <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="location"><i class="bi bi-geo-alt"></i> Change Location</button>
-                        <?php endif; ?>
+                        <span class="text-muted-c small"> | Updated: <strong><?= $s['updated_at'] !== null ? $h(date('d/m/Y H:i', strtotime((string) $s['updated_at']))) : '—' ?></strong></span>
                     </div>
                 </div>
             </div>
         </div>
             </div>
-        </div>
 
+            <div class="col-12">
+                <div class="card mb-4">
+                    <div class="card-header"><i class="bi bi-life-preserver"></i> Active Tickets (<?= count($activeTickets) ?>)</div>
+                    <?php if (count($activeTickets) === 0): ?>
+                        <div class="card-body text-muted-c small">No active tickets.</div>
+                    <?php else: ?>
+                        <div class="list-group list-group-flush">
+                            <?php foreach ($activeTickets as $ticket): ?>
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div class="flex-grow-1">
+                                            <div class="fw-semibold small"><?= htmlspecialchars($ticket['subject']) ?></div>
+                                            <div class="d-flex gap-1 mt-1 flex-wrap">
+                                                <?php $sb = match ($ticket['status']) { 'open' => 'primary', 'in_progress' => 'warning', 'resolved' => 'success', 'closed' => 'secondary', default => 'secondary' }; ?>
+                                                <span class="badge bg-<?= $sb ?>"><?= htmlspecialchars(str_replace('_', ' ', $ticket['status'])) ?></span>
+                                                <?php $pb = match ($ticket['priority']) { 'low' => 'secondary', 'medium' => 'info', 'high' => 'warning', 'urgent' => 'danger', default => 'secondary' }; ?>
+                                                <span class="badge bg-<?= $pb ?>"><?= htmlspecialchars($ticket['priority']) ?></span>
+                                            </div>
+                                            <div class="text-muted-c small mt-1"><?= htmlspecialchars(date('d/m/Y', strtotime((string) $ticket['created_at']))) ?></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+                </div>
+            </div>
+
+            <div class="col-9">
         <ul class="nav nav-tabs mb-4" id="profileTabs" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" id="tab-personal" data-bs-toggle="tab" data-bs-target="#pane-personal" type="button" role="tab">Personal Info</button>
@@ -388,6 +515,39 @@ $row = function (string $label, string $value): string {
                                     </div>
                                 <?php endif; ?>
                             </div>
+
+                            <div class="row g-3 mt-3 border-top pt-3">
+                                <div class="col-12">
+                                    <span class="fw-semibold small"><i class="bi bi-hdd-stack me-1"></i>ONU Mapping (GPON / OLT)</span>
+                                    <?php if ($onu !== null && $onu['link_state'] !== null): ?>
+                                        <span class="badge ms-2" style="background-color: <?= olt_state_color((string) $onu['link_state']) ?>;">
+                                            <?= htmlspecialchars(olt_state_label((string) $onu['link_state'])) ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="network_olt_id" class="form-label">OLT</label>
+                                    <select class="form-select" id="network_olt_id" name="olt_id"<?= $dis ?>>
+                                        <option value="">Select OLT...</option>
+                                        <?php foreach ($oltDevices as $od): ?>
+                                            <option value="<?= (int) $od['id'] ?>"<?= $onu !== null && (int) $onu['olt_id'] === (int) $od['id'] ? ' selected' : '' ?>><?= htmlspecialchars($od['model']) ?> (<?= htmlspecialchars($od['management_ip']) ?>)</option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="network_pon_port" class="form-label">PON Port</label>
+                                    <input type="number" class="form-control" id="network_pon_port" name="pon_port" min="1" max="64" placeholder="1" value="<?= $onu !== null && $onu['pon_port'] !== null ? (int) $onu['pon_port'] : '' ?>"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="network_onu_index" class="form-label">ONU Index</label>
+                                    <input type="number" class="form-control" id="network_onu_index" name="onu_index" min="1" max="256" placeholder="e.g. 1" value="<?= $onu !== null && $onu['onu_index'] !== null ? (int) $onu['onu_index'] : '' ?>"<?= $ro ?>>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="network_ont_serial" class="form-label">ONT Serial</label>
+                                    <input type="text" class="form-control" id="network_ont_serial" name="ont_serial" placeholder="e.g. VSOLTEST0001" value="<?= $onu !== null ? htmlspecialchars((string) ($onu['ont_serial'] ?? '')) : '' ?>"<?= $ro ?>>
+                                    <div class="form-text">Used to match OLT dying-gasp / LOS alarms to this subscriber.</div>
+                                </div>
+                            </div>
                             <?php if ($canManage): ?>
                                 <div class="d-flex justify-content-end mt-3">
                                     <button type="submit" class="btn btn-primary" id="networkSaveBtn">
@@ -416,8 +576,50 @@ $row = function (string $label, string $value): string {
 
             <div class="tab-pane fade" id="pane-tickets" role="tabpanel" tabindex="0">
                 <div class="card mb-4">
-                    <div class="card-header"><i class="bi bi-life-preserver"></i> Tickets</div>
-                    <div class="card-body text-muted-c">No data yet.</div>
+                    <div class="card-header d-flex align-items-center justify-content-between">
+                        <span><i class="bi bi-life-preserver me-1"></i> Tickets (<?= count($allTickets) ?>)</span>
+                        <?php if ($canManage): ?>
+                            <a href="<?= BASE_URL ?>/pages/tickets/new.php?subscriber_id=<?= $id ?>" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> New Ticket</a>
+                        <?php endif; ?>
+                    </div>
+                    <?php if (count($allTickets) === 0): ?>
+                        <div class="card-body text-muted-c">No tickets for this subscriber.</div>
+                    <?php else: ?>
+                        <div class="card-body p-4">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:50px;">#</th>
+                                            <th>Subject</th>
+                                            <th>Status</th>
+                                            <th>Priority</th>
+                                            <th>Category</th>
+                                            <th>Created</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($allTickets as $i => $ticket): ?>
+                                            <tr>
+                                                <td><?= $i + 1 ?></td>
+                                                <td class="fw-semibold"><?= htmlspecialchars($ticket['subject']) ?></td>
+                                                <td>
+                                                    <?php $sb = match ($ticket['status']) { 'open' => 'primary', 'in_progress' => 'warning', 'resolved' => 'success', 'closed' => 'secondary', default => 'secondary' }; ?>
+                                                    <span class="badge bg-<?= $sb ?>"><?= htmlspecialchars(str_replace('_', ' ', $ticket['status'])) ?></span>
+                                                </td>
+                                                <td>
+                                                    <?php $pb = match ($ticket['priority']) { 'low' => 'secondary', 'medium' => 'info', 'high' => 'warning', 'urgent' => 'danger', default => 'secondary' }; ?>
+                                                    <span class="badge bg-<?= $pb ?>"><?= htmlspecialchars($ticket['priority']) ?></span>
+                                                </td>
+                                                <td><?= htmlspecialchars($ticket['category']) ?></td>
+                                                <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $ticket['created_at']))) ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -438,7 +640,7 @@ $row = function (string $label, string $value): string {
             <div class="tab-pane fade" id="pane-audit" role="tabpanel" tabindex="0">
                 <div class="card mb-4">
                     <div class="card-header"><i class="bi bi-clock-history"></i> Audit Timeline</div>
-                    <div class="card-body p-0">
+                    <div class="card-body p-4">
                         <?php if (count($timeline) === 0): ?>
                             <div class="text-muted-c p-3">No activity recorded yet.</div>
                         <?php else: ?>
@@ -466,6 +668,8 @@ $row = function (string $label, string $value): string {
                         <?php endif; ?>
                     </div>
                 </div>
+            </div>
+        </div>
             </div>
         </div>
     </div>
@@ -500,6 +704,15 @@ $row = function (string $label, string $value): string {
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <div class="qe-group d-none" data-qe="zone">
+                    <label for="qe_zone_id" class="form-label">Zone</label>
+                    <select class="form-select" id="qe_zone_id" name="zone_id">
+                        <option value="">No Zone</option>
+                        <?php foreach ($zones as $zone): ?>
+                            <option value="<?= (int) $zone['id'] ?>"><?= htmlspecialchars((string) $zone['zone_code']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
                 <div class="qe-group d-none" data-qe="client_type">
                     <label for="qe_client_type" class="form-label">Client Type</label>
                     <select class="form-select" id="qe_client_type" name="client_type">
@@ -530,6 +743,50 @@ $row = function (string $label, string $value): string {
     </div>
 </div>
 
+<div class="modal fade" id="logoutHistoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-clock-history me-1"></i> Logout History</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <?php if (count($logouts) === 0): ?>
+                    <div class="text-muted-c p-3">No logout records yet.</div>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width:50px;">#</th>
+                                    <th>Logout Date &amp; Time</th>
+                                    <th>Session Start</th>
+                                    <th>Duration</th>
+                                    <th>Terminate Cause</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($logouts as $i => $lg): ?>
+                                    <tr>
+                                        <td><?= $i + 1 ?></td>
+                                        <td class="fw-semibold"><?= $h(date('d/m/Y H:i', strtotime((string) $lg['acctstoptime']))) ?></td>
+                                        <td><?= $h(date('d/m/Y H:i', strtotime((string) $lg['acctstarttime']))) ?></td>
+                                        <td><?= $lg['acctsessiontime'] !== null ? $h(gmdate('H:i:s', (int) $lg['acctsessiontime'])) : '—' ?></td>
+                                        <td><?= $h(str_replace('-', ' ', (string) $lg['acctterminatecause'])) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -539,6 +796,7 @@ $row = function (string $label, string $value): string {
         var subData = {
             expiration: <?= json_encode($s['expiration_date'] ?? null) ?>,
             plan_id: <?= json_encode((int) $s['plan_id']) ?>,
+            zone_id: <?= json_encode($s['zone_id']) ?>,
             client_type: <?= json_encode($s['client_type']) ?>,
             latitude: <?= json_encode($s['latitude']) ?>,
             longitude: <?= json_encode($s['longitude']) ?>,
@@ -575,6 +833,7 @@ $row = function (string $label, string $value): string {
             var titles = {
                 expiration: "Change Expiration Date",
                 plan: "Change Internet Plan",
+                zone: "Change Zone",
                 client_type: "Change Client Type",
                 location: "Change Location"
             };
@@ -585,6 +844,9 @@ $row = function (string $label, string $value): string {
             if (field === "plan") {
                 $("#qe_plan_id").val(subData.plan_id ? String(subData.plan_id) : "");
             }
+            if (field === "zone") {
+                $("#qe_zone_id").val(subData.zone_id ? String(subData.zone_id) : "");
+            }
             if (field === "client_type") {
                 $("#qe_client_type").val(subData.client_type || "");
             }
@@ -593,6 +855,10 @@ $row = function (string $label, string $value): string {
                 $("#qe_longitude").val(subData.longitude == null ? "" : subData.longitude);
             }
             $("#quickEditModal").modal("show");
+        });
+
+        $(".btn-logout-history").on("click", function () {
+            $("#logoutHistoryModal").modal("show");
         });
 
         $("#network_node_name").on("focus", function () {

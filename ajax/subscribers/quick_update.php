@@ -66,6 +66,42 @@ switch ($field) {
         }
         $after['node_id'] = $nodeId;
         $after['port_number'] = trim($input['port_number'] ?? '');
+
+        $oltId = ($input['olt_id'] ?? '') === '' ? null : (int) $input['olt_id'];
+        $ponPort = ($input['pon_port'] ?? '') === '' ? null : (int) $input['pon_port'];
+        $onuIndex = ($input['onu_index'] ?? '') === '' ? null : (int) $input['onu_index'];
+        $ontSerial = trim($input['ont_serial'] ?? '');
+
+        if ($oltId !== null && db_fetch_one('SELECT id FROM olt_devices WHERE id = :id AND deleted_at IS NULL', ['id' => $oltId]) === null) {
+            json_response(false, 'Invalid OLT device.');
+        }
+        if (($oltId === null) !== ($ponPort === null && $onuIndex === null)) {
+            json_response(false, 'OLT, PON port and ONU index must be provided together.');
+        }
+
+        $existingOnu = db_fetch_one('SELECT id FROM subscriber_onu WHERE subscriber_id = :id', ['id' => $id]);
+        if ($oltId === null) {
+            if ($existingOnu !== null) {
+                db_delete('subscriber_onu', 'id = :id', ['id' => (int) $existingOnu['id']]);
+            }
+        } elseif ($existingOnu === null) {
+            db_insert('subscriber_onu', [
+                'subscriber_id' => $id,
+                'olt_id' => $oltId,
+                'pon_port' => $ponPort,
+                'onu_index' => $onuIndex,
+                'ont_serial' => $ontSerial === '' ? null : $ontSerial,
+                'created_by' => auth_user_id(),
+            ]);
+        } else {
+            db_update('subscriber_onu', [
+                'olt_id' => $oltId,
+                'pon_port' => $ponPort,
+                'onu_index' => $onuIndex,
+                'ont_serial' => $ontSerial === '' ? null : $ontSerial,
+                'updated_by' => auth_user_id(),
+            ], 'id = :id', ['id' => (int) $existingOnu['id']]);
+        }
         break;
 
     case 'plan':
@@ -77,6 +113,16 @@ switch ($field) {
         }
         $before['plan_id'] = $subscriber['plan_id'];
         $after['plan_id'] = $planId;
+        break;
+
+    case 'zone':
+        $label = 'zone';
+        $zoneId = ($input['zone_id'] ?? '') === '' ? null : (int) $input['zone_id'];
+        if ($zoneId !== null && db_fetch_one('SELECT id FROM zones WHERE id = :id AND deleted_at IS NULL', ['id' => $zoneId]) === null) {
+            json_response(false, 'Invalid zone.');
+        }
+        $before['zone_id'] = $subscriber['zone_id'];
+        $after['zone_id'] = $zoneId;
         break;
 
     case 'client_type':

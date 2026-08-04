@@ -184,7 +184,7 @@ $activePage = 'sms-gateway';
                     </button>
                 <?php endif; ?>
             </div>
-            <div class="card-body p-0">
+            <div class="card-body p-4">
                 <div class="table-responsive">
                     <table id="smsTemplateTable" class="table table-hover align-middle mb-0 w-100">
                         <thead>
@@ -235,7 +235,7 @@ $activePage = 'sms-gateway';
             <div class="card-header d-flex align-items-center justify-content-between">
                 <span><i class="bi bi-chat-left-text"></i> Message Log</span>
             </div>
-            <div class="card-body p-0">
+            <div class="card-body p-4">
                 <div class="table-responsive">
                     <table id="smsLogTable" class="table table-hover align-middle mb-0 w-100">
                         <thead>

@@ -94,6 +94,12 @@
       var online = !!pt.online;
       var color = pt.color || "#6b7280";
       var statusBadge = statusLower === "active" ? "success" : (statusLower === "suspended" ? "warning" : "secondary");
+      var onlineBadge = online ? "success" : "secondary";
+      var onlineText = online ? "Online" : "Offline";
+      if (pt.offline_cause) {
+        onlineText = "Offline · " + (pt.offline_cause === "offline/po" ? "Power" : (pt.offline_cause === "offline/los" ? "LOS" : "Unknown"));
+        onlineBadge = pt.offline_cause === "offline/po" ? "secondary" : "danger";
+      }
 
       var marker = L.circleMarker([lat, lng], {
         radius: 9,
@@ -107,7 +113,7 @@
       var popupHtml =
         '<div class="nap-name">' + escHtml(pt.name) + "</div>" +
         "<div><span class='badge bg-" + statusBadge + "'>" + escHtml(statusLower.toUpperCase()) + "</span> " +
-        "<span class='badge bg-" + (online ? "success" : "secondary") + "'>" + (online ? "Online" : "Offline") + "</span></div>" +
+        "<span class='badge bg-" + onlineBadge + "'>" + escHtml(onlineText) + "</span></div>" +
         (pt.plan_name ? "<div><strong>Plan:</strong> " + escHtml(pt.plan_name) + "</div>" : "") +
         (pt.branch_name ? "<div><strong>Branch:</strong> " + escHtml(pt.branch_name) + "</div>" : "") +
         "<div><strong>Coords:</strong> " + lat.toFixed(6) + ", " + lng.toFixed(6) + "</div>" +

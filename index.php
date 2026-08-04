@@ -173,7 +173,7 @@ $footerLinks = [
             <div class="col-lg-6">
                 <div class="card">
                     <div class="card-header fw-bold">Project Structure</div>
-                    <div class="card-body p-0">
+                    <div class="card-body p-4">
                         <div class="table-responsive">
                             <table class="table align-middle mb-0">
                                 <thead>

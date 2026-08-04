@@ -72,20 +72,14 @@ check('sidebar renders groups', strpos($side, 'nav-group') !== false);
 
 $placeholders = [
     'pages/main/internal.php' => 'internal',
-    'pages/main/monitoring.php' => 'monitoring',
     'pages/masterfile/index.php' => 'masterfile',
     'pages/items/index.php' => 'items-services',
     'pages/suppliers/index.php' => 'supplier',
     'pages/networks/ip-pool.php' => 'ip-pool',
-    'pages/networks/olt-management.php' => 'olt-management',
     'pages/networks/topology-tree.php' => 'topology-tree',
     'pages/networks/health-monitoring.php' => 'health-monitoring',
     'pages/finance/index.php' => 'finance',
     'pages/inventory/index.php' => 'inventory',
-    'pages/tickets/new.php' => 'ticket-new',
-    'pages/tickets/index.php' => 'ticket-list',
-    'pages/tickets/internal.php' => 'ticket-internal',
-    'pages/tickets/escalated.php' => 'ticket-escalated',
     'pages/departments/index.php' => 'departments',
     'pages/reports/index.php' => 'reports',
 ];
@@ -96,6 +90,18 @@ foreach ($placeholders as $file => $pageKey) {
     $content = file_get_contents($path);
     check("placeholder activePage correct: $file", $content !== false && strpos($content, "'$pageKey'") !== false);
     check("placeholder uses shared template: $file", $content !== false && strpos($content, 'templates/placeholder.php') !== false);
+}
+
+$ticketsFiles = [
+    'pages/tickets/new.php',
+    'pages/tickets/index.php',
+    'pages/tickets/internal.php',
+    'pages/tickets/escalated.php',
+];
+foreach ($ticketsFiles as $file) {
+    $content = file_get_contents($root . '/' . $file);
+    check("ticket page no longer placeholder: $file", $content !== false && strpos($content, 'templates/placeholder.php') === false);
+    check("ticket page has DataTable or form: $file", $content !== false && (strpos($content, 'ticketsTable') !== false || strpos($content, 'newTicketForm') !== false));
 }
 
 $liveMaps = file_get_contents($root . '/pages/live-maps/index.php');

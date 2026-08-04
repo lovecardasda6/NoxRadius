@@ -700,6 +700,74 @@
     });
   };
 
+  CRUD.initTickets = function () {
+    CRUD.initTable("#ticketsTable");
+
+    $(".btn-edit").off("click").on("click", function () {
+      var $btn = $(this);
+      $("#ticketModalTitle").text("Edit Ticket");
+      $("#ticketId").val($btn.data("id"));
+      $("#subject").val($btn.data("subject"));
+      $("#subscriber_id").val($btn.data("subscriber-id") || "");
+      $("#description").val($btn.data("description"));
+      $("#status").val($btn.data("status"));
+      $("#priority").val($btn.data("priority"));
+      $("#category").val($btn.data("category"));
+      $("#assigned_to").val($btn.data("assigned-to") || "");
+      $("#ticketModal").modal("show");
+    });
+
+    $("#addTicketBtn").off("click").on("click", function () {
+      $("#ticketModalTitle").text("Add Ticket");
+      $("#ticketForm")[0].reset();
+      $("#ticketId").val("");
+      $("#priority").val("medium");
+      $("#status").val("open");
+    });
+
+    $("#ticketForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var data = $(this).serialize();
+      crudPost("../../ajax/tickets/save.php", data, "Ticket saved!", "Failed to save ticket.");
+    });
+
+    $(".btn-delete").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("subject");
+      CRUD.confirmDelete("Delete ticket \"" + name + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/tickets/delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "Ticket deleted!", "Failed to delete ticket.");
+      });
+    });
+  };
+
+  CRUD.initNewTicket = function () {
+    $("#newTicketForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var btn = $("#newTicketSaveBtn");
+      if (btn.length) btn.prop("disabled", true);
+      $.ajax({
+        url: "../../ajax/tickets/save.php",
+        method: "POST",
+        data: $(this).serialize(),
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Ticket created!");
+            setTimeout(function () { window.location.href = "index.php"; }, 700);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to create ticket.");
+            if (btn.length) btn.prop("disabled", false);
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to create ticket.");
+          if (btn.length) btn.prop("disabled", false);
+        });
+    });
+  };
+
   global.initCrud = function (module) {
     $(function () {
       if (typeof CRUD["init" + module[0].toUpperCase() + module.slice(1)] === "function") {
