@@ -12,7 +12,6 @@ require_once __DIR__ . '/../../helpers/csrf.php';
 auth_require_permission('subscribers.manage');
 
 $branches = db_fetch_all('SELECT id, name FROM branches WHERE deleted_at IS NULL ORDER BY name');
-$plans = db_fetch_all('SELECT id, name FROM internet_plans WHERE deleted_at IS NULL ORDER BY name');
 
 $isEdit = false;
 $formSubscriber = [

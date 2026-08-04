@@ -35,6 +35,7 @@ $powerCount = (int) (db_fetch_one('SELECT COUNT(*) AS c FROM onu_link_status WHE
 $losCount = (int) (db_fetch_one('SELECT COUNT(*) AS c FROM onu_link_status WHERE state = "offline_los"')['c'] ?? 0);
 $waitAuthCount = (int) (db_fetch_one('SELECT COUNT(*) AS c FROM onu_link_status WHERE state = "wait_auth"')['c'] ?? 0);
 $alarmCount = count($alarms);
+$hasAlarms = $alarmCount > 0;
 
 $pageTitle = 'Monitoring';
 $activePage = 'monitoring';
@@ -101,13 +102,13 @@ $activePage = 'monitoring';
                 </div>
             </div>
             <div class="col-6 col-md-3">
-                <div class="stat-tile monitor-tile" data-filter="wait_auth">
+                <a class="stat-tile monitor-tile text-decoration-none" href="<?= BASE_URL ?>/pages/networks/waiting-auth.php">
                     <div class="stat-icon" style="background-color: #d97706;"><i class="bi bi-shield-exclamation"></i></div>
                     <div class="stat-body">
                         <div class="stat-value"><?= $waitAuthCount ?></div>
                         <div class="stat-label">Waiting Auth</div>
                     </div>
-                </div>
+                </a>
             </div>
             <div class="col-6 col-md-3">
                 <div class="stat-tile monitor-tile" data-filter="">
@@ -185,6 +186,7 @@ $activePage = 'monitoring';
 <script>
     $(function () {
         var activeFilter = '';
+        var hasRows = <?= $hasAlarms ? 'true' : 'false' ?>;
 
         $.fn.dataTable.ext.search.push(function (settings, searchData, dataIndex) {
             if (!activeFilter) return true;
@@ -192,23 +194,25 @@ $activePage = 'monitoring';
             return $(node).attr('data-state') === activeFilter;
         });
 
-        var table = $("#monitorTable").DataTable({
-            columnDefs: [{ orderable: false, targets: 0 }],
-            order: [[7, "desc"]]
-        });
-        table.on("order.dt search.dt", function () {
-            table.column(0, { search: "applied", order: "applied" }).nodes().each(function (cell, i) {
-                cell.innerHTML = i + 1;
+        if (hasRows) {
+            var table = $("#monitorTable").DataTable({
+                columnDefs: [{ orderable: false, targets: 0 }],
+                order: [[7, "desc"]]
             });
-        }).draw();
+            table.on("order.dt search.dt", function () {
+                table.column(0, { search: "applied", order: "applied" }).nodes().each(function (cell, i) {
+                    cell.innerHTML = i + 1;
+                });
+            }).draw();
 
-        $(".monitor-tile").on("click", function () {
-            var $tile = $(this);
-            activeFilter = $tile.data("filter") || '';
-            $(".monitor-tile").removeClass("active");
-            $tile.addClass("active");
-            table.draw();
-        });
+            $(".monitor-tile").on("click", function () {
+                var $tile = $(this);
+                activeFilter = $tile.data("filter") || '';
+                $(".monitor-tile").removeClass("active");
+                $tile.addClass("active");
+                table.draw();
+            });
+        }
 
         $("#refreshBtn").on("click", function () {
             location.reload();

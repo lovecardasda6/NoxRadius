@@ -23,7 +23,6 @@ if ($formSubscriber === null) {
 $isEdit = true;
 
 $branches = db_fetch_all('SELECT id, name FROM branches WHERE deleted_at IS NULL ORDER BY name');
-$plans = db_fetch_all('SELECT id, name FROM internet_plans WHERE deleted_at IS NULL ORDER BY name');
 
 $pageTitle = 'Edit Subscriber';
 $activePage = 'subscribers';

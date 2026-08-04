@@ -190,7 +190,8 @@ check('form has dob + place of birth', strpos($form, 'id="date_of_birth"') !== f
 check('form has lat/lng + autolocate', strpos($form, 'id="latitude"') !== false && strpos($form, 'id="longitude"') !== false && strpos($form, 'btnAutoLocateSub') !== false);
 check('form has client_type', strpos($form, 'id="client_type"') !== false);
 check('form has branch select', strpos($form, 'id="branch_id"') !== false);
-check('form has plan select', strpos($form, 'id="plan_id"') !== false);
+check('form has no plan select', strpos($form, 'id="plan_id"') === false);
+check('form notes plan assigned on profile', strpos($form, 'Internet plan is assigned on the subscriber profile') !== false);
 check('form status restricted to pending', strpos($form, 'Status is restricted to Pending') !== false);
 check('form has pppoe username', strpos($form, 'id="pppoe_username"') !== false);
 check('form has radius password', strpos($form, 'id="radius_password"') !== false);
@@ -229,6 +230,7 @@ check('view nap filters as you type', strpos($view, 'renderNapList') !== false &
 check('view nap input syncs hidden id', strpos($view, 'network_node_id') !== false && strpos($view, 'data("id")') !== false);
 check('view network tab has nap and port fields', strpos($view, 'name="node_id"') !== false && strpos($view, 'name="port_number"') !== false && strpos($view, 'Network Access Point (NAP)') !== false);
 check('view network tab has save button', strpos($view, 'id="networkSaveBtn"') !== false && strpos($view, 'Save Network Details') !== false);
+check('view network tab has plan select', strpos($view, 'id="network_plan_id"') !== false && strpos($view, 'name="plan_id"') !== false);
 check('view gates quick actions by permission', substr_count($view, 'btn-quick') >= 5);
 
 $quickUpdate = file_get_contents('C:/laragon/www/NoxRadius/ajax/subscribers/quick_update.php');
@@ -240,6 +242,7 @@ check('quick_update requires nap and port for expiration', strpos($quickUpdate, 
 check('quick_update handles network field', strpos($quickUpdate, "case 'network':") !== false);
 check('quick_update validates nap', strpos($quickUpdate, 'Invalid Network Access Point (NAP)') !== false && strpos($quickUpdate, 'type IN ("NAP", "Access Point")') !== false);
 check('quick_update persists port number', strpos($quickUpdate, "'port_number'") !== false);
+check('quick_update network handles plan', strpos($quickUpdate, 'Invalid internet plan.') !== false && strpos($quickUpdate, "\$after['plan_id'] = \$planId;") !== false);
 check('quick_update handles plan', strpos($quickUpdate, 'internet_plans') !== false && strpos($quickUpdate, 'Invalid internet plan') !== false);
 check('quick_update handles client type', strpos($quickUpdate, 'subscriber_client_types()') !== false && strpos($quickUpdate, 'Invalid client type') !== false);
 check('quick_update handles location', strpos($quickUpdate, 'latitude') !== false && strpos($quickUpdate, 'longitude') !== false);
@@ -292,6 +295,8 @@ check('save persists mobile numbers', strpos($save, "'mobile_number' =>") !== fa
 check('save persists additional notes', strpos($save, "'additional_notes' =>") !== false);
 check('save checks branch exists', strpos($save, 'Selected branch does not exist') !== false);
 check('save checks plan exists', strpos($save, 'Selected internet plan does not exist') !== false);
+check('save allows planless create', strpos($save, '$planId > 0 ? $planId : null') !== false);
+check('save keeps plan on update', strpos($save, "\$data['plan_id'] = \$planId > 0 ? \$planId : null;") !== false && strpos($save, "'plan_id' =>") === false);
 check('save checks duplicate username', strpos($save, 'PPPoE username is already taken') !== false);
 check('save logs audit', strpos($save, "audit_log('subscribers'") !== false);
 check('save forces pending on create', strpos($save, "\$data['status'] = 'pending';") !== false);

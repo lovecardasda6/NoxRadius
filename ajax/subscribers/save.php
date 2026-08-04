@@ -37,7 +37,7 @@ if ($clientType === '') {
 if ($branchId <= 0) {
     json_response(false, 'Please select a branch.');
 }
-if ($planId <= 0) {
+if ($planId < 0) {
     json_response(false, 'Please select an internet plan.');
 }
 
@@ -79,7 +79,7 @@ if ($password === '') {
 if (db_fetch_one('SELECT id FROM branches WHERE id = :id AND deleted_at IS NULL', ['id' => $branchId]) === null) {
     json_response(false, 'Selected branch does not exist.');
 }
-if (db_fetch_one('SELECT id FROM internet_plans WHERE id = :id AND deleted_at IS NULL', ['id' => $planId]) === null) {
+if ($planId > 0 && db_fetch_one('SELECT id FROM internet_plans WHERE id = :id AND deleted_at IS NULL', ['id' => $planId]) === null) {
     json_response(false, 'Selected internet plan does not exist.');
 }
 
@@ -112,7 +112,6 @@ $data = [
     'general_address' => $input['general_address'] ?? '',
     'client_type' => $clientType,
     'branch_id' => $branchId,
-    'plan_id' => $planId,
     'notes' => $input['notes'] ?? '',
     'additional_notes' => $input['additional_notes'] ?? '',
     'pppoe_username' => $username,
@@ -143,6 +142,7 @@ try {
     }
 
     $data['status'] = 'pending';
+    $data['plan_id'] = $planId > 0 ? $planId : null;
 
     $newId = db_insert('subscribers', audit_add_columns($data));
     $new = db_fetch_one('SELECT * FROM subscribers WHERE id = :id', ['id' => $newId]);

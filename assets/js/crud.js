@@ -683,7 +683,9 @@
         .done(function (res) {
           if (res && res.success) {
             CRUD.toast("success", res.message || "Subscriber saved!");
-            setTimeout(function () { window.location.href = "index.php"; }, 700);
+            setTimeout(function () {
+              window.location.href = res.id ? "view.php?id=" + res.id : "index.php";
+            }, 700);
           } else {
             CRUD.toast("error", (res && res.message) || "Failed to save subscriber.");
             if (btn.length) {

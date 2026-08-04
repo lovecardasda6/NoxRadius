@@ -67,6 +67,13 @@ switch ($field) {
         $after['node_id'] = $nodeId;
         $after['port_number'] = trim($input['port_number'] ?? '');
 
+        $planId = ($input['plan_id'] ?? '') === '' ? null : (int) $input['plan_id'];
+        if ($planId !== null && db_fetch_one('SELECT id FROM internet_plans WHERE id = :id AND deleted_at IS NULL', ['id' => $planId]) === null) {
+            json_response(false, 'Invalid internet plan.');
+        }
+        $before['plan_id'] = $subscriber['plan_id'];
+        $after['plan_id'] = $planId;
+
         $oltId = ($input['olt_id'] ?? '') === '' ? null : (int) $input['olt_id'];
         $ponPort = ($input['pon_port'] ?? '') === '' ? null : (int) $input['pon_port'];
         $onuIndex = ($input['onu_index'] ?? '') === '' ? null : (int) $input['onu_index'];

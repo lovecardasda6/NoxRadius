@@ -518,6 +518,28 @@ $row = function (string $label, string $value): string {
 
                             <div class="row g-3 mt-3 border-top pt-3">
                                 <div class="col-12">
+                                    <span class="fw-semibold small"><i class="bi bi-cash-coin me-1"></i>Internet Plan</span>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="network_plan_id" class="form-label">Internet Plan</label>
+                                    <select class="form-select" id="network_plan_id" name="plan_id"<?= $dis ?>>
+                                        <option value="">No Plan Assigned</option>
+                                        <?php foreach ($plans as $plan): ?>
+                                            <option value="<?= (int) $plan['id'] ?>"<?= (int) $s['plan_id'] === (int) $plan['id'] ? ' selected' : '' ?>><?= htmlspecialchars($plan['name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 d-flex align-items-end">
+                                    <?php if ($s['plan_id'] !== null): ?>
+                                        <span class="badge text-bg-primary mb-3"><i class="bi bi-wifi me-1"></i><?= htmlspecialchars((string) $s['plan_name']) ?></span>
+                                    <?php else: ?>
+                                        <span class="badge text-bg-secondary mb-3">No plan assigned</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+
+                            <div class="row g-3 mt-3 border-top pt-3">
+                                <div class="col-12">
                                     <span class="fw-semibold small"><i class="bi bi-hdd-stack me-1"></i>ONU Mapping (GPON / OLT)</span>
                                     <?php if ($onu !== null && $onu['link_state'] !== null): ?>
                                         <span class="badge ms-2" style="background-color: <?= olt_state_color((string) $onu['link_state']) ?>;">

@@ -169,15 +169,6 @@ $f = function (string $key, string $default = '') use ($formS) {
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <label for="plan_id" class="form-label">Internet Plan <span class="text-danger">*</span></label>
-                    <select class="form-select" id="plan_id" name="plan_id" required>
-                        <option value="">Select Plan...</option>
-                        <?php foreach ($plans as $plan): ?>
-                            <option value="<?= (int) $plan['id'] ?>" <?= (int) ($formS['plan_id'] ?? 0) === (int) $plan['id'] ? 'selected' : '' ?>><?= htmlspecialchars($plan['name']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-4">
                     <label for="status" class="form-label">Initial Status <span class="text-danger">*</span></label>
                     <?php if ($isEdit): ?>
                         <select class="form-select" id="status" name="status">
@@ -192,6 +183,9 @@ $f = function (string $key, string $default = '') use ($formS) {
                         <input type="hidden" name="status" value="pending">
                         <div class="form-text">Status is restricted to Pending.</div>
                     <?php endif; ?>
+                </div>
+                <div class="col-12">
+                    <div class="form-text"><i class="bi bi-cash-coin me-1"></i>Internet plan is assigned on the subscriber profile under the <strong>Network / Radius</strong> tab.</div>
                 </div>
             </div>
         </div>

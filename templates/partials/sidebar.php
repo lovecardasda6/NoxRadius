@@ -14,6 +14,7 @@ $sidebarNav = [
     ]],
     ['section' => 'CRM', 'icon' => 'bi bi-people-fill', 'items' => [
         ['page' => 'subscribers', 'label' => 'Subscribers', 'href' => BASE_URL . '/pages/subscribers/index.php', 'icon' => 'bi bi-person-badge', 'permission' => 'subscribers.view'],
+        ['page' => 'los-subscribers', 'label' => 'LOS Subscribers', 'href' => BASE_URL . '/pages/networks/los-subscribers.php', 'icon' => 'bi bi-wifi-off', 'permission' => 'networks.view'],
         ['page' => 'live-maps', 'label' => 'Live Maps', 'href' => BASE_URL . '/pages/live-maps/index.php', 'icon' => 'bi bi-geo-alt'],
     ]],
     ['section' => 'Networks', 'icon' => 'bi bi-hdd-network-fill', 'items' => [
@@ -21,7 +22,7 @@ $sidebarNav = [
         ['page' => 'nas', 'label' => 'NAS', 'href' => BASE_URL . '/pages/networks/nas.php', 'icon' => 'bi bi-router', 'permission' => 'networks.view'],
         ['page' => 'olt-management', 'label' => 'OLT Management', 'href' => BASE_URL . '/pages/networks/olt-management.php', 'icon' => 'bi bi-hdd-stack-fill', 'permission' => 'networks.view'],
         ['page' => 'zones', 'label' => 'Zones', 'href' => BASE_URL . '/pages/networks/zones.php', 'icon' => 'bi bi-geo-alt', 'permission' => 'networks.view'],
-        ['page' => 'los-subscribers', 'label' => 'LOS Subscribers', 'href' => BASE_URL . '/pages/networks/los-subscribers.php', 'icon' => 'bi bi-signal-slash', 'permission' => 'networks.view'],
+        ['page' => 'waiting-auth', 'label' => 'Waiting Auth', 'href' => BASE_URL . '/pages/networks/waiting-auth.php', 'icon' => 'bi bi-shield-exclamation', 'permission' => 'networks.view'],
         ['page' => 'nodes', 'label' => 'Nodes', 'href' => BASE_URL . '/pages/networks/nodes.php', 'icon' => 'bi bi-diagram-3', 'permission' => 'networks.view'],
         ['page' => 'topology-tree', 'label' => 'Topology Tree', 'href' => BASE_URL . '/pages/networks/topology-tree.php', 'icon' => 'bi bi-bezier2'],
         ['page' => 'live-map', 'label' => 'Live Map', 'href' => BASE_URL . '/pages/networks/live-map.php', 'icon' => 'bi bi-map', 'permission' => 'networks.view'],

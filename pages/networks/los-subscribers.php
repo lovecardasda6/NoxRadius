@@ -160,6 +160,34 @@ $activePage = 'los-subscribers';
             </div>
         </div>
 
+        <div class="card mb-3">
+            <div class="card-header">
+                <span><i class="bi bi-collection me-1"></i> Zones</span>
+            </div>
+            <div class="card-body p-3">
+                <div class="row g-2">
+                    <div class="col-6 col-md-3 col-xl-2">
+                        <div class="stat-tile monitor-tile zone-tile active" data-zone="">
+                            <div class="stat-body">
+                                <div class="stat-value"><?= count($losSubscribers) ?></div>
+                                <div class="stat-label">All Zones</div>
+                            </div>
+                        </div>
+                    </div>
+                    <?php foreach ($losByZone as $zone): ?>
+                        <div class="col-6 col-md-3 col-xl-2">
+                            <div class="stat-tile monitor-tile zone-tile" data-zone="<?= htmlspecialchars($zone['zone_code']) ?>">
+                                <div class="stat-body">
+                                    <div class="stat-value"><?= count($zone['subscribers']) ?></div>
+                                    <div class="stat-label"><?= htmlspecialchars($zone['zone_code']) ?></div>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+
         <div class="card">
             <div class="card-header">
                 <span><i class="bi bi-exclamation-triangle me-1"></i> LOS Subscribers</span>
@@ -183,7 +211,7 @@ $activePage = 'los-subscribers';
                         </thead>
                         <tbody>
                             <?php foreach ($losSubscribers as $i => $sub): ?>
-                                <tr>
+                                <tr data-zone="<?= htmlspecialchars($sub['zone_code']) ?>">
                                     <td></td>
                                     <td>
                                         <a href="<?= BASE_URL ?>/pages/subscribers/view.php?id=<?= (int) $sub['subscriber_id'] ?>"><?= htmlspecialchars($sub['name']) ?></a>
@@ -251,15 +279,34 @@ $activePage = 'los-subscribers';
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
 
     $(function () {
-        var table = $("#losTable").DataTable({
-            columnDefs: [{ orderable: false, targets: 0 }],
-            order: [[1, "asc"]]
+        var hasRows = <?= count($losSubscribers) > 0 ? 'true' : 'false' ?>;
+        var zoneFilter = '';
+
+        $.fn.dataTable.ext.search.push(function (settings, searchData, dataIndex) {
+            if (!zoneFilter) return true;
+            var node = settings.aoData[dataIndex].nTr;
+            return $(node).attr('data-zone') === zoneFilter;
         });
-        table.on("order.dt search.dt", function () {
-            table.column(0, { search: "applied", order: "applied" }).nodes().each(function (cell, i) {
-                cell.innerHTML = i + 1;
+
+        if (hasRows) {
+            var table = $("#losTable").DataTable({
+                columnDefs: [{ orderable: false, targets: 0 }],
+                order: [[1, "asc"]]
             });
-        }).draw();
+            table.on("order.dt search.dt", function () {
+                table.column(0, { search: "applied", order: "applied" }).nodes().each(function (cell, i) {
+                    cell.innerHTML = i + 1;
+                });
+            }).draw();
+
+            $(".zone-tile").on("click", function () {
+                var $tile = $(this);
+                zoneFilter = $tile.data("zone") || '';
+                $(".zone-tile").removeClass("active");
+                $tile.addClass("active");
+                table.draw();
+            });
+        }
 
         $("#refreshBtn").on("click", function () {
             location.reload();
