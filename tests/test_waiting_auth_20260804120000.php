@@ -37,6 +37,7 @@ check('has stat tiles', strpos($page, 'stat-tile') !== false);
 check('has refresh button', strpos($page, 'id="refreshBtn"') !== false);
 check('hasRows guard', strpos($page, 'hasRows') !== false);
 check('uses olt_state_label', strpos($page, 'olt_state_label') !== false);
+check('defines BASE_URL in js', strpos($page, 'window.BASE_URL = ') !== false);
 
 $sidebar = file_get_contents('C:/laragon/www/NoxRadius/templates/partials/sidebar.php');
 check('sidebar has Waiting Auth', strpos($sidebar, "'label' => 'Waiting Auth'") !== false);

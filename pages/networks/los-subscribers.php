@@ -85,6 +85,10 @@ foreach ($losByZone as $zoneKey => $zone) {
 $canSms = auth_can('sms_gateway.manage');
 $smsGatewayConfigured = sms_gateway_config() !== null;
 
+$smsTemplates = array_values(array_filter(sms_templates_list(), function ($t) {
+    return (int) $t['is_active'] === 1;
+}));
+
 $pageTitle = 'LOS Subscribers';
 $activePage = 'los-subscribers';
 ?>
@@ -254,6 +258,15 @@ $activePage = 'los-subscribers';
                     <textarea class="form-control font-monospace" id="blastRecipients" rows="6" required></textarea>
                 </div>
                 <div class="mb-1">
+                    <label class="form-label" for="blastTemplate">Use Template</label>
+                    <select class="form-select" id="blastTemplate">
+                        <option value="">— Select a template —</option>
+                        <?php foreach ($smsTemplates as $t): ?>
+                            <option value="<?= (int) $t['id'] ?>" data-body="<?= htmlspecialchars($t['body'], ENT_QUOTES) ?>"><?= htmlspecialchars($t['template_name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="mb-1 mt-3">
                     <label class="form-label" for="blastMessage">Message</label>
                     <textarea class="form-control" id="blastMessage" rows="4" maxlength="160" required></textarea>
                 </div>
@@ -277,6 +290,7 @@ $activePage = 'los-subscribers';
 <script src="../../assets/js/dashboard.js"></script>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
+    window.BASE_URL = <?= json_encode(BASE_URL) ?>;
 
     $(function () {
         var hasRows = <?= count($losSubscribers) > 0 ? 'true' : 'false' ?>;
@@ -322,9 +336,14 @@ $activePage = 'los-subscribers';
             var $btn = $(this);
             $("#blastZoneName").text($btn.data("zone"));
             $("#blastRecipients").val($btn.data("recipients").join("\n"));
+            $("#blastTemplate").val("");
             $("#blastMessage").val("");
             $("#blastCharCount").text("0 / 160");
             blastModal.show();
+        });
+
+        $("#blastTemplate").on("change", function () {
+            $("#blastMessage").val($(this).find("option:selected").data("body") || "").trigger("input");
         });
 
         $("#blastMessage").on("input", function () {

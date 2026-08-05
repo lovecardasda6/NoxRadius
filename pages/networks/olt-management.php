@@ -244,15 +244,15 @@ $activePage = 'olt-management';
             });
         }).draw();
 
-        $("#addOltBtn").on("click", function () {
-            $("#oltForm")[0].reset();
-            $("#oltId").val("");
-            $("#oltModalTitle").text("Add OLT Device");
-            $("#pon_port_count").val(1);
-            $("#onu_max").val(64);
-            $("#snmp_version").val("2c");
-            $("#poller_enabled").prop("checked", true);
-        });
+            $("#addOltBtn").on("click", function () {
+                $("#oltForm")[0].reset();
+                $("#oltId").val("");
+                $("#oltModalTitle").text("Add OLT Device");
+                $("#pon_port_count").val(1);
+                $("#onu_max").val(64);
+                $("#snmp_version").val("2c");
+                $("#poller_enabled").prop("checked", true);
+            });
 
         $("#oltsTable").on("click", ".btn-edit", function () {
             var tr = $(this).closest("tr");

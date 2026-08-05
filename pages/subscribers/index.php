@@ -67,6 +67,7 @@ $activePage = 'subscribers';
                         <thead>
                             <tr>
                                 <th style="width: 50px;">#</th>
+                                <th>Account ID</th>
                                 <th>Name</th>
                                 <th>Client Type</th>
                                 <th>Branch</th>
@@ -81,6 +82,7 @@ $activePage = 'subscribers';
                                 <?php $fullName = subscriber_full_name($s); ?>
                                 <tr>
                                     <td></td>
+                                    <td class="text-muted-c">ACCT-<?= 100000 + (int) $s['id'] ?></td>
                                     <td class="fw-semibold">
                                         <?= htmlspecialchars($fullName) ?>
                                         <div class="text-muted-c small"><?= htmlspecialchars($s['pppoe_username']) ?></div>

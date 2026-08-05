@@ -138,6 +138,7 @@ $activePage = 'monitoring';
                                 <th>Raw State</th>
                                 <th>Subscriber</th>
                                 <th>Last Change</th>
+                                <th style="width: 110px;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -162,10 +163,15 @@ $activePage = 'monitoring';
                                         <?php endif; ?>
                                     </td>
                                     <td><?= htmlspecialchars((string) $alarm['last_change']) ?></td>
+                                    <td>
+                                        <a class="icon-btn btn-view" href="<?= BASE_URL ?>/pages/networks/onu-info.php?olt_id=<?= (int) $alarm['olt_id'] ?>&pon_port=<?= (int) $alarm['pon_port'] ?>&onu_index=<?= (int) $alarm['onu_index'] ?>" title="View OLT information">
+                                            <i class="bi bi-hdd-stack-fill"></i>
+                                        </a>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                             <?php if (count($alarms) === 0): ?>
-                                <tr><td colspan="8" class="text-center text-muted-c py-4">No active alarms. Poll an OLT to start collecting link states.</td></tr>
+                                <tr><td colspan="9" class="text-center text-muted-c py-4">No active alarms. Poll an OLT to start collecting link states.</td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>

@@ -54,6 +54,32 @@ switch ($field) {
         $label = 'network details';
         $before['node_id'] = $subscriber['node_id'];
         $before['port_number'] = $subscriber['port_number'];
+
+        $username = trim((string) ($input['pppoe_username'] ?? ''));
+        if ($username === '') {
+            $username = subscriber_generate_username($subscriber['first_name'], $subscriber['last_name'], $subscriber['middle_name']);
+        }
+        if (!preg_match('/^[a-zA-Z0-9_.\-]{3,64}$/', $username)) {
+            json_response(false, 'Invalid PPPoE username. Use letters, numbers, dots, dashes, or underscores (3-64 characters).');
+        }
+        $dup = db_fetch_one('SELECT id FROM subscribers WHERE pppoe_username = :u AND id <> :id', ['u' => $username, 'id' => $id]);
+        if ($dup !== null) {
+            json_response(false, 'PPPoE username is already taken.');
+        }
+
+        $simultaneousRaw = trim((string) ($input['simultaneous_use'] ?? ''));
+        $simultaneousUse = $simultaneousRaw === '' ? 1 : (int) $simultaneousRaw;
+        if ($simultaneousUse < 0) {
+            json_response(false, 'Simultaneous use must be 0 or more.');
+        }
+
+        $before['pppoe_username'] = $subscriber['pppoe_username'];
+        $before['radius_password'] = $subscriber['radius_password'];
+        $before['simultaneous_use'] = $subscriber['simultaneous_use'];
+        $after['pppoe_username'] = $username;
+        $after['radius_password'] = trim((string) ($input['radius_password'] ?? ''));
+        $after['simultaneous_use'] = $simultaneousUse;
+
         $nodeId = ($input['node_id'] ?? '') === '' ? null : (int) $input['node_id'];
         if ($nodeId !== null) {
             $node = db_fetch_one(

@@ -555,6 +555,68 @@ a {
   color: var(--nx-muted) !important;
 }
 
+/* ===== ONU information ===== */
+.info-grid dt {
+  font-weight: 500;
+  color: var(--nx-muted);
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px dashed var(--nx-border);
+}
+
+.info-grid dd {
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px dashed var(--nx-border);
+}
+
+.info-grid dd:last-child,
+.info-grid dt:last-child {
+  border-bottom: 0;
+}
+
+.onu-tabs .nav-link {
+  color: var(--nx-muted);
+  border: 0;
+  border-radius: 0;
+  font-weight: 500;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 2px solid transparent;
+}
+
+.onu-tabs .nav-link.active {
+  color: var(--nx-primary);
+  border-bottom-color: var(--nx-primary);
+  background-color: transparent;
+}
+
+.onu-tabs .nav-link:hover {
+  color: var(--nx-primary);
+}
+
+.icon-btn {
+  background: transparent;
+  border: none;
+  color: var(--nx-muted);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--nx-radius);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.icon-btn:hover {
+  background-color: rgba(37, 99, 235, 0.08);
+  color: var(--nx-primary);
+}
+
+.icon-btn.text-danger:hover {
+  background-color: rgba(220, 38, 38, 0.08);
+  color: var(--nx-danger);
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 991.98px) {
   .sidebar {

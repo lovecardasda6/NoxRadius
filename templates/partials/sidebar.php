@@ -22,6 +22,7 @@ $sidebarNav = [
         ['page' => 'nas', 'label' => 'NAS', 'href' => BASE_URL . '/pages/networks/nas.php', 'icon' => 'bi bi-router', 'permission' => 'networks.view'],
         ['page' => 'olt-management', 'label' => 'OLT Management', 'href' => BASE_URL . '/pages/networks/olt-management.php', 'icon' => 'bi bi-hdd-stack-fill', 'permission' => 'networks.view'],
         ['page' => 'zones', 'label' => 'Zones', 'href' => BASE_URL . '/pages/networks/zones.php', 'icon' => 'bi bi-geo-alt', 'permission' => 'networks.view'],
+        ['page' => 'vlans', 'label' => 'VLANs', 'href' => BASE_URL . '/pages/networks/vlans.php', 'icon' => 'bi bi-ethernet', 'permission' => 'networks.view'],
         ['page' => 'waiting-auth', 'label' => 'Waiting Auth', 'href' => BASE_URL . '/pages/networks/waiting-auth.php', 'icon' => 'bi bi-shield-exclamation', 'permission' => 'networks.view'],
         ['page' => 'nodes', 'label' => 'Nodes', 'href' => BASE_URL . '/pages/networks/nodes.php', 'icon' => 'bi bi-diagram-3', 'permission' => 'networks.view'],
         ['page' => 'topology-tree', 'label' => 'Topology Tree', 'href' => BASE_URL . '/pages/networks/topology-tree.php', 'icon' => 'bi bi-bezier2'],

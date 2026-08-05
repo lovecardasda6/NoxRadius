@@ -20,11 +20,19 @@ if (!auth_can('networks.view') && !auth_can('subscribers.view')) {
 $term = trim((string) ($_GET['term'] ?? ''));
 $limit = 20;
 
-$params = ['limit' => $limit];
+$params = [];
 $like = '';
 if ($term !== '') {
-    $like = 'AND (s.first_name LIKE :term OR s.middle_name LIKE :term OR s.last_name LIKE :term OR s.pppoe_username LIKE :term)';
+    $like = 'AND (s.first_name LIKE :term OR s.middle_name LIKE :term OR s.last_name LIKE :term OR s.pppoe_username LIKE :term';
     $params['term'] = '%' . $term . '%';
+    if (is_numeric($term)) {
+        $termId = ((int) $term) - 100000;
+        if ($termId > 0) {
+            $like .= ' OR s.id = :termId';
+            $params['termId'] = $termId;
+        }
+    }
+    $like .= ')';
 }
 
 $rows = db_fetch_all(
@@ -35,7 +43,7 @@ $rows = db_fetch_all(
        AND so.id IS NULL
        $like
      ORDER BY s.last_name, s.first_name
-     LIMIT :limit",
+     LIMIT " . (int) $limit,
     $params
 );
 
@@ -43,6 +51,7 @@ $result = [];
 foreach ($rows as $r) {
     $result[] = [
         'id' => (int) $r['id'],
+        'account_id' => 100000 + (int) $r['id'],
         'name' => subscriber_full_name($r),
         'pppoe_username' => $r['pppoe_username'],
         'status' => $r['status'],

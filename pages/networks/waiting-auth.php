@@ -118,6 +118,7 @@ $activePage = 'waiting-auth';
                                 <th>State</th>
                                 <th>Subscriber</th>
                                 <th>Last Change</th>
+                                <th>Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -151,10 +152,23 @@ $activePage = 'waiting-auth';
                                         <?php endif; ?>
                                     </td>
                                     <td><?= $row['last_change'] !== null ? htmlspecialchars($row['last_change']) : '<span class="text-muted-c">—</span>' ?></td>
+                                    <td>
+                                        <?php if ($row['subscriber_id'] === null): ?>
+                                            <?php if ($canTag): ?>
+                                                <a href="onu-authorize.php?olt_id=<?= (int) $row['olt_id'] ?>&amp;pon_port=<?= (int) $row['pon_port'] ?>&amp;onu_index=<?= (int) $row['onu_index'] ?>" class="btn btn-sm btn-primary btn-authorize">
+                                                    <i class="bi bi-check2-circle me-1"></i> Authorize
+                                                </a>
+                                            <?php else: ?>
+                                                <span class="text-muted-c">—</span>
+                                            <?php endif; ?>
+                                        <?php else: ?>
+                                            <span class="text-muted-c">Authorized</span>
+                                        <?php endif; ?>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                             <?php if ($total === 0): ?>
-                                <tr><td colspan="7" class="text-center text-muted-c py-4">No ONUs waiting for authorization right now.</td></tr>
+                                <tr><td colspan="8" class="text-center text-muted-c py-4">No ONUs waiting for authorization right now.</td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
@@ -213,13 +227,14 @@ $activePage = 'waiting-auth';
 <script src="../../assets/js/dashboard.js"></script>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
+    window.BASE_URL = <?= json_encode(BASE_URL) ?>;
 
     $(function () {
         var hasRows = <?= $total > 0 ? 'true' : 'false' ?>;
 
         if (hasRows) {
             var table = $("#waitingAuthTable").DataTable({
-                columnDefs: [{ orderable: false, targets: 0 }],
+                columnDefs: [{ orderable: false, targets: [0, 7] }],
                 order: [[1, "asc"], [2, "asc"]]
             });
             table.on("order.dt search.dt", function () {

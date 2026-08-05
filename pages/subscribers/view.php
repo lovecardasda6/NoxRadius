@@ -490,10 +490,32 @@ $row = function (string $label, string $value): string {
                     <div class="card mb-4">
                         <div class="card-header"><i class="bi bi-shield-lock"></i> Network / Radius</div>
                         <div class="card-body">
-                            <div class="row">
-                                <?= $row('PPPoE/Hotspot Username', htmlspecialchars($s['pppoe_username'])) ?>
-                                <?= $row('Radius Password', htmlspecialchars($s['radius_password'])) ?>
-                                <?= $row('Simultaneous Use', htmlspecialchars((string) $s['simultaneous_use'])) ?>
+                            <div class="row g-3">
+                                <div class="col-md-5">
+                                    <label for="ntw_pppoe_username" class="form-label">PPPoE/Hotspot Username <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="ntw_pppoe_username" name="pppoe_username" value="<?= $h($s['pppoe_username']) ?>" autocomplete="off"<?= $ro ?> required>
+                                        <?php if ($canManage): ?>
+                                            <button type="button" class="btn btn-outline-secondary" id="btnRegenUsername" title="Regenerate username"><i class="bi bi-arrow-repeat"></i></button>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="form-text">Used for PPPoE / Hotspot authentication.</div>
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="ntw_radius_password" class="form-label">Radius Password <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="ntw_radius_password" name="radius_password" value="<?= $h($s['radius_password']) ?>" autocomplete="off"<?= $ro ?> required>
+                                        <?php if ($canManage): ?>
+                                            <button type="button" class="btn btn-outline-secondary" id="btnRegenPin" title="Regenerate password"><i class="bi bi-arrow-repeat"></i></button>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="form-text">RADIUS password / 10-digit PIN.</div>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="ntw_simultaneous_use" class="form-label">Simultaneous Use</label>
+                                    <input type="number" class="form-control" id="ntw_simultaneous_use" name="simultaneous_use" min="0" step="1" value="<?= (int) $s['simultaneous_use'] ?>"<?= $ro ?>>
+                                    <div class="form-text">Allowed concurrent sessions</div>
+                                </div>
                                 <?= $row('Status', htmlspecialchars(ucfirst($s['status']))) ?>
                             </div>
                             <div class="row g-3 mt-1">
@@ -825,6 +847,9 @@ $row = function (string $label, string $value): string {
             node_id: <?= json_encode($s['node_id']) ?>,
             port_number: <?= json_encode($s['port_number']) ?>,
             node_name: <?= json_encode($s['node_name']) ?>,
+            first_name: <?= json_encode($s['first_name']) ?>,
+            middle_name: <?= json_encode($s['middle_name']) ?>,
+            last_name: <?= json_encode($s['last_name']) ?>,
             node_type: <?= json_encode($s['node_type']) ?>,
             naps: <?= json_encode($napNodes, JSON_UNESCAPED_UNICODE) ?>
         };
@@ -950,6 +975,25 @@ $row = function (string $label, string $value): string {
             $("#network_node_name").val((subData.node_type ? subData.node_type + " — " : "") + subData.node_name);
         }
         $("#network_port_number").val(subData.port_number || "");
+
+        function genUsername() {
+            var base = ((subData.first_name || "") + (subData.middle_name ? subData.middle_name.charAt(0) : "") + (subData.last_name || "")).toLowerCase().replace(/[^a-z0-9]/g, "");
+            return base || "subscriber";
+        }
+        function genPin(len) {
+            len = len || 10;
+            var out = String(Math.floor(Math.random() * 9) + 1);
+            for (var i = 1; i < len; i++) {
+                out += Math.floor(Math.random() * 10);
+            }
+            return out;
+        }
+        $("#btnRegenUsername").on("click", function () {
+            $("#ntw_pppoe_username").val(genUsername());
+        });
+        $("#btnRegenPin").on("click", function () {
+            $("#ntw_radius_password").val(genPin(10));
+        });
 
         $("#networkForm").on("submit", function (e) {
             e.preventDefault();
