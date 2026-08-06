@@ -3,6 +3,37 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/helpers/auth.php';
+
+$systemRoles = [
+    'admin'  => ['description' => 'Full system access', 'permissions' => ['*']],
+    'staff'  => ['description' => 'Operational staff', 'permissions' => auth_role_permissions('staff')],
+    'viewer' => ['description' => 'Read-only access', 'permissions' => auth_role_permissions('viewer')],
+];
+
+$roleCount = 0;
+foreach ($systemRoles as $name => $config) {
+    $existing = db_fetch_one('SELECT id FROM roles WHERE name = :name', ['name' => $name]);
+
+    if ($existing !== null) {
+        echo "SKIP (role exists): $name\n";
+        continue;
+    }
+
+    $roleId = db_insert('roles', [
+        'name' => $name,
+        'description' => $config['description'],
+        'is_system' => 1,
+        'is_active' => 1,
+    ]);
+
+    foreach (array_unique($config['permissions']) as $perm) {
+        db_insert('role_permissions', ['role_id' => $roleId, 'permission' => $perm]);
+    }
+
+    $roleCount++;
+    echo "SEEDED role: $name\n";
+}
 
 $users = [
     [

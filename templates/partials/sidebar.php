@@ -32,7 +32,7 @@ $sidebarNav = [
     ['page' => 'finance', 'label' => 'Finance & Transactions', 'href' => BASE_URL . '/pages/finance/index.php', 'icon' => 'bi bi-cash-stack', 'permission' => null],
     ['page' => 'inventory', 'label' => 'Inventory', 'href' => BASE_URL . '/pages/inventory/index.php', 'icon' => 'bi bi-box-seam', 'permission' => null],
     ['section' => 'Ticket', 'icon' => 'bi bi-life-preserver', 'items' => [
-        ['page' => 'ticket-new', 'label' => 'New', 'href' => BASE_URL . '/pages/tickets/new.php', 'icon' => 'bi bi-plus-circle', 'permission' => 'tickets.manage'],
+        ['page' => 'ticket-new', 'label' => 'New', 'href' => BASE_URL . '/pages/tickets/new.php', 'icon' => 'bi bi-plus-circle', 'permission' => 'tickets.create'],
         ['page' => 'ticket-list', 'label' => 'List', 'href' => BASE_URL . '/pages/tickets/index.php', 'icon' => 'bi bi-list-ul', 'permission' => 'tickets.view'],
         ['page' => 'ticket-internal', 'label' => 'Internal', 'href' => BASE_URL . '/pages/tickets/internal.php', 'icon' => 'bi bi-people', 'permission' => 'tickets.view'],
         ['page' => 'ticket-escalated', 'label' => 'Escalated', 'href' => BASE_URL . '/pages/tickets/escalated.php', 'icon' => 'bi bi-arrow-up-circle', 'permission' => 'tickets.view'],
@@ -42,6 +42,8 @@ $sidebarNav = [
         ['page' => 'branches', 'label' => 'Branch', 'href' => BASE_URL . '/pages/branches/index.php', 'icon' => 'bi bi-building', 'permission' => 'branches.view'],
         ['page' => 'departments', 'label' => 'Department', 'href' => BASE_URL . '/pages/departments/index.php', 'icon' => 'bi bi-diagram-3', 'permission' => null],
         ['page' => 'employees', 'label' => 'Employee', 'href' => BASE_URL . '/pages/employees/index.php', 'icon' => 'bi bi-person-badge', 'permission' => 'employees.view'],
+        ['page' => 'users', 'label' => 'Users', 'href' => BASE_URL . '/pages/users/index.php', 'icon' => 'bi bi-people', 'permission' => 'users.view'],
+        ['page' => 'roles', 'label' => 'Roles', 'href' => BASE_URL . '/pages/roles/index.php', 'icon' => 'bi bi-shield-lock', 'permission' => 'roles.view'],
         ['page' => 'reports', 'label' => 'Report Manager', 'href' => BASE_URL . '/pages/reports/index.php', 'icon' => 'bi bi-file-earmark-bar-graph', 'permission' => null],
         ['page' => 'audit', 'label' => 'Audit Log', 'href' => BASE_URL . '/pages/audit/index.php', 'icon' => 'bi bi-clock-history', 'permission' => 'audit.view'],
     ]],

@@ -103,7 +103,7 @@ check('new page has form', strpos($newContent, 'newTicketForm') !== false);
 // --- permissions ---
 $authContent = file_get_contents('C:/laragon/www/NoxRadius/helpers/auth.php');
 check('auth has tickets.view for staff', strpos($authContent, "'tickets.view'") !== false);
-check('auth has tickets.manage for staff', strpos($authContent, "'tickets.manage'") !== false);
+check('auth has tickets.process for staff', strpos($authContent, "'tickets.process'") !== false);
 
 // --- sidebar permissions ---
 $sidebar = file_get_contents('C:/laragon/www/NoxRadius/templates/partials/sidebar.php');

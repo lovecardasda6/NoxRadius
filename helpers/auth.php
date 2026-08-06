@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/permissions.php';
+
 function auth_require(): void
 {
     if (!auth_check()) {
@@ -39,7 +41,9 @@ function auth_role_permissions(string $role): array
             'audit.view',
             'sms_gateway.view', 'sms_gateway.manage',
             'subscribers.view', 'subscribers.manage',
-            'tickets.view', 'tickets.manage',
+            'tickets.view', 'tickets.process',
+            'users.view',
+            'roles.view',
         ],
         'viewer' => [
             'branches.view',
@@ -48,6 +52,8 @@ function auth_role_permissions(string $role): array
             'sms_gateway.view',
             'subscribers.view',
             'tickets.view',
+            'users.view',
+            'roles.view',
         ],
     ];
 
@@ -60,7 +66,7 @@ function auth_can(string $permission): bool
         return false;
     }
 
-    $perms = auth_role_permissions((string) auth_user_role());
+    $perms = role_permissions_from_db((string) auth_user_role());
 
     if (in_array('*', $perms, true)) {
         return true;

@@ -35,7 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $user = db_fetch_one(
                 'SELECT id, username, password_hash, full_name, email, role, is_active
                  FROM users
-                 WHERE username = :username OR email = :username
+                 WHERE (username = :username OR email = :username)
+                   AND deleted_at IS NULL
                  LIMIT 1',
                 ['username' => $username]
             );

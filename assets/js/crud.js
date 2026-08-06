@@ -150,8 +150,128 @@
     });
   };
 
+  CRUD.initUsers = function () {
+    CRUD.initTable("#usersTable");
+
+    $(".btn-edit").off("click").on("click", function () {
+      var row = $(this).closest("tr");
+      var cells = row.find("td");
+
+      $("#userModalTitle").text("Edit User");
+      $("#userId").val($(this).data("id"));
+      $("#username").val($.trim(cells.eq(1).text()));
+      $("#full_name").val($.trim(cells.eq(2).text()));
+      $("#email").val($.trim(cells.eq(3).text()));
+      $("#role").val($.trim(cells.eq(4).text()));
+      $("#is_active").val($.trim(cells.eq(5).text().toLowerCase()) === "active" ? "1" : "0");
+      $("#password").val("");
+      $("#passwordHelp").text("Leave blank to keep the current password. Minimum 8 characters.");
+      $("#userModal").modal("show");
+    });
+
+    $("#addUserBtn").off("click").on("click", function () {
+      $("#userModalTitle").text("Add User");
+      $("#userForm")[0].reset();
+      $("#userId").val("");
+      $("#role").val("staff");
+      $("#is_active").val("1");
+      $("#passwordHelp").text("Required when adding a user. Minimum 8 characters.");
+    });
+
+    $("#userForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var data = $(this).serialize();
+      crudPost("../../ajax/users/save.php", data, "User saved!", "Failed to save user.");
+    });
+
+    $(".btn-delete").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("name");
+      CRUD.confirmDelete("Delete user \"" + name + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/users/delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "User deleted!", "Failed to delete user.");
+      });
+    });
+  };
+
+  CRUD.initRoles = function () {
+    CRUD.initTable("#rolesTable");
+
+    function clearPermChecks() {
+      $("#permGrid .perm-check").prop("checked", false);
+    }
+
+    function setPermChecks(perms) {
+      clearPermChecks();
+      if (!perms || perms.indexOf("*") !== -1) return;
+      $.each(perms, function (i, p) {
+        $("#permGrid input.perm-check[value='" + p + "']").prop("checked", true);
+      });
+    }
+
+    $(".btn-edit").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var row = $(this).closest("tr");
+      var cells = row.find("td");
+      var isSystem = String(global.NX_ROLE_SYSTEM[id]) === "1" || global.NX_ROLE_SYSTEM[id] === 1;
+
+      $("#roleModalTitle").text("Edit Role");
+      $("#roleId").val(id);
+      $("#role_name").val($.trim(cells.eq(1).text()));
+      $("#description").val($.trim(cells.eq(2).text()));
+      $("#is_active").val($.trim(cells.eq(5).text().toLowerCase()) === "active" ? "1" : "0");
+
+      var isAdmin = $.trim(cells.eq(1).text()) === "admin";
+      $("#role_name").prop("disabled", isSystem);
+      $("#permGrid .perm-check").prop("disabled", isAdmin);
+      $("#permLockedNote").text(isAdmin ? "Full access is locked for the system admin role." : (isSystem ? "This is a system role." : ""));
+
+      setPermChecks(global.NX_ROLE_PERMS[id] || []);
+      $("#roleModal").modal("show");
+    });
+
+    $("#addRoleBtn").off("click").on("click", function () {
+      $("#roleModalTitle").text("Add Role");
+      $("#roleForm")[0].reset();
+      $("#roleId").val("");
+      $("#role_name").prop("disabled", false);
+      $("#permGrid .perm-check").prop("disabled", false);
+      $("#is_active").val("1");
+      $("#permLockedNote").text("");
+      clearPermChecks();
+    });
+
+    $("#roleForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      $("#role_name").prop("disabled", false);
+      $("#permGrid .perm-check").prop("disabled", false);
+      var data = $(this).serialize();
+      crudPost("../../ajax/roles/save.php", data, "Role saved!", "Failed to save role.");
+    });
+
+    $(".btn-delete").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("name");
+      CRUD.confirmDelete("Delete role \"" + name + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/roles/delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "Role deleted!", "Failed to delete role.");
+      });
+    });
+  };
+
   CRUD.initEmployees = function () {
     CRUD.initTable("#employeesTable");
+
+    function setAccountVisibility(show) {
+      $("#has_account").prop("checked", !!show);
+      $("#accountFields").toggle(!!show);
+      $("#password").prop("required", !!show);
+      $("#passwordHelp").text(show ? "Min 8 characters. Leave blank on edit to keep the current password." : "No login account will be created.");
+    }
+
+    $("#has_account").off("change").on("change", function () {
+      setAccountVisibility($(this).is(":checked"));
+    });
 
     $(".btn-edit").off("click").on("click", function () {
       var id = $(this).data("id");
@@ -170,6 +290,8 @@
         });
       }
 
+      var hasAccount = $(this).data("has-account") === "1" || $(this).data("has-account") === 1;
+
       $("#employeeModalTitle").text("Edit Employee");
       $("#employeeId").val(id);
       $("#first_name").val(firstName);
@@ -178,7 +300,12 @@
       $("#phone").val($.trim(cells.eq(3).text()));
       $("#position").val($.trim(cells.eq(4).text()));
       $("#branch_id").val(branchId);
-      $("#status").val($.trim(cells.eq(6).text().toLowerCase()));
+      $("#status").val($.trim(cells.eq(7).text().toLowerCase()));
+      $("#username").val($(this).data("username") || "");
+      $("#role").val($(this).data("role") || (global.NX_ROLES && global.NX_ROLES[0]));
+      $("#password").val("");
+      $("#passwordHelp").text("Leave blank to keep the current password.");
+      setAccountVisibility(hasAccount);
       $("#employeeModal").modal("show");
     });
 
@@ -187,6 +314,8 @@
       $("#employeeForm")[0].reset();
       $("#employeeId").val("");
       $("#status").val("active");
+      $("#role").val((global.NX_ROLES && global.NX_ROLES[0]) || "");
+      setAccountVisibility(true);
     });
 
     $("#employeeForm").off("submit").on("submit", function (e) {
@@ -743,15 +872,100 @@
     });
   };
 
+  CRUD.initTicket = function () {
+    function updateCounter() {
+      var len = $("#description").val().length;
+      $("#descriptionCounter").text(len + " / 1000");
+      $("#descriptionCounter").toggleClass("text-danger", len > 1000);
+    }
+
+    $("#description").off("input").on("input", updateCounter);
+    updateCounter();
+
+    $("#processForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var btn = $("#processSaveBtn");
+      if (btn.length) btn.prop("disabled", true);
+      $.ajax({
+        url: "../../ajax/tickets/process.php",
+        method: "POST",
+        data: $(this).serialize(),
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Ticket processed!");
+            setTimeout(function () { location.reload(); }, 700);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to process ticket.");
+            if (btn.length) btn.prop("disabled", false);
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to process ticket.");
+          if (btn.length) btn.prop("disabled", false);
+        });
+    });
+
+    $("#deleteTicketBtn").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var subject = $(this).data("subject");
+      CRUD.confirmDelete("Delete ticket \"" + subject + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        $.ajax({
+          url: "../../ajax/tickets/delete.php",
+          method: "POST",
+          data: { id: id, remarks: remarks, csrf_token: global.NX_CSRF },
+          dataType: "json"
+        })
+          .done(function (res) {
+            if (res && res.success) {
+              CRUD.toast("success", "Ticket deleted!");
+              setTimeout(function () { location.href = "index.php"; }, 700);
+            } else {
+              CRUD.toast("error", (res && res.message) || "Failed to delete ticket.");
+            }
+          })
+          .fail(function () {
+            CRUD.toast("error", "Failed to delete ticket.");
+          });
+      });
+    });
+  };
   CRUD.initNewTicket = function () {
     $("#newTicketForm").off("submit").on("submit", function (e) {
       e.preventDefault();
       var btn = $("#newTicketSaveBtn");
       if (btn.length) btn.prop("disabled", true);
+
+      var type = $("input[name='type']:checked").val() || "repair";
+      var data = {
+        csrf_token: window.NX_CSRF || "",
+        type: type,
+        status: $("#status").val(),
+        priority: $("#priority").val(),
+        category: $("#category").val()
+      };
+
+      if (type === "repair") {
+        data.subscriber_id = $("#subscriber_id").val();
+        data.scheduled_at = $("#scheduled_at").val();
+        data.plan_id = $("#repair_plan_id").val();
+        data.description = $("#repair_description").val();
+      } else {
+        data.subject = $("#subject").val();
+        data.contact_person = $("#contact_person").val();
+        data.contact_number = $("#contact_number").val();
+        data.address = $("#address").val();
+        data.plan_id = $("#install_plan_id").val();
+        data.branch_id = $("#branch_id").val();
+        data.assigned_to = $("#assigned_to").val();
+      }
+
       $.ajax({
         url: "../../ajax/tickets/save.php",
         method: "POST",
-        data: $(this).serialize(),
+        data: data,
         dataType: "json"
       })
         .done(function (res) {
@@ -777,4 +991,6 @@
       }
     });
   };
+
+  global.CRUD = CRUD;
 })(window);

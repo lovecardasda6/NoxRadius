@@ -279,6 +279,30 @@ Every business table MUST include these columns:
 
 ---
 
+## 18. Searchable Subscriber Combobox
+
+### Purpose
+- Subscriber pickers in forms MUST be a type-to-search combobox (searchable dropdown), not a plain `<select>`, so operators can find subscribers by name OR Account ID even with thousands of records.
+
+### Account ID Convention
+- The Account ID is always `ACCT-` + (`100000` + `subscriber.id`), e.g. subscriber id `42` displays as `ACCT-100042`.
+- The Account ID MUST always be appended to the subscriber name wherever a subscriber is displayed in a picker/dropdown.
+- Display format: `Name` followed by `ACCT-<id>` (e.g. `Juan Dela Cruz ACCT-100042`).
+
+### Search Behavior
+- Typing MUST match the subscriber name **or** the Account ID.
+- If the typed term is numeric, match against the Account ID (substring match is acceptable); otherwise match the name.
+- Filter against the already-loaded subscriber list where feasible (preloaded server-side), or query `ajax/subscribers/search.php` for server-side search.
+- Render at most 20 suggestions in an absolutely-positioned dropdown (`z-index` high enough to overlay form fields, `max-height` with `overflow-y: auto`).
+
+### Interaction
+- Click selects the subscriber and sets a hidden `<input type="hidden" name="subscriber_id">`.
+- The selected value display in the input/readout MUST include the Account ID.
+- Escape closes the dropdown; clicking outside closes it.
+- Debounce keystrokes (~150–250 ms) before searching.
+
+---
+
 ## Changelog
 
 | Date | Added By | Section | Summary |
@@ -295,3 +319,5 @@ Every business table MUST include these columns:
 | 2026-08-01 | User request | 15. Audit Log Rules | Added audit_log requirements (action add/update/delete, description, prev/new record, user, timestamp) |
 | 2026-08-01 | User request | 16. Authorization & Roles | Added role-based access control and permission map (admin/staff/viewer) |
 | 2026-08-01 | User request | 17. Record Audit Columns & Soft Delete | Added created_by/updated_by/created_at/updated_at/deleted_by/deleted_at/deleted_remarks columns and soft-delete rule for all business records |
+| 2026-08-06 | User request | 18. Searchable Subscriber Combobox | Added searchable subscriber combobox convention: Account ID is ACCT- + (100000 + id), searchable by name or Account ID, Account ID always appended to subscriber name in pickers |
+| 2026-08-06 | User request | 16. Authorization & Roles | Roles & permissions are now database-driven (roles + role_permissions tables, `auth_can()` reads the DB with a hardcoded fallback). Added roles.view/roles.manage; admin role is always `*`. Custom roles are created/assigned under System → Roles |

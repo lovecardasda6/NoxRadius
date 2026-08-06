@@ -12,6 +12,8 @@ require_once __DIR__ . '/../../helpers/csrf.php';
 auth_require_permission('tickets.view');
 
 $canManage = auth_can('tickets.manage');
+$canCreate = auth_can('tickets.create');
+$canProcess = auth_can('tickets.process');
 
 $tickets = db_fetch_all(
     'SELECT t.*, CONCAT(s.first_name, " ", s.last_name) AS subscriber_name
@@ -49,7 +51,7 @@ $activePage = 'ticket-list';
     <div class="page-content">
         <div class="d-flex align-items-center justify-content-between mb-3">
             <span class="text-muted-c small">All support tickets</span>
-            <?php if ($canManage): ?>
+            <?php if ($canCreate): ?>
                 <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#ticketModal" id="addTicketBtn">
                     <i class="bi bi-plus-lg"></i> Add Ticket
                 </button>
@@ -65,7 +67,8 @@ $activePage = 'ticket-list';
                     <table id="ticketsTable" class="table table-hover align-middle mb-0 w-100">
                         <thead>
                             <tr>
-                                <th style="width: 50px;">#</th>
+                                <th>#</th>
+                                <th>Type</th>
                                 <th>Subject</th>
                                 <th>Subscriber</th>
                                 <th>Status</th>
@@ -73,13 +76,18 @@ $activePage = 'ticket-list';
                                 <th>Category</th>
                                 <th>Assigned To</th>
                                 <th>Created</th>
-                                <?php if ($canManage): ?><th style="width: 100px;">Actions</th><?php endif; ?>
+                                <th style="width: 110px;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($tickets as $t): ?>
                                 <tr>
                                     <td></td>
+                                    <td>
+                                        <span class="badge bg-<?= ($t['type'] ?? 'repair') === 'install' ? 'info' : 'secondary' ?>">
+                                            <?= htmlspecialchars($t['type'] ?? 'repair') ?>
+                                        </span>
+                                    </td>
                                     <td class="fw-semibold"><?= htmlspecialchars($t['subject']) ?></td>
                                     <td>
                                         <?php if ($t['subscriber_id'] !== null): ?>
@@ -115,18 +123,21 @@ $activePage = 'ticket-list';
                                     <td><?= htmlspecialchars($t['category']) ?></td>
                                     <td><?= $t['assigned_to'] !== null ? htmlspecialchars($t['assigned_to']) : '<span class="text-muted-c">Unassigned</span>' ?></td>
                                     <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $t['created_at']))) ?></td>
-                                    <?php if ($canManage): ?>
                                         <td>
                                             <div class="d-flex gap-1">
+                                                <a class="icon-btn btn-view" href="view.php?id=<?= (int) $t['id'] ?>" title="View / Process">
+                                                    <i class="bi bi-eye"></i>
+                                                </a>
+                                                <?php if ($canManage): ?>
                                                 <button class="icon-btn btn-edit" data-id="<?= (int) $t['id'] ?>" data-subscriber-id="<?= (int) ($t['subscriber_id'] ?? 0) ?>" data-subject="<?= htmlspecialchars($t['subject']) ?>" data-description="<?= htmlspecialchars((string) $t['description']) ?>" data-status="<?= htmlspecialchars($t['status']) ?>" data-priority="<?= htmlspecialchars($t['priority']) ?>" data-category="<?= htmlspecialchars($t['category']) ?>" data-assigned-to="<?= (int) ($t['assigned_to'] ?? 0) ?>" title="Edit">
                                                     <i class="bi bi-pencil"></i>
                                                 </button>
                                                 <button class="icon-btn text-danger btn-delete" data-id="<?= (int) $t['id'] ?>" data-subject="<?= htmlspecialchars($t['subject']) ?>" title="Delete">
                                                     <i class="bi bi-trash"></i>
                                                 </button>
+                                                <?php endif; ?>
                                             </div>
                                         </td>
-                                    <?php endif; ?>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

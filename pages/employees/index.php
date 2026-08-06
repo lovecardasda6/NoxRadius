@@ -14,14 +14,17 @@ auth_require_permission('employees.view');
 $canManage = auth_can('employees.manage');
 
 $employees = db_fetch_all(
-    'SELECT e.id, e.first_name, e.last_name, e.email, e.phone, e.position, e.status,
+    'SELECT e.id, e.first_name, e.last_name, e.email, e.phone, e.position, e.status, e.user_id,
+            u.username, u.role AS user_role,
             b.id AS branch_id, b.name AS branch_name
      FROM employees e
+     LEFT JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL
      LEFT JOIN branches b ON b.id = e.branch_id
      WHERE e.deleted_at IS NULL
      ORDER BY e.last_name, e.first_name'
 );
 $branches = db_fetch_all('SELECT id, name FROM branches WHERE status = "active" AND deleted_at IS NULL ORDER BY name');
+$roles = db_fetch_all('SELECT id, name FROM roles WHERE deleted_at IS NULL AND is_active = 1 ORDER BY name');
 
 $pageTitle = 'Employees';
 $activePage = 'employees';
@@ -71,6 +74,7 @@ $activePage = 'employees';
                                 <th>Phone</th>
                                 <th>Position</th>
                                 <th>Branch</th>
+                                <th>User</th>
                                 <th>Status</th>
                                 <?php if ($canManage): ?><th style="width: 120px;">Actions</th><?php endif; ?>
                             </tr>
@@ -85,13 +89,25 @@ $activePage = 'employees';
                                     <td><?= htmlspecialchars($emp['position']) ?></td>
                                     <td><?= $emp['branch_name'] !== null ? htmlspecialchars($emp['branch_name']) : '<span class="text-muted-c">Unassigned</span>' ?></td>
                                     <td>
+                                        <?php if ($emp['user_id'] !== null): ?>
+                                            <span class="badge bg-info text-dark"><?= htmlspecialchars((string) $emp['username']) ?></span>
+                                        <?php else: ?>
+                                            <span class="text-muted-c">No account</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
                                         <?php $active = $emp['status'] === 'active'; ?>
                                         <span class="badge bg-<?= $active ? 'success' : 'secondary' ?>"><?= htmlspecialchars($emp['status']) ?></span>
                                     </td>
                                     <?php if ($canManage): ?>
                                         <td>
                                             <div class="d-flex gap-1">
-                                                <button class="icon-btn btn-edit" data-id="<?= (int) $emp['id'] ?>" title="Edit">
+                                                <button class="icon-btn btn-edit"
+                                                        data-id="<?= (int) $emp['id'] ?>"
+                                                        data-username="<?= htmlspecialchars((string) $emp['username']) ?>"
+                                                        data-role="<?= htmlspecialchars((string) $emp['user_role']) ?>"
+                                                        data-has-account="<?= $emp['user_id'] !== null ? '1' : '0' ?>"
+                                                        title="Edit">
                                                     <i class="bi bi-pencil"></i>
                                                 </button>
                                                 <button class="icon-btn text-danger btn-delete" data-id="<?= (int) $emp['id'] ?>" data-name="<?= htmlspecialchars($emp['first_name'] . ' ' . $emp['last_name']) ?>" title="Delete">
@@ -157,6 +173,37 @@ $activePage = 'employees';
                             <option value="inactive">Inactive</option>
                         </select>
                     </div>
+                    <div class="col-12">
+                        <hr class="my-2">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="has_account" name="has_account" value="1" checked>
+                            <label class="form-check-label fw-semibold" for="has_account">
+                                Create / manage a login account for this employee
+                            </label>
+                        </div>
+                        <div class="small text-muted-c mb-2">Employee and user are created together — no separate user form.</div>
+                        <div id="accountFields" class="bg-light border rounded p-3">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label for="username" class="form-label">Username <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="username" name="username" autocomplete="off">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="role" class="form-label">Role</label>
+                                    <select class="form-select" id="role" name="role">
+                                        <?php foreach ($roles as $role): ?>
+                                            <option value="<?= htmlspecialchars($role['name']) ?>"><?= htmlspecialchars($role['name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="password" class="form-label">Password</label>
+                                    <input type="password" class="form-control" id="password" name="password" autocomplete="new-password">
+                                    <div class="form-text" id="passwordHelp">Min 8 characters. Leave blank on edit to keep the current password.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -179,6 +226,7 @@ $activePage = 'employees';
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     window.NX_BRANCHES = <?= json_encode($branches) ?>;
+    window.NX_ROLES = <?= json_encode(array_map(fn($r) => $r['name'], $roles)) ?>;
     initCrud('employees');
 </script>
 </body>
