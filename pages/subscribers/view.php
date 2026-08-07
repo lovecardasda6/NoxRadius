@@ -182,6 +182,10 @@ $row = function (string $label, string $value): string {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
+    <style>
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spin { display: inline-block; animation: spin 0.7s linear infinite; }
+    </style>
 </head>
 <body>
 
@@ -613,8 +617,13 @@ $row = function (string $label, string $value): string {
                                 </div>
                             </div>
                             <div class="row g-3 mt-1">
-                                <div class="col-12">
+                                <div class="col-12 d-flex align-items-center justify-content-between">
                                     <span class="fw-semibold small"><i class="bi bi-list-check me-1"></i>Radius Reply Attributes</span>
+                                    <?php if ($canManage && $s['plan_id'] !== null): ?>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnSyncFromPlan" title="Re-populate reply and check attributes from the current Internet Plan">
+                                            <i class="bi bi-arrow-repeat"></i> Sync from Plan
+                                        </button>
+                                    <?php endif; ?>
                                 </div>
                                 <div class="col-12">
                                     <div class="table-responsive">
@@ -1336,6 +1345,53 @@ $row = function (string $label, string $value): string {
             removePlanCheckRow($(this).closest("tr").data("attr"));
         });
         renderSubCheckTable();
+
+        // Sync from Plan button — re-fetches the current plan's reply+check attrs and re-renders both tables.
+        $("#btnSyncFromPlan").on("click", function () {
+            var planId = $("#network_plan_id").val();
+            if (!planId) {
+                Swal.fire({ icon: "info", title: "No Internet Plan selected.", toast: true, position: "top-end", timer: 2000, showConfirmButton: false });
+                return;
+            }
+            var btn = $(this);
+            btn.prop("disabled", true).find("i").addClass("spin");
+            $.ajax({
+                url: "../../ajax/subscribers/plan_attributes.php",
+                method: "GET",
+                data: { plan_id: planId },
+                dataType: "json"
+            })
+                .done(function (res) {
+                    subData.planReplyAttrs = (res && res.success && (res.reply_attributes || res.attributes)) ? (res.reply_attributes || res.attributes) : [];
+                    subData.planCheckAttrs = (res && res.success && res.check_attributes) ? res.check_attributes : [];
+                    subData.removedPlanAttrs = [];
+                    subData.removedPlanCheckAttrs = [];
+                    $("#removed_attrs").val("");
+                    $("#removed_check_attrs").val("");
+
+                    var replyTbody = $("#subReplyTable tbody");
+                    var subReplyRows = replyTbody.find("tr[data-source='subscriber']");
+                    replyTbody.empty();
+                    renderPlanReplyRows(replyTbody);
+                    subReplyRows.appendTo(replyTbody);
+                    renumberReplyRows();
+
+                    var checkTbody = $("#subCheckTable tbody");
+                    var subCheckRows = checkTbody.find("tr[data-source='subscriber']");
+                    checkTbody.empty();
+                    renderPlanCheckRows(checkTbody);
+                    subCheckRows.appendTo(checkTbody);
+                    renumberCheckRows();
+
+                    Swal.fire({ icon: "success", title: "Plan attributes synced.", toast: true, position: "top-end", timer: 1800, showConfirmButton: false });
+                })
+                .fail(function () {
+                    Swal.fire({ icon: "error", title: "Failed to fetch plan attributes.", toast: true, position: "top-end", timer: 2000, showConfirmButton: false });
+                })
+                .always(function () {
+                    btn.prop("disabled", false).find("i").removeClass("spin");
+                });
+        });
 
         $("#networkForm").on("submit", function (e) {
             e.preventDefault();

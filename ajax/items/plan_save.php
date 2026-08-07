@@ -10,6 +10,8 @@ require_once __DIR__ . '/../../helpers/auth.php';
 require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/validation.php';
 require_once __DIR__ . '/../../helpers/audit.php';
+require_once __DIR__ . '/../../helpers/subscribers.php';
+require_once __DIR__ . '/../../helpers/freeradius.php';
 
 auth_require_permission('items.manage');
 csrf_require();
@@ -147,7 +149,28 @@ try {
         $new = db_fetch_one('SELECT * FROM internet_plans WHERE id = :id', ['id' => $id]);
         audit_log('internet_plans', 'update', 'Updated internet plan ' . $new['name'], audit_encode($existing), audit_encode($new));
 
-        json_response(true, 'Internet plan updated successfully.', ['id' => $id]);
+        // Re-sync all active subscribers on this plan so radcheck/radreply stay up to date.
+        $planSubscribers = db_fetch_all(
+            'SELECT * FROM subscribers WHERE plan_id = :pid AND deleted_at IS NULL AND status = :status',
+            ['pid' => $id, 'status' => 'active']
+        );
+        $synced = 0;
+        $syncErrors = [];
+        foreach ($planSubscribers as $sub) {
+            try {
+                freeradius_sync_subscriber($sub);
+                $synced++;
+            } catch (Throwable $syncEx) {
+                $syncErrors[] = subscriber_full_name($sub) . ': ' . $syncEx->getMessage();
+            }
+        }
+
+        $message = 'Internet plan updated successfully.';
+        if ($synced > 0) {
+            $message .= ' Synced ' . $synced . ' subscriber(s) to RADIUS.';
+        }
+
+        json_response(true, $message, ['id' => $id, 'synced' => $synced, 'sync_errors' => $syncErrors]);
     }
 
     $newId = db_insert('internet_plans', audit_add_columns($data));
