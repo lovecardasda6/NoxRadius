@@ -30,6 +30,23 @@ foreach ($alarms as $i => $alarm) {
         : '';
 }
 
+$onus = db_fetch_all(
+    'SELECT ol.*, o.model AS olt_model, o.management_ip AS olt_ip, o.node_id AS olt_node_id,
+            so.subscriber_id, s.first_name, s.last_name, s.suffix
+     FROM onu_link_status ol
+     JOIN olt_devices o ON o.id = ol.olt_id
+     LEFT JOIN subscriber_onu so
+            ON so.olt_id = ol.olt_id AND so.pon_port = ol.pon_port AND so.onu_index = ol.onu_index
+     LEFT JOIN subscribers s ON s.id = so.subscriber_id AND s.deleted_at IS NULL
+     ORDER BY ol.olt_id, ol.pon_port, ol.onu_index'
+);
+
+foreach ($onus as $i => $onu) {
+    $onus[$i]['subscriber_name'] = $onu['subscriber_id'] !== null
+        ? trim(($onu['first_name'] ?? '') . ' ' . ($onu['last_name'] ?? ''))
+        : '';
+}
+
 $totalOnus = (int) (db_fetch_one('SELECT COUNT(*) AS c FROM onu_link_status')['c'] ?? 0);
 $powerCount = (int) (db_fetch_one('SELECT COUNT(*) AS c FROM onu_link_status WHERE state = "offline_po"')['c'] ?? 0);
 $losCount = (int) (db_fetch_one('SELECT COUNT(*) AS c FROM onu_link_status WHERE state = "offline_los"')['c'] ?? 0);
@@ -127,7 +144,7 @@ $activePage = 'monitoring';
             </div>
             <div class="card-body p-4">
                 <div class="table-responsive">
-                    <table id="monitorTable" class="table table-hover align-middle mb-0 w-100">
+                    <table id="monitorTable" class="table table-hover align-middle mb-0 w-100" data-page-length="25">
                         <thead>
                             <tr>
                                 <th style="width: 50px;">#</th>
@@ -172,6 +189,67 @@ $activePage = 'monitoring';
                             <?php endforeach; ?>
                             <?php if (count($alarms) === 0): ?>
                                 <tr><td colspan="9" class="text-center text-muted-c py-4">No active alarms. Poll an OLT to start collecting link states.</td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-hdd-stack-fill me-1"></i> All ONUs</span>
+                <span class="badge bg-primary"><?= $totalOnus ?> ONU<?= $totalOnus !== 1 ? 's' : '' ?></span>
+            </div>
+            <div class="card-body p-4">
+                <div class="table-responsive">
+                    <table id="allOnusTable" class="table table-hover align-middle mb-0 w-100" data-page-length="25">
+                        <thead>
+                            <tr>
+                                <th style="width: 50px;">#</th>
+                                <th>OLT</th>
+                                <th>PON / ONU</th>
+                                <th>ONT Serial</th>
+                                <th>State</th>
+                                <th>Raw State</th>
+                                <th>Subscriber</th>
+                                <th>Last Seen</th>
+                                <th>Last Change</th>
+                                <th style="width: 110px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($onus as $onu): ?>
+                                <tr data-state="<?= htmlspecialchars((string) $onu['state']) ?>">
+                                    <td></td>
+                                    <td>
+                                        <?= htmlspecialchars($onu['olt_model']) ?>
+                                        <?php if ($onu['olt_ip'] !== null && $onu['olt_ip'] !== ''): ?>
+                                            <div class="text-muted-c small"><?= htmlspecialchars($onu['olt_ip']) ?></div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><?= (int) $onu['pon_port'] ?> / <?= (int) $onu['onu_index'] ?></td>
+                                    <td><?= $onu['ont_serial'] !== null ? htmlspecialchars($onu['ont_serial']) : '<span class="text-muted-c">—</span>' ?></td>
+                                    <td><span class="badge" style="background-color: <?= olt_state_color((string) $onu['state']) ?>;"><?= htmlspecialchars(olt_state_label((string) $onu['state'])) ?></span></td>
+                                    <td><?= htmlspecialchars((string) ($onu['raw_state'] ?? '—')) ?></td>
+                                    <td>
+                                        <?php if ($onu['subscriber_id'] !== null): ?>
+                                            <a href="<?= BASE_URL ?>/pages/subscribers/view.php?id=<?= (int) $onu['subscriber_id'] ?>"><?= htmlspecialchars($onu['subscriber_name']) ?></a>
+                                        <?php else: ?>
+                                            <span class="text-muted-c">Unmapped</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><?= $onu['last_seen'] !== null ? htmlspecialchars($onu['last_seen']) : '<span class="text-muted-c">—</span>' ?></td>
+                                    <td><?= $onu['last_change'] !== null ? htmlspecialchars($onu['last_change']) : '<span class="text-muted-c">—</span>' ?></td>
+                                    <td>
+                                        <a class="icon-btn btn-view" href="<?= BASE_URL ?>/pages/networks/onu-info.php?olt_id=<?= (int) $onu['olt_id'] ?>&pon_port=<?= (int) $onu['pon_port'] ?>&onu_index=<?= (int) $onu['onu_index'] ?>" title="View OLT information">
+                                            <i class="bi bi-hdd-stack-fill"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                            <?php if ($totalOnus === 0): ?>
+                                <tr><td colspan="10" class="text-center text-muted-c py-4">No ONUs tracked yet. Poll an OLT to start collecting ONUs.</td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
@@ -227,6 +305,19 @@ $activePage = 'monitoring';
         setTimeout(function () {
             location.reload();
         }, 60000);
+
+        var hasOnus = <?= $totalOnus > 0 ? 'true' : 'false' ?>;
+        if (hasOnus) {
+            var onuTable = $("#allOnusTable").DataTable({
+                columnDefs: [{ orderable: false, targets: 0 }],
+                order: [[1, "asc"], [2, "asc"]]
+            });
+            onuTable.on("order.dt search.dt", function () {
+                onuTable.column(0, { search: "applied", order: "applied" }).nodes().each(function (cell, i) {
+                    cell.innerHTML = i + 1;
+                });
+            }).draw();
+        }
     });
 </script>
 </body>
