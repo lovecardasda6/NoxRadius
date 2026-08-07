@@ -90,54 +90,108 @@ $activePage = 'items-services';
                             <label for="description" class="form-label">Description</label>
                             <textarea class="form-control" id="description" name="description" rows="3"><?= htmlspecialchars($formPlan['description']) ?></textarea>
                         </div>
-                        <div class="col-12">
-                            <label class="form-label">Radius Reply Attributes</label>
-                            <div class="table-responsive">
-                                <table class="table table-sm align-middle mb-2" id="replyAttrsTable">
-                                    <thead>
-                                        <tr>
-                                            <th style="width: 35%">Attribute</th>
-                                            <th style="width: 15%">op</th>
-                                            <th style="width: 40%">Value</th>
-                                            <th style="width: 10%"></th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php
-                                        $replyRows = freeradius_plan_reply_attributes($formPlan);
-                                        if (count($replyRows) === 0) {
-                                            $replyRows[] = ['attribute_name' => '', 'op' => '=', 'value' => ''];
-                                        }
-                                        foreach ($replyRows as $rr):
-                                        ?>
-                                        <tr>
-                                            <td>
-                                                <input type="text" class="form-control form-control-sm reply-attr" name="attr_attribute[]" value="<?= htmlspecialchars($rr['attribute_name']) ?>" placeholder="Attribute name">
-                                            </td>
-                                            <td>
-                                                <select class="form-select form-select-sm reply-op" name="attr_op[]">
-                                                    <?php foreach (['=', ':=', '==', '+='] as $op): ?>
-                                                    <option value="<?= $op ?>" <?= $rr['op'] === $op ? 'selected' : '' ?>><?= $op ?></option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                            </td>
-                                            <td>
-                                                <input type="text" class="form-control form-control-sm reply-value" name="attr_value[]" value="<?= htmlspecialchars($rr['value']) ?>" placeholder="Value">
-                                            </td>
-                                            <td>
-                                                <button type="button" class="btn btn-sm btn-outline-danger remove-reply-row" title="Remove row"><i class="bi bi-trash"></i></button>
-                                            </td>
-                                        </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <button type="button" class="btn btn-sm btn-outline-primary" id="addReplyRow"><i class="bi bi-plus-lg"></i> Add Attribute</button>
-                            <div class="form-text mt-2">
-                                Each row is pushed to <code>radreply</code> for subscribers on this plan (e.g. <code>Mikrotik-Rate-Limit = 20M/20M</code>).
-                                Rows with empty Attribute or Value are ignored.
-                            </div>
-                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-shield-check"></i> Radius Check Attributes</div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-2" id="checkAttrsTable">
+                            <thead>
+                                <tr>
+                                    <th style="width: 35%">Attribute</th>
+                                    <th style="width: 15%">op</th>
+                                    <th style="width: 40%">Value</th>
+                                    <th style="width: 10%"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php
+                                $checkRows = freeradius_plan_check_attributes($formPlan);
+                                if (count($checkRows) === 0) {
+                                    $checkRows[] = ['attribute_name' => '', 'op' => ':=', 'value' => ''];
+                                }
+                                foreach ($checkRows as $cr):
+                                ?>
+                                <tr>
+                                    <td>
+                                        <input type="text" class="form-control form-control-sm check-attr" name="check_attribute[]" value="<?= htmlspecialchars($cr['attribute_name']) ?>" placeholder="Attribute name">
+                                    </td>
+                                    <td>
+                                        <select class="form-select form-select-sm check-op" name="check_op[]">
+                                            <?php foreach ([':=', '==', '=', '+=', '!=', '>=', '>', '<=', '<'] as $op): ?>
+                                            <option value="<?= $op ?>" <?= $cr['op'] === $op ? 'selected' : '' ?>><?= $op ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input type="text" class="form-control form-control-sm check-value" name="check_value[]" value="<?= htmlspecialchars($cr['value']) ?>" placeholder="Value">
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-check-row" title="Remove row"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="addCheckRow"><i class="bi bi-plus-lg"></i> Add Check Attribute</button>
+                    <div class="form-text mt-2">
+                        Each row is pushed to <code>radcheck</code> for subscribers on this plan (e.g. <code>Simultaneous-Use := 1</code>).
+                        Rows with empty Attribute or Value are ignored.
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-arrow-return-right"></i> Radius Reply Attributes</div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-2" id="replyAttrsTable">
+                            <thead>
+                                <tr>
+                                    <th style="width: 35%">Attribute</th>
+                                    <th style="width: 15%">op</th>
+                                    <th style="width: 40%">Value</th>
+                                    <th style="width: 10%"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php
+                                $replyRows = freeradius_plan_reply_attributes($formPlan);
+                                if (count($replyRows) === 0) {
+                                    $replyRows[] = ['attribute_name' => '', 'op' => '=', 'value' => ''];
+                                }
+                                foreach ($replyRows as $rr):
+                                ?>
+                                <tr>
+                                    <td>
+                                        <input type="text" class="form-control form-control-sm reply-attr" name="attr_attribute[]" value="<?= htmlspecialchars($rr['attribute_name']) ?>" placeholder="Attribute name">
+                                    </td>
+                                    <td>
+                                        <select class="form-select form-select-sm reply-op" name="attr_op[]">
+                                            <?php foreach (['=', ':=', '==', '+='] as $op): ?>
+                                            <option value="<?= $op ?>" <?= $rr['op'] === $op ? 'selected' : '' ?>><?= $op ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input type="text" class="form-control form-control-sm reply-value" name="attr_value[]" value="<?= htmlspecialchars($rr['value']) ?>" placeholder="Value">
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-reply-row" title="Remove row"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="addReplyRow"><i class="bi bi-plus-lg"></i> Add Reply Attribute</button>
+                    <div class="form-text mt-2">
+                        Each row is pushed to <code>radreply</code> for subscribers on this plan (e.g. <code>Mikrotik-Rate-Limit = 20M/20M</code>).
+                        Rows with empty Attribute or Value are ignored.
                     </div>
                 </div>
             </div>

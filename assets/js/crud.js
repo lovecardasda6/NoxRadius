@@ -998,6 +998,20 @@
   };
 
   CRUD.initPlanForm = function () {
+    var checkRowHtml = function () {
+      return (
+        '<tr>' +
+        '<td><input type="text" class="form-control form-control-sm check-attr" name="check_attribute[]" placeholder="Attribute name"></td>' +
+        '<td><select class="form-select form-select-sm check-op" name="check_op[]">' +
+        '<option value=":=">:=</option><option value="==">==</option><option value="=">=</option><option value="+=">+=</option>' +
+        '<option value="!=">!=</option><option value="&gt;=">&gt;=</option><option value="&gt;">&gt;</option><option value="&lt;=">&lt;=</option><option value="&lt;">&lt;</option>' +
+        '</select></td>' +
+        '<td><input type="text" class="form-control form-control-sm check-value" name="check_value[]" placeholder="Value"></td>' +
+        '<td><button type="button" class="btn btn-sm btn-outline-danger remove-check-row" title="Remove row"><i class="bi bi-trash"></i></button></td>' +
+        '</tr>'
+      );
+    };
+
     var replyRowHtml = function () {
       return (
         '<tr>' +
@@ -1010,6 +1024,14 @@
         '</tr>'
       );
     };
+
+    $("#addCheckRow").off("click").on("click", function () {
+      $("#checkAttrsTable tbody").append(checkRowHtml());
+    });
+
+    $(document).off("click", ".remove-check-row").on("click", ".remove-check-row", function () {
+      $(this).closest("tr").remove();
+    });
 
     $("#addReplyRow").off("click").on("click", function () {
       $("#replyAttrsTable tbody").append(replyRowHtml());

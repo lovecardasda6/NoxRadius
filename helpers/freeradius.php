@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/audit.php';
+
 function freeradius_username(array $subscriber): string
 {
     if (($subscriber['auth_type'] ?? 'pppoe') === 'ipoe') {
@@ -58,6 +61,21 @@ function freeradius_subscriber_check_attributes(array $subscriber): array
          WHERE subscriber_id = :subId AND deleted_at IS NULL
          ORDER BY id',
         ['subId' => (int) $subscriber['id']]
+    ) ?: [];
+}
+
+function freeradius_plan_check_attributes(?array $plan): array
+{
+    if ($plan === null || empty($plan['id'])) {
+        return [];
+    }
+
+    return db_fetch_all(
+        'SELECT id, attribute_name, op, value
+         FROM internet_plan_check
+         WHERE internet_plan_id = :planId AND deleted_at IS NULL
+         ORDER BY id',
+        ['planId' => (int) $plan['id']]
     ) ?: [];
 }
 
@@ -118,11 +136,7 @@ function freeradius_sync_subscriber(array $subscriber): array
     $replies = [];
 
     if (($subscriber['auth_type'] ?? 'pppoe') === 'ipoe') {
-        $mac = strtoupper(trim((string) ($subscriber['mac_address'] ?? '')));
         $checks[] = ['username' => $username, 'attribute' => 'Auth-Type', 'op' => ':=', 'value' => 'Accept'];
-        if ($mac !== '') {
-            $checks[] = ['username' => $username, 'attribute' => 'Calling-Station-Id', 'op' => '==', 'value' => $mac];
-        }
     } else {
         $checks[] = [
             'username' => $username,
@@ -177,6 +191,15 @@ function freeradius_sync_subscriber(array $subscriber): array
     $checkRows = [];
     foreach ($checks as $row) {
         $checkRows[$row['attribute']] = $row;
+    }
+
+    foreach (freeradius_plan_check_attributes($plan) as $row) {
+        $checkRows[$row['attribute_name']] = [
+            'username' => $username,
+            'attribute' => $row['attribute_name'],
+            'op' => $row['op'],
+            'value' => $row['value'],
+        ];
     }
 
     foreach (freeradius_subscriber_check_attributes($subscriber) as $row) {

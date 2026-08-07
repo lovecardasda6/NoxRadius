@@ -35,6 +35,42 @@ if (mb_strlen($description) > 255) {
     json_response(false, 'Description must not exceed 255 characters.');
 }
 
+$checkAttributes = $input['check_attribute'] ?? [];
+$checkOps = $input['check_op'] ?? [];
+$checkValues = $input['check_value'] ?? [];
+$checkAttributes = is_array($checkAttributes) ? $checkAttributes : [];
+$checkOps = is_array($checkOps) ? $checkOps : [];
+$checkValues = is_array($checkValues) ? $checkValues : [];
+
+if (count($checkAttributes) > 50) {
+    json_response(false, 'Too many radius check attributes (maximum 50).');
+}
+
+$checkRows = [];
+for ($i = 0, $count = count($checkAttributes); $i < $count; $i++) {
+    $attribute = trim((string) ($checkAttributes[$i] ?? ''));
+    $op = trim((string) ($checkOps[$i] ?? ''));
+    $value = trim((string) ($checkValues[$i] ?? ''));
+
+    if ($attribute === '' && $value === '') {
+        continue;
+    }
+    if ($attribute === '' || $value === '') {
+        json_response(false, 'Each radius check attribute must have both an Attribute and a Value.');
+    }
+    if (preg_match('/^[A-Za-z0-9_.-]+$/', $attribute) !== 1) {
+        json_response(false, 'Invalid check attribute name: ' . $attribute);
+    }
+    if (!in_array($op, ['=', ':=', '==', '+=', '!=', '>=', '>', '<=', '<'], true)) {
+        json_response(false, 'Invalid check operator: ' . $op);
+    }
+    if (mb_strlen($value) > 255) {
+        json_response(false, 'Check attribute value must not exceed 255 characters: ' . $attribute);
+    }
+
+    $checkRows[] = ['attribute_name' => $attribute, 'op' => $op, 'value' => $value];
+}
+
 $attrAttributes = $input['attr_attribute'] ?? [];
 $attrOps = $input['attr_op'] ?? [];
 $attrValues = $input['attr_value'] ?? [];
@@ -97,6 +133,12 @@ try {
         }
 
         db_update('internet_plans', audit_update_columns($data), 'id = :id', ['id' => $id]);
+
+        db_delete('internet_plan_check', 'internet_plan_id = :id AND deleted_at IS NULL', ['id' => $id]);
+        foreach ($checkRows as $row) {
+            db_insert('internet_plan_check', array_merge(['internet_plan_id' => $id], audit_add_columns($row)));
+        }
+
         db_delete('internet_plan_reply', 'internet_plan_id = :id AND deleted_at IS NULL', ['id' => $id]);
         foreach ($replyRows as $row) {
             db_insert('internet_plan_reply', array_merge(['internet_plan_id' => $id], audit_add_columns($row)));
@@ -109,6 +151,9 @@ try {
     }
 
     $newId = db_insert('internet_plans', audit_add_columns($data));
+    foreach ($checkRows as $row) {
+        db_insert('internet_plan_check', array_merge(['internet_plan_id' => $newId], audit_add_columns($row)));
+    }
     foreach ($replyRows as $row) {
         db_insert('internet_plan_reply', array_merge(['internet_plan_id' => $newId], audit_add_columns($row)));
     }

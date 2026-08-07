@@ -21,12 +21,24 @@ if ($plan === null) {
     json_response(false, 'Internet plan not found.');
 }
 
-$attributes = db_fetch_all(
+$replyAttributes = db_fetch_all(
     'SELECT attribute_name, op, value
      FROM internet_plan_reply
      WHERE internet_plan_id = :id AND deleted_at IS NULL
      ORDER BY id',
     ['id' => $planId]
-);
+) ?: [];
 
-json_response(true, 'OK', ['attributes' => $attributes]);
+$checkAttributes = db_fetch_all(
+    'SELECT attribute_name, op, value
+     FROM internet_plan_check
+     WHERE internet_plan_id = :id AND deleted_at IS NULL
+     ORDER BY id',
+    ['id' => $planId]
+) ?: [];
+
+json_response(true, 'OK', [
+    'attributes' => $replyAttributes,
+    'reply_attributes' => $replyAttributes,
+    'check_attributes' => $checkAttributes,
+]);

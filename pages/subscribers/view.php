@@ -93,10 +93,18 @@ $onu = db_fetch_one(
 );
 
 $planReplyAttrs = [];
+$planCheckAttrs = [];
 if ($s['plan_id'] !== null) {
     $planReplyAttrs = db_fetch_all(
         'SELECT attribute_name, op, value
          FROM internet_plan_reply
+         WHERE internet_plan_id = :id AND deleted_at IS NULL
+         ORDER BY id',
+        ['id' => (int) $s['plan_id']]
+    );
+    $planCheckAttrs = db_fetch_all(
+        'SELECT attribute_name, op, value
+         FROM internet_plan_check
          WHERE internet_plan_id = :id AND deleted_at IS NULL
          ORDER BY id',
         ['id' => (int) $s['plan_id']]
@@ -524,6 +532,7 @@ $row = function (string $label, string $value): string {
                     <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
                     <input type="hidden" name="field" value="network">
                     <input type="hidden" name="removed_attrs" id="removed_attrs" value="<?= htmlspecialchars(implode(',', $removedPlanAttrs)) ?>">
+                    <input type="hidden" name="removed_check_attrs" id="removed_check_attrs" value="">
                     <div class="card mb-4">
                         <div class="card-header d-flex align-items-center justify-content-between">
                             <span><i class="bi bi-shield-lock"></i> Network / Radius</span>
@@ -659,7 +668,7 @@ $row = function (string $label, string $value): string {
                                     <button type="button" class="btn btn-sm btn-outline-primary" id="addSubCheckRow"><i class="bi bi-plus-lg"></i> Add Attribute</button>
                                     <div class="form-text mt-2">
                                         Extra radcheck attributes for this subscriber (e.g. Max-Daily-Session, Expiration).
-                                        A subscriber row with the same attribute overrides the auto-generated check (Cleartext-Password, Simultaneous-Use, Auth-Type, Calling-Station-Id).
+                                        A subscriber row with the same attribute overrides the plan check or auto-generated check (Cleartext-Password, Simultaneous-Use, Auth-Type).
                                     </div>
                                 </div>
                             </div>
@@ -961,9 +970,11 @@ $row = function (string $label, string $value): string {
             node_type: <?= json_encode($s['node_type']) ?>,
             naps: <?= json_encode($napNodes, JSON_UNESCAPED_UNICODE) ?>,
             planReplyAttrs: <?= json_encode($planReplyAttrs, JSON_UNESCAPED_UNICODE) ?>,
+            planCheckAttrs: <?= json_encode($planCheckAttrs, JSON_UNESCAPED_UNICODE) ?>,
             subReplyAttrs: <?= json_encode($subReplyAttrs, JSON_UNESCAPED_UNICODE) ?>,
             subCheckAttrs: <?= json_encode($subCheckAttrs, JSON_UNESCAPED_UNICODE) ?>,
-            removedPlanAttrs: <?= json_encode($removedPlanAttrs, JSON_UNESCAPED_UNICODE) ?>
+            removedPlanAttrs: <?= json_encode($removedPlanAttrs, JSON_UNESCAPED_UNICODE) ?>,
+            removedPlanCheckAttrs: []
         };
 
         function reloadWithTab() {
@@ -1214,9 +1225,12 @@ $row = function (string $label, string $value): string {
         $("#network_plan_id").on("change", function () {
             var planId = $(this).val();
             $("#subReplyTable tbody tr[data-source='plan']").remove();
+            $("#subCheckTable tbody tr[data-source='plan']").remove();
             if (!planId) {
                 subData.planReplyAttrs = [];
+                subData.planCheckAttrs = [];
                 renumberReplyRows();
+                renumberCheckRows();
                 return;
             }
             $.ajax({
@@ -1226,23 +1240,55 @@ $row = function (string $label, string $value): string {
                 dataType: "json"
             })
                 .done(function (res) {
-                    subData.planReplyAttrs = (res && res.success && res.attributes) ? res.attributes : [];
-                    var tbody = $("#subReplyTable tbody");
-                    var subRows = tbody.find("tr[data-source='subscriber']");
-                    tbody.empty();
-                    renderPlanReplyRows(tbody);
-                    subRows.appendTo(tbody);
+                    subData.planReplyAttrs = (res && res.success && (res.reply_attributes || res.attributes)) ? (res.reply_attributes || res.attributes) : [];
+                    subData.planCheckAttrs = (res && res.success && res.check_attributes) ? res.check_attributes : [];
+
+                    var replyTbody = $("#subReplyTable tbody");
+                    var subReplyRows = replyTbody.find("tr[data-source='subscriber']");
+                    replyTbody.empty();
+                    renderPlanReplyRows(replyTbody);
+                    subReplyRows.appendTo(replyTbody);
                     renumberReplyRows();
+
+                    var checkTbody = $("#subCheckTable tbody");
+                    var subCheckRows = checkTbody.find("tr[data-source='subscriber']");
+                    checkTbody.empty();
+                    renderPlanCheckRows(checkTbody);
+                    subCheckRows.appendTo(checkTbody);
+                    renumberCheckRows();
                 })
                 .fail(function () {
                     subData.planReplyAttrs = [];
+                    subData.planCheckAttrs = [];
                     renumberReplyRows();
+                    renumberCheckRows();
                 });
         });
         renderSubReplyTable();
 
+        function planCheckRowHtml(attr, op, value) {
+            return '<tr data-source="plan" data-attr="' + esc(attr) + '">' +
+                '<td></td>' +
+                '<td><input type="text" class="form-control form-control-sm" value="' + esc(attr) + '" readonly disabled></td>' +
+                '<td><input type="text" class="form-control form-control-sm" value="' + esc(op) + '" readonly disabled></td>' +
+                '<td><input type="text" class="form-control form-control-sm" value="' + esc(value) + '" readonly disabled></td>' +
+                '<td><span class="badge bg-primary">Plan</span></td>' +
+                '<td><button type="button" class="btn btn-sm btn-outline-danger remove-plan-check-row" title="Remove plan check attribute for this subscriber"><i class="bi bi-trash"></i></button></td>' +
+                '</tr>';
+        }
+        function isPlanCheckAttrRemoved(attr) {
+            return (subData.removedPlanCheckAttrs || []).indexOf(attr) !== -1;
+        }
+        function renderPlanCheckRows(tbody) {
+            $.each(subData.planCheckAttrs || [], function (i, a) {
+                if (isPlanCheckAttrRemoved(a.attribute_name)) {
+                    return;
+                }
+                tbody.append(planCheckRowHtml(a.attribute_name, a.op, a.value));
+            });
+        }
         function subCheckRowHtml(attr, op, value) {
-            var ops = ["=", ":=", "==", "+="];
+            var ops = ["=", ":=", "==", "+=", "!=", ">=", ">", "<=", "<"];
             var opOpts = "";
             for (var i = 0; i < ops.length; i++) {
                 opOpts += '<option value="' + ops[i] + '"' + (ops[i] === op ? " selected" : "") + ">" + ops[i] + "</option>";
@@ -1263,9 +1309,19 @@ $row = function (string $label, string $value): string {
         }
         function renderSubCheckTable() {
             var tbody = $("#subCheckTable tbody").empty();
+            renderPlanCheckRows(tbody);
             $.each(subData.subCheckAttrs, function (i, a) {
                 tbody.append(subCheckRowHtml(a.attribute_name, a.op, a.value));
             });
+            renumberCheckRows();
+        }
+        function removePlanCheckRow(attr) {
+            if (!subData.removedPlanCheckAttrs) subData.removedPlanCheckAttrs = [];
+            if (!isPlanCheckAttrRemoved(attr)) {
+                subData.removedPlanCheckAttrs.push(attr);
+            }
+            $("#removed_check_attrs").val(subData.removedPlanCheckAttrs.join(","));
+            $("#subCheckTable tbody tr[data-source='plan'][data-attr='" + attr + "']").remove();
             renumberCheckRows();
         }
         $("#addSubCheckRow").on("click", function () {
@@ -1275,6 +1331,9 @@ $row = function (string $label, string $value): string {
         $(document).on("click", ".remove-sub-check-row", function () {
             $(this).closest("tr").remove();
             renumberCheckRows();
+        });
+        $(document).on("click", ".remove-plan-check-row", function () {
+            removePlanCheckRow($(this).closest("tr").data("attr"));
         });
         renderSubCheckTable();
 
