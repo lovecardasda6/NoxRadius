@@ -228,7 +228,7 @@ check('view modal no longer has nap and port', strpos($view, 'id="qe_node_id"') 
 check('view nap uses dropdown', strpos($view, 'id="networkNodeList"') !== false && strpos($view, 'nap-option') !== false && strpos($view, 'position-absolute') !== false);
 check('view nap filters as you type', strpos($view, 'renderNapList') !== false && strpos($view, 'toLowerCase') !== false && strpos($view, 'indexOf(q)') !== false);
 check('view nap input syncs hidden id', strpos($view, 'network_node_id') !== false && strpos($view, 'data("id")') !== false);
-check('view network tab has nap and port fields', strpos($view, 'name="node_id"') !== false && strpos($view, 'name="port_number"') !== false && strpos($view, 'Network Access Point (NAP)') !== false);
+check('view network tab has nap field', strpos($view, 'name="node_id"') !== false && strpos($view, 'Network Access Point (NAP)') !== false && strpos($view, 'name="port_number"') === false);
 check('view network tab has save button', strpos($view, 'id="networkSaveBtn"') !== false && strpos($view, 'Save Network Details') !== false);
 check('view network tab has plan select', strpos($view, 'id="network_plan_id"') !== false && strpos($view, 'name="plan_id"') !== false);
 check('view gates quick actions by permission', substr_count($view, 'btn-quick') >= 5);
@@ -238,10 +238,10 @@ check('quick_update requires permission', strpos($quickUpdate, "auth_require_per
 check('quick_update requires csrf', strpos($quickUpdate, 'csrf_require()') !== false);
 check('quick_update handles expiration', strpos($quickUpdate, 'expiration') !== false && strpos($quickUpdate, 'Invalid expiration date') !== false);
 check('quick_update sets active on expiration set', strpos($quickUpdate, "\$after['status'] = \$value === '' ? 'pending' : 'active'") !== false);
-check('quick_update requires nap and port for expiration', strpos($quickUpdate, 'Set the Network Access Point (NAP) and Port Number in the Network / Radius tab first') !== false);
+check('quick_update requires nap for expiration', strpos($quickUpdate, 'Set the Network Access Point (NAP) in the Network / Radius tab first') !== false);
 check('quick_update handles network field', strpos($quickUpdate, "case 'network':") !== false);
 check('quick_update validates nap', strpos($quickUpdate, 'Invalid Network Access Point (NAP)') !== false && strpos($quickUpdate, 'type IN ("NAP", "Access Point")') !== false);
-check('quick_update persists port number', strpos($quickUpdate, "'port_number'") !== false);
+check('quick_update no longer persists port number', strpos($quickUpdate, "'port_number'") === false);
 check('quick_update network handles plan', strpos($quickUpdate, 'Invalid internet plan.') !== false && strpos($quickUpdate, "\$after['plan_id'] = \$planId;") !== false);
 check('quick_update handles plan', strpos($quickUpdate, 'internet_plans') !== false && strpos($quickUpdate, 'Invalid internet plan') !== false);
 check('quick_update handles client type', strpos($quickUpdate, 'subscriber_client_types()') !== false && strpos($quickUpdate, 'Invalid client type') !== false);

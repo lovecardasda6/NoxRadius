@@ -303,6 +303,25 @@ Every business table MUST include these columns:
 
 ---
 
+## 19. Documentation Hold (SUSPENDED)
+
+### Status: SUSPENDED by user on 2026-08-07
+
+- DO NOT create any documentation files for now — this includes `docs/walkthroughs/`,
+  `docs/changes/`, `docs/prompts/`, `docs/prompts/raw/`, and
+  `docs/feature/changelog/<module>/` entries.
+- DO NOT create `docs/prompts/raw/*.md` or `docs/prompts/*.md` files for changes.
+- Section 10 (Changelog & Documentation) and Section 11's accompanying-documentation
+  requirement are temporarily suspended until the user explicitly says so.
+- Implementation work continues normally: code changes, migrations, and PHP tests
+  are still required and verified.
+- When the user re-enables documentation, resume creating the full timestamped
+  documentation set for each change.
+- **This section itself was appended to the guidelines per the user's explicit
+  request on 2026-08-07.**
+
+---
+
 ## Changelog
 
 | Date | Added By | Section | Summary |
@@ -321,3 +340,4 @@ Every business table MUST include these columns:
 | 2026-08-01 | User request | 17. Record Audit Columns & Soft Delete | Added created_by/updated_by/created_at/updated_at/deleted_by/deleted_at/deleted_remarks columns and soft-delete rule for all business records |
 | 2026-08-06 | User request | 18. Searchable Subscriber Combobox | Added searchable subscriber combobox convention: Account ID is ACCT- + (100000 + id), searchable by name or Account ID, Account ID always appended to subscriber name in pickers |
 | 2026-08-06 | User request | 16. Authorization & Roles | Roles & permissions are now database-driven (roles + role_permissions tables, `auth_can()` reads the DB with a hardcoded fallback). Added roles.view/roles.manage; admin role is always `*`. Custom roles are created/assigned under System → Roles |
+| 2026-08-07 | User request | 19. Documentation Hold (SUSPENDED) | Documentation creation is suspended until further notice. Do not create walkthroughs, changes, prompts, or feature changelogs. Code, migrations, and PHP tests still required. |

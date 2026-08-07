@@ -16,6 +16,7 @@ auth_require_permission('networks.view');
 
 $canManage = auth_can('networks.manage');
 $canViewSubscriber = auth_can('subscribers.view');
+$canTag = auth_can('subscribers.manage');
 
 $oltId = (int) ($_GET['olt_id'] ?? 0);
 $ponPort = (int) ($_GET['pon_port'] ?? 0);
@@ -27,7 +28,7 @@ if ($oltId <= 0 || $ponPort <= 0 || $onuIndex <= 0) {
 }
 
 $onu = db_fetch_one(
-    'SELECT ol.*, o.model AS olt_model, o.management_ip AS olt_ip, o.note AS olt_note
+    'SELECT ol.*, o.model AS olt_model, o.management_ip AS olt_ip, o.note AS olt_note, o.board_index AS olt_board
      FROM onu_link_status ol
      JOIN olt_devices o ON o.id = ol.olt_id
      WHERE ol.olt_id = :olt AND ol.pon_port = :pon AND ol.onu_index = :onu',
@@ -48,8 +49,9 @@ $mapping = db_fetch_one(
      LEFT JOIN zones z ON z.id = s.zone_id AND z.deleted_at IS NULL
      LEFT JOIN internet_plans p ON p.id = s.plan_id
      LEFT JOIN nodes n ON n.id = s.node_id
-     WHERE so.olt_id = :olt AND so.pon_port = :pon AND so.onu_index = :onu',
-    ['olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex]
+     WHERE so.olt_id = :olt AND so.pon_port = :pon AND so.onu_index = :onu
+        OR (so.ont_serial IS NOT NULL AND :serial IS NOT NULL AND so.ont_serial = :serial)',
+    ['olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex, 'serial' => $onu['ont_serial']]
 );
 
 $config = onu_get_config($oltId, $ponPort, $onuIndex);
@@ -121,13 +123,13 @@ $activePage = 'monitoring';
                             <dd class="col-sm-7"><?= htmlspecialchars($onu['olt_model']) ?> <span class="text-muted-c small">(<?= htmlspecialchars($onu['olt_ip']) ?>)</span></dd>
 
                             <dt class="col-sm-5">Board</dt>
-                            <dd class="col-sm-7"><?= (int) $onu['pon_port'] ?></dd>
+                            <dd class="col-sm-7"><?= (int) $onu['olt_board'] ?></dd>
 
                             <dt class="col-sm-5">Port</dt>
                             <dd class="col-sm-7"><?= (int) $onu['pon_port'] ?></dd>
 
                             <dt class="col-sm-5">ONU</dt>
-                            <dd class="col-sm-7">gpon-onu_1/<?= (int) $onu['pon_port'] ?>/<?= (int) $onu['onu_index'] ?>:<?= (int) $onu['onu_index'] ?></dd>
+                            <dd class="col-sm-7">gpon-onu_1/<?= (int) $onu['olt_board'] ?>/<?= (int) $onu['pon_port'] ?>/<?= (int) $onu['onu_index'] ?>:<?= (int) $onu['onu_index'] ?></dd>
 
                             <dt class="col-sm-5">GPON channel</dt>
                             <dd class="col-sm-7">GPON</dd>
@@ -162,6 +164,37 @@ $activePage = 'monitoring';
                                 </a>
                             <?php endif; ?>
                         </h6>
+                        <?php if ($mapping === null && $canTag): ?>
+                            <form class="map-onu-form mb-3" id="mapOnuForm">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="olt_id" id="mapOltId" value="<?= (int) $oltId ?>">
+                                <input type="hidden" name="pon_port" id="mapPonPort" value="<?= (int) $ponPort ?>">
+                                <input type="hidden" name="onu_index" id="mapOnuIndex" value="<?= (int) $onuIndex ?>">
+                                <input type="hidden" name="subscriber_id" id="mapSubscriberId" value="">
+                                <input type="hidden" name="ont_serial" id="mapOntSerial" value="<?= htmlspecialchars((string) ($onu['ont_serial'] ?? ''), ENT_QUOTES) ?>">
+                                <label for="mapSubscriberSearch" class="form-label">Map this ONU to a subscriber</label>
+                                <div class="input-group mb-2">
+                                    <input type="text" class="form-control" id="mapSubscriberSearch" placeholder="Type subscriber name or account ID..." autocomplete="off">
+                                    <button class="btn btn-outline-secondary" type="button" id="mapSubscriberClear" title="Clear search"><i class="bi bi-x-lg"></i></button>
+                                </div>
+                                <div class="table-responsive mb-2">
+                                    <table class="table table-hover align-middle mb-0 w-100" id="mapSubscriberTable">
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 50px;">#</th>
+                                                <th>Name</th>
+                                                <th>Account ID</th>
+                                                <th>PPPoE</th>
+                                                <th>Status</th>
+                                                <th style="width: 90px;">Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                                <div class="form-text mb-2" id="mapSubscriberCurrent">Type to search for a subscriber.</div>
+                            </form>
+                        <?php endif; ?>
                         <dl class="row mb-0 info-grid">
                             <dt class="col-sm-5">Name</dt>
                             <dd class="col-sm-7">
@@ -194,6 +227,18 @@ $activePage = 'monitoring';
                             <dd class="col-sm-7"><?= $mapping !== null ? htmlspecialchars(ucfirst($mapping['status'])) : '<span class="text-muted-c">—</span>' ?></dd>
                         </dl>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3" id="liveOltInfoCard">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-activity me-1"></i> Live OLT Info</span>
+                <span class="text-muted-c small" id="liveOltInfoMeta">Fetching from OLT…</span>
+            </div>
+            <div class="card-body" id="liveOltInfoBody">
+                <div class="text-center text-muted-c py-3" id="liveOltInfoLoading">
+                    <span class="spinner-border spinner-border-sm me-2" role="status"></span> Contacting OLT…
                 </div>
             </div>
         </div>
@@ -523,10 +568,22 @@ $activePage = 'monitoring';
     window.NX_PON_PORT = <?= (int) $ponPort ?>;
     window.NX_ONU_INDEX = <?= (int) $onuIndex ?>;
     window.NX_CAN_MANAGE = <?= $canManage ? 'true' : 'false' ?>;
+    window.NX_CAN_TAG = <?= $canTag ? 'true' : 'false' ?>;
+    window.BASE_URL = <?= json_encode(BASE_URL) ?>;
 
     $(function () {
         function nxToast(icon, title) {
             Swal.fire({ icon: icon, title: title, toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+        }
+
+        function escapeHtml(str) {
+            return String(str == null ? "" : str)
+                .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        function escapeAttr(str) {
+            return escapeHtml(str).replace(/`/g, "&#096;");
         }
 
         function removeRowBtn() {
@@ -601,6 +658,101 @@ $activePage = 'monitoring';
         }
 
         removeRowBtn();
+
+        if (window.NX_CAN_TAG && $("#mapOnuForm").length) {
+            var mapDt = $("#mapSubscriberTable").DataTable({
+                pageLength: 10,
+                lengthChange: false,
+                searching: false,
+                ordering: false,
+                info: false,
+                paging: false,
+                language: { emptyTable: "Type to search for a subscriber." }
+            });
+
+            var mapSearchTimer = null;
+
+            function mapClearSearch() {
+                clearTimeout(mapSearchTimer);
+                $("#mapSubscriberSearch").val("");
+                $("#mapSubscriberId").val("");
+                $("#mapSubscriberCurrent").text("Type to search for a subscriber.");
+                mapDt.clear().draw();
+            }
+
+            function mapLoadSubscribers(term) {
+                $.getJSON(BASE_URL + "/ajax/subscribers/search.php", { term: term }, function (data) {
+                    mapDt.clear();
+                    (data || []).forEach(function (item) {
+                        mapDt.row.add([
+                            "",
+                            '<a href="' + BASE_URL + "/pages/subscribers/view.php?id=" + item.id + '">' + escapeHtml(item.name) + "</a>",
+                            escapeHtml(String(item.account_id)),
+                            item.pppoe_username ? escapeHtml(item.pppoe_username) : '<span class="text-muted-c">—</span>',
+                            item.status ? '<span class="badge ' + (item.status === "active" ? "bg-success" : "bg-warning text-dark") + '">' + escapeHtml(item.status) + "</span>" : '<span class="text-muted-c">—</span>',
+                            '<button type="button" class="btn btn-sm btn-outline-primary btn-map-row" data-id="' + item.id + '" data-name="' + escapeAttr(item.name) + '"><i class="bi bi-person-plus me-1"></i>Map</button>'
+                        ]);
+                    });
+                    mapDt.draw();
+                    if (!data || data.length === 0) {
+                        $("#mapSubscriberCurrent").text("No matching subscriber found.");
+                    } else {
+                        $("#mapSubscriberCurrent").text(data.length + " subscriber(s) found. Click Map to tag this ONU.");
+                    }
+                }).fail(function () {
+                    $("#mapSubscriberCurrent").text("Search failed. Please try again.");
+                });
+            }
+
+            $("#mapSubscriberTable tbody").on("click", ".btn-map-row", function () {
+                var id = $(this).data("id");
+                var name = $(this).data("name");
+                $("#mapSubscriberId").val(id);
+                $("#mapSubscriberCurrent").text("Selected: " + name);
+                $("#mapOnuForm").submit();
+            });
+
+            $("#mapSubscriberSearch").on("input", function () {
+                var term = $(this).val().trim();
+                if (term === "") {
+                    mapClearSearch();
+                    return;
+                }
+                clearTimeout(mapSearchTimer);
+                $("#mapSubscriberCurrent").text("Searching...");
+                mapSearchTimer = setTimeout(function () {
+                    mapLoadSubscribers(term);
+                }, 350);
+            });
+
+            $("#mapSubscriberClear").on("click", mapClearSearch);
+
+            $("#mapOnuForm").on("submit", function (e) {
+                e.preventDefault();
+                var $btn = $("#mapOnuForm button[type=submit]");
+                if (!$("#mapSubscriberId").val()) {
+                    nxToast("error", "Select a subscriber from the list.");
+                    return;
+                }
+                $.ajax({
+                    url: BASE_URL + "/ajax/networks/tag_onu.php",
+                    method: "POST",
+                    data: $(this).serialize(),
+                    dataType: "json"
+                })
+                    .done(function (res) {
+                        if (res && res.success) {
+                            nxToast("success", res.message);
+                            setTimeout(function () { location.reload(); }, 900);
+                        } else {
+                            nxToast("error", (res && res.message) || "Failed to map ONU.");
+                        }
+                    })
+                    .fail(function () {
+                        nxToast("error", "Map request failed. Please try again.");
+                    });
+            });
+        }
 
         $("#addServicePortBtn").on("click", addServicePort);
         $("#addEthPortBtn").on("click", addEthPort);
@@ -699,6 +851,72 @@ $activePage = 'monitoring';
                 }
             });
         });
+
+        function renderLiveError(msg) {
+            $("#liveOltInfoMeta").text("Unavailable");
+            $("#liveOltInfoBody").html(
+                '<div class="alert alert-warning mb-0 py-2 small"><i class="bi bi-exclamation-triangle me-1"></i> ' + escapeHtml(msg || "Live detail unavailable.") + '</div>'
+            );
+        }
+
+        function renderDetailBlock(title, parsed, raw) {
+            var $block = $('<div class="mb-3"></div>');
+            $block.append('<h6 class="text-muted-c text-uppercase mb-2">' + escapeHtml(title) + '</h6>');
+            if (parsed && parsed.fields && Object.keys(parsed.fields).length > 0) {
+                var $dl = $('<dl class="row mb-1 info-grid"></dl>');
+                Object.keys(parsed.fields).forEach(function (key) {
+                    var val = parsed.fields[key];
+                    $dl.append('<dt class="col-sm-4 col-md-3">' + escapeHtml(key) + '</dt>');
+                    $dl.append('<dd class="col-sm-8 col-md-9">' + (val === "" ? '<span class="text-muted-c">—</span>' : escapeHtml(val)) + '</dd>');
+                });
+                $block.append($dl);
+            } else {
+                $block.append('<p class="text-muted-c small mb-1">No fields parsed — see raw output below.</p>');
+            }
+            $block.append(
+                '<button type="button" class="btn btn-sm btn-link px-0 text-muted-c raw-toggle"><i class="bi bi-chevron-down me-1"></i> Raw output</button>' +
+                '<pre class="bg-dark text-light rounded p-3 small raw-output d-none">' + escapeHtml(raw || "") + '</pre>'
+            );
+            return $block;
+        }
+
+        function renderLiveResult(res) {
+            $("#liveOltInfoMeta").text("Fetched " + new Date().toLocaleTimeString());
+            var $body = $("#liveOltInfoBody").empty();
+            var $grid = $('<div class="row g-4"></div>');
+            var $col1 = $('<div class="col-lg-6"></div>');
+            var $col2 = $('<div class="col-lg-6"></div>');
+            $col1.append(renderDetailBlock("Timestamp", res.time_stamp, res.time_stamp_raw));
+            $col2.append(renderDetailBlock("Optical Info", res.optical_info, res.optical_info_raw));
+            $grid.append($col1).append($col2);
+            $body.append($grid);
+            $body.on("click", ".raw-toggle", function () {
+                var $pre = $(this).next("pre.raw-output");
+                $pre.toggleClass("d-none");
+                $(this).find("i").toggleClass("bi-chevron-down bi-chevron-up");
+            });
+        }
+
+        function loadLiveOltInfo() {
+            $.ajax({
+                url: "../../ajax/networks/onu_live_fetch.php",
+                method: "POST",
+                data: { csrf_token: window.NX_CSRF, olt_id: NX_OLT_ID, pon_port: NX_PON_PORT, onu_index: NX_ONU_INDEX },
+                dataType: "json"
+            })
+                .done(function (res) {
+                    if (res && res.success) {
+                        renderLiveResult(res);
+                    } else {
+                        renderLiveError(res && res.message);
+                    }
+                })
+                .fail(function () {
+                    renderLiveError("Could not reach the OLT. The device may be offline.");
+                });
+        }
+
+        loadLiveOltInfo();
     });
 </script>
 </body>

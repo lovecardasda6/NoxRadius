@@ -36,6 +36,16 @@ function validate_length(string $value, int $min, int $max): bool
     return $len >= $min && $len <= $max;
 }
 
+function validate_mac(string $value): bool
+{
+    return preg_match('/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/', $value) === 1;
+}
+
+function normalize_mac(string $value): string
+{
+    return strtoupper(str_replace('-', ':', $value));
+}
+
 function json_response(bool $success, string $message, array $data = [], int $status = 200): void
 {
     http_response_code($status);

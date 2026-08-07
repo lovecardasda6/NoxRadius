@@ -66,19 +66,27 @@ register_shutdown_function(function () use ($pdo) {
     }
 });
 
-olt_upsert_link_status(['olt_id' => 1, 'pon_port' => 1, 'onu_index' => 1, 'state' => 'online', 'ont_serial' => 'X'], 'test');
-$r1 = db_fetch_one('SELECT state, last_change FROM onu_link_status WHERE olt_id = 1 AND pon_port = 1 AND onu_index = 1');
+$testOlt = db_fetch_one('SELECT id FROM olt_devices WHERE deleted_at IS NULL ORDER BY id LIMIT 1');
+check('seed olt exists', $testOlt !== null);
+if ($testOlt === null) {
+    echo "Result: {$pass} passed, {$fail} failed\n";
+    exit(1);
+}
+$testOltId = (int) $testOlt['id'];
+
+olt_upsert_link_status(['olt_id' => $testOltId, 'pon_port' => 1, 'onu_index' => 1, 'state' => 'online', 'ont_serial' => 'X'], 'test');
+$r1 = db_fetch_one('SELECT state, last_change FROM onu_link_status WHERE olt_id = :olt AND pon_port = 1 AND onu_index = 1', ['olt' => $testOltId]);
 check('upsert inserts row', $r1 !== null && $r1['state'] === 'online');
 
 $firstChange = $r1['last_change'];
 sleep(1);
-olt_upsert_link_status(['olt_id' => 1, 'pon_port' => 1, 'onu_index' => 1, 'state' => 'offline_po'], 'test');
-$r2 = db_fetch_one('SELECT state, last_change FROM onu_link_status WHERE olt_id = 1 AND pon_port = 1 AND onu_index = 1');
+olt_upsert_link_status(['olt_id' => $testOltId, 'pon_port' => 1, 'onu_index' => 1, 'state' => 'offline_po'], 'test');
+$r2 = db_fetch_one('SELECT state, last_change FROM onu_link_status WHERE olt_id = :olt AND pon_port = 1 AND onu_index = 1', ['olt' => $testOltId]);
 check('upsert updates state', $r2 !== null && $r2['state'] === 'offline_po');
 check('last_change bumps on state change', $r2['last_change'] !== $firstChange);
 
-olt_upsert_link_status(['olt_id' => 1, 'pon_port' => 1, 'onu_index' => 1, 'state' => 'offline_po'], 'test');
-$r3 = db_fetch_one('SELECT state, last_change FROM onu_link_status WHERE olt_id = 1 AND pon_port = 1 AND onu_index = 1');
+olt_upsert_link_status(['olt_id' => $testOltId, 'pon_port' => 1, 'onu_index' => 1, 'state' => 'offline_po'], 'test');
+$r3 = db_fetch_one('SELECT state, last_change FROM onu_link_status WHERE olt_id = :olt AND pon_port = 1 AND onu_index = 1', ['olt' => $testOltId]);
 check('last_change stable on same state', $r3['last_change'] === $r2['last_change']);
 
 // --- sample data ---
@@ -109,10 +117,10 @@ check('olt page no longer placeholder', strpos($oltPage, 'templates/placeholder.
 $monitorPage = file_get_contents('C:/laragon/www/NoxRadius/pages/main/monitoring.php');
 check('monitoring page exists', $monitorPage !== false);
 check('monitoring page guarded by networks.view', strpos($monitorPage, "auth_require_permission('networks.view')") !== false);
-check('monitoring page shows olt alarms', strpos($monitorPage, 'onu_link_status') !== false && strpos($monitorPage, 'OLT Alarms') !== false);
+check('monitoring page reads onu_link_status', strpos($monitorPage, 'onu_link_status') !== false);
 check('monitoring page uses olt_state_label', strpos($monitorPage, 'olt_state_label') !== false);
-check('monitoring page has table + stats', strpos($monitorPage, 'id="monitorTable"') !== false && strpos($monitorPage, 'Active Alarms') !== false);
-check('monitoring page has waiting auth tile', strpos($monitorPage, 'Waiting Auth') !== false && strpos($monitorPage, 'wait_auth') !== false);
+check('monitoring page has per-OLT tables', strpos($monitorPage, 'olt-onu-table') !== false && strpos($monitorPage, 'id="pollAllBtn"') !== false);
+check('monitoring page has stat tiles', strpos($monitorPage, 'stat-tile') !== false && strpos($monitorPage, 'OLT Devices') !== false);
 check('monitoring page no longer placeholder', strpos($monitorPage, 'templates/placeholder.php') === false);
 
 // --- ajax endpoints ---
@@ -152,17 +160,17 @@ check('subscriber map js shows offline cause', strpos($subMapJs, 'pt.offline_cau
 
 // --- subscriber network form ONU mapping ---
 $view = file_get_contents('C:/laragon/www/NoxRadius/pages/subscribers/view.php');
-check('view loads olt devices', strpos($view, '$oltDevices = db_fetch_all') !== false && strpos($view, 'FROM olt_devices') !== false);
 check('view loads subscriber onu', strpos($view, 'FROM subscriber_onu so') !== false);
-check('view network form has OLT select', strpos($view, 'id="network_olt_id"') !== false && strpos($view, 'name="olt_id"') !== false);
-check('view network form has PON/ONU/serial', strpos($view, 'name="pon_port"') !== false && strpos($view, 'name="onu_index"') !== false && strpos($view, 'name="ont_serial"') !== false);
+check('view no longer loads olt dropdown list', strpos($view, '$oltDevices = db_fetch_all') === false);
+check('view network form no longer has OLT select', strpos($view, 'id="network_olt_id"') === false && strpos($view, 'name="olt_id"') === false);
+check('view network form has no PON/ONU, keeps serial', strpos($view, 'name="pon_port"') === false && strpos($view, 'name="onu_index"') === false && strpos($view, 'name="ont_serial"') !== false);
 check('view shows link status badge', strpos($view, 'olt_state_label') !== false && strpos($view, 'link_state') !== false);
 
 // --- quick_update network case upserts subscriber_onu ---
 $quickUpdate = file_get_contents('C:/laragon/www/NoxRadius/ajax/subscribers/quick_update.php');
 check('quick_update handles onu mapping', strpos($quickUpdate, "db_insert('subscriber_onu'") !== false && strpos($quickUpdate, "db_update('subscriber_onu'") !== false);
-check('quick_update validates olt', strpos($quickUpdate, 'Invalid OLT device') !== false);
-check('quick_update onu pairing rule', strpos($quickUpdate, 'OLT, PON port and ONU index must be provided together') !== false);
+check('quick_update no longer validates olt', strpos($quickUpdate, 'Invalid OLT device') === false);
+check('quick_update no longer enforces onu pairing', strpos($quickUpdate, 'OLT, PON port and ONU index must be provided together') === false);
 
 // --- structure.md updated ---
 $structure = file_get_contents('C:/laragon/www/NoxRadius/project-init/structure.md');

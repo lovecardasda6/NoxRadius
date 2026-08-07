@@ -984,6 +984,79 @@
     });
   };
 
+  CRUD.initItems = function () {
+    CRUD.initTable("#internetPlansTable");
+
+    $(".btn-delete").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("name");
+      CRUD.confirmDelete("Delete internet plan \"" + name + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/items/plan_delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "Internet plan deleted!", "Failed to delete internet plan.");
+      });
+    });
+  };
+
+  CRUD.initPlanForm = function () {
+    var replyRowHtml = function () {
+      return (
+        '<tr>' +
+        '<td><input type="text" class="form-control form-control-sm reply-attr" name="attr_attribute[]" placeholder="Attribute name"></td>' +
+        '<td><select class="form-select form-select-sm reply-op" name="attr_op[]">' +
+        '<option value="=">=</option><option value=":=">:=</option><option value="==">==</option><option value="+=">+=</option>' +
+        '</select></td>' +
+        '<td><input type="text" class="form-control form-control-sm reply-value" name="attr_value[]" placeholder="Value"></td>' +
+        '<td><button type="button" class="btn btn-sm btn-outline-danger remove-reply-row" title="Remove row"><i class="bi bi-trash"></i></button></td>' +
+        '</tr>'
+      );
+    };
+
+    $("#addReplyRow").off("click").on("click", function () {
+      $("#replyAttrsTable tbody").append(replyRowHtml());
+    });
+
+    $(document).off("click", ".remove-reply-row").on("click", ".remove-reply-row", function () {
+      $(this).closest("tr").remove();
+    });
+
+    $("#planForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+
+      var btn = $("#planSaveBtn");
+      if (btn.length) {
+        btn.prop("disabled", true);
+      }
+      $.ajax({
+        url: "../../ajax/items/plan_save.php",
+        method: "POST",
+        data: $(this).serialize(),
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Internet plan saved!");
+            if (res.id && !$("#planId").val()) {
+              $("#planId").val(res.id);
+            }
+            if (btn.length) {
+              btn.prop("disabled", false);
+            }
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to save internet plan.");
+            if (btn.length) {
+              btn.prop("disabled", false);
+            }
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to save internet plan.");
+          if (btn.length) {
+            btn.prop("disabled", false);
+          }
+        });
+    });
+  };
+
   global.initCrud = function (module) {
     $(function () {
       if (typeof CRUD["init" + module[0].toUpperCase() + module.slice(1)] === "function") {

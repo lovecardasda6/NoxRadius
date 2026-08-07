@@ -42,13 +42,20 @@ try {
         json_response(false, 'OLT device not found.');
     }
 
-    $onu = db_fetch_one('SELECT id, ont_serial FROM onu_link_status WHERE olt_id = :olt AND pon_port = :pon AND onu_index = :onu', [
-        'olt' => $oltId,
-        'pon' => $ponPort,
-        'onu' => $onuIndex,
-    ]);
-    if ($onu === null) {
-        json_response(false, 'Connected ONU not found for this OLT / PON / ONU.');
+    // The ONT serial is the stable identity: the live onu_link_status row may be gone
+    // (list wiped / not yet re-polled), so fall back to the serial supplied by the caller.
+    if ($ontSerial === '') {
+        $onu = db_fetch_one('SELECT id, ont_serial FROM onu_link_status WHERE olt_id = :olt AND pon_port = :pon AND onu_index = :onu', [
+            'olt' => $oltId,
+            'pon' => $ponPort,
+            'onu' => $onuIndex,
+        ]);
+        if ($onu !== null) {
+            $ontSerial = trim((string) ($onu['ont_serial'] ?? ''));
+        }
+    }
+    if ($ontSerial === '') {
+        json_response(false, 'No ONT serial available. Supply the ONT serial to map this ONU to a subscriber.');
     }
 
     $already = db_fetch_one('SELECT id FROM subscriber_onu WHERE olt_id = :olt AND pon_port = :pon AND onu_index = :onu', [
@@ -60,26 +67,29 @@ try {
         json_response(false, 'This ONU is already tagged to a subscriber.');
     }
 
+    $alreadySerial = db_fetch_one('SELECT id FROM subscriber_onu WHERE ont_serial = :serial', ['serial' => $ontSerial]);
+    if ($alreadySerial !== null) {
+        json_response(false, 'This ONT serial is already tagged to a subscriber.');
+    }
+
     $existingSub = db_fetch_one('SELECT id FROM subscriber_onu WHERE subscriber_id = :id', ['id' => $subscriberId]);
     if ($existingSub !== null) {
         json_response(false, 'This subscriber is already tagged to another ONU.');
     }
-
-    $serial = $ontSerial !== '' ? $ontSerial : ($onu['ont_serial'] ?? null);
 
     db_insert('subscriber_onu', [
         'subscriber_id' => $subscriberId,
         'olt_id' => $oltId,
         'pon_port' => $ponPort,
         'onu_index' => $onuIndex,
-        'ont_serial' => $serial,
+        'ont_serial' => $ontSerial,
         'created_by' => auth_user_id(),
     ]);
 
     $name = subscriber_full_name($subscriber);
     audit_log(
         'subscribers',
-        'tag_onu',
+        'add',
         'Tagged ONU ' . $olt['model'] . ' PON ' . $ponPort . ' / ONU ' . $onuIndex . ' to subscriber ' . $name,
         null,
         [
@@ -87,7 +97,7 @@ try {
             'olt_id' => $oltId,
             'pon_port' => $ponPort,
             'onu_index' => $onuIndex,
-            'ont_serial' => $serial,
+            'ont_serial' => $ontSerial,
         ]
     );
 

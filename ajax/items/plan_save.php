@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+session_start();
+
+require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../helpers/auth.php';
+require_once __DIR__ . '/../../helpers/csrf.php';
+require_once __DIR__ . '/../../helpers/validation.php';
+require_once __DIR__ . '/../../helpers/audit.php';
+
+auth_require_permission('items.manage');
+csrf_require();
+
+$input = trim_inputs($_POST);
+$id = (int) ($input['id'] ?? 0);
+
+$name = $input['name'] ?? '';
+if ($name === '') {
+    json_response(false, 'Plan name is required.');
+}
+if (!validate_length($name, 1, 100)) {
+    json_response(false, 'Plan name must not exceed 100 characters.');
+}
+
+$monthlyFee = (string) ($input['monthly_fee'] ?? '');
+if ($monthlyFee === '' || !is_numeric($monthlyFee) || (float) $monthlyFee < 0) {
+    json_response(false, 'Monthly fee must be a valid amount greater than or equal to zero.');
+}
+
+$description = (string) ($input['description'] ?? '');
+if (mb_strlen($description) > 255) {
+    json_response(false, 'Description must not exceed 255 characters.');
+}
+
+$attrAttributes = $input['attr_attribute'] ?? [];
+$attrOps = $input['attr_op'] ?? [];
+$attrValues = $input['attr_value'] ?? [];
+$attrAttributes = is_array($attrAttributes) ? $attrAttributes : [];
+$attrOps = is_array($attrOps) ? $attrOps : [];
+$attrValues = is_array($attrValues) ? $attrValues : [];
+
+if (count($attrAttributes) > 50) {
+    json_response(false, 'Too many radius reply attributes (maximum 50).');
+}
+
+$replyRows = [];
+for ($i = 0, $count = count($attrAttributes); $i < $count; $i++) {
+    $attribute = trim((string) ($attrAttributes[$i] ?? ''));
+    $op = trim((string) ($attrOps[$i] ?? ''));
+    $value = trim((string) ($attrValues[$i] ?? ''));
+
+    if ($attribute === '' && $value === '') {
+        continue;
+    }
+    if ($attribute === '' || $value === '') {
+        json_response(false, 'Each radius reply attribute must have both an Attribute and a Value.');
+    }
+    if (preg_match('/^[A-Za-z0-9_.-]+$/', $attribute) !== 1) {
+        json_response(false, 'Invalid attribute name: ' . $attribute);
+    }
+    if (!in_array($op, ['=', ':=', '==', '+='], true)) {
+        json_response(false, 'Invalid operator: ' . $op);
+    }
+    if (mb_strlen($value) > 255) {
+        json_response(false, 'Attribute value must not exceed 255 characters: ' . $attribute);
+    }
+
+    $replyRows[] = ['attribute_name' => $attribute, 'op' => $op, 'value' => $value];
+}
+
+$isActive = (($input['is_active'] ?? '1') === '1') ? 1 : 0;
+
+$dupe = db_fetch_one(
+    'SELECT id FROM internet_plans WHERE name = :name AND deleted_at IS NULL AND id <> :id',
+    ['name' => $name, 'id' => $id]
+);
+if ($dupe !== null) {
+    json_response(false, 'An internet plan with that name already exists.');
+}
+
+$data = [
+    'name' => $name,
+    'monthly_fee' => round((float) $monthlyFee, 2),
+    'description' => $description,
+    'is_active' => $isActive,
+];
+
+try {
+    if ($id > 0) {
+        $existing = db_fetch_one('SELECT * FROM internet_plans WHERE id = :id AND deleted_at IS NULL', ['id' => $id]);
+
+        if ($existing === null) {
+            json_response(false, 'Internet plan not found.');
+        }
+
+        db_update('internet_plans', audit_update_columns($data), 'id = :id', ['id' => $id]);
+        db_delete('internet_plan_reply', 'internet_plan_id = :id AND deleted_at IS NULL', ['id' => $id]);
+        foreach ($replyRows as $row) {
+            db_insert('internet_plan_reply', array_merge(['internet_plan_id' => $id], audit_add_columns($row)));
+        }
+
+        $new = db_fetch_one('SELECT * FROM internet_plans WHERE id = :id', ['id' => $id]);
+        audit_log('internet_plans', 'update', 'Updated internet plan ' . $new['name'], audit_encode($existing), audit_encode($new));
+
+        json_response(true, 'Internet plan updated successfully.', ['id' => $id]);
+    }
+
+    $newId = db_insert('internet_plans', audit_add_columns($data));
+    foreach ($replyRows as $row) {
+        db_insert('internet_plan_reply', array_merge(['internet_plan_id' => $newId], audit_add_columns($row)));
+    }
+
+    $new = db_fetch_one('SELECT * FROM internet_plans WHERE id = :id', ['id' => $newId]);
+    audit_log('internet_plans', 'add', 'Added internet plan ' . $new['name'], null, audit_encode($new));
+
+    json_response(true, 'Internet plan added successfully.', ['id' => $newId]);
+} catch (Throwable $e) {
+    json_response(false, 'Database error occurred.', [], 500);
+}

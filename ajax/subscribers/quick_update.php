@@ -42,8 +42,8 @@ switch ($field) {
             if ($date === false || $date->format('Y-m-d') !== $value) {
                 json_response(false, 'Invalid expiration date.');
             }
-            if ($subscriber['node_id'] === null || trim((string) $subscriber['port_number']) === '') {
-                json_response(false, 'Set the Network Access Point (NAP) and Port Number in the Network / Radius tab first.');
+            if ($subscriber['node_id'] === null) {
+                json_response(false, 'Set the Network Access Point (NAP) in the Network / Radius tab first.');
             }
         }
         $after['expiration_date'] = $value === '' ? null : $value;
@@ -53,7 +53,31 @@ switch ($field) {
     case 'network':
         $label = 'network details';
         $before['node_id'] = $subscriber['node_id'];
-        $before['port_number'] = $subscriber['port_number'];
+
+        $authType = trim((string) ($input['auth_type'] ?? 'pppoe'));
+        if (!in_array($authType, ['pppoe', 'ipoe'], true)) {
+            json_response(false, 'Invalid authentication type.');
+        }
+
+        $before['auth_type'] = $subscriber['auth_type'];
+        $before['mac_address'] = $subscriber['mac_address'];
+        $after['auth_type'] = $authType;
+
+        $mac = trim((string) ($input['mac_address'] ?? ''));
+        if ($authType === 'ipoe') {
+            if ($mac === '') {
+                json_response(false, 'Device MAC address is required for IPoE authentication.');
+            }
+            if (!validate_mac($mac)) {
+                json_response(false, 'Invalid MAC address. Use the format AA:BB:CC:DD:EE:FF.');
+            }
+            $after['mac_address'] = normalize_mac($mac);
+        } else {
+            if ($mac !== '' && !validate_mac($mac)) {
+                json_response(false, 'Invalid MAC address. Use the format AA:BB:CC:DD:EE:FF.');
+            }
+            $after['mac_address'] = $mac === '' ? null : normalize_mac($mac);
+        }
 
         $username = trim((string) ($input['pppoe_username'] ?? ''));
         if ($username === '') {
@@ -77,7 +101,8 @@ switch ($field) {
         $before['radius_password'] = $subscriber['radius_password'];
         $before['simultaneous_use'] = $subscriber['simultaneous_use'];
         $after['pppoe_username'] = $username;
-        $after['radius_password'] = trim((string) ($input['radius_password'] ?? ''));
+        $password = trim((string) ($input['radius_password'] ?? ''));
+        $after['radius_password'] = $password === '' ? $subscriber['radius_password'] : $password;
         $after['simultaneous_use'] = $simultaneousUse;
 
         $nodeId = ($input['node_id'] ?? '') === '' ? null : (int) $input['node_id'];
@@ -91,7 +116,6 @@ switch ($field) {
             }
         }
         $after['node_id'] = $nodeId;
-        $after['port_number'] = trim($input['port_number'] ?? '');
 
         $planId = ($input['plan_id'] ?? '') === '' ? null : (int) $input['plan_id'];
         if ($planId !== null && db_fetch_one('SELECT id FROM internet_plans WHERE id = :id AND deleted_at IS NULL', ['id' => $planId]) === null) {
@@ -100,40 +124,128 @@ switch ($field) {
         $before['plan_id'] = $subscriber['plan_id'];
         $after['plan_id'] = $planId;
 
-        $oltId = ($input['olt_id'] ?? '') === '' ? null : (int) $input['olt_id'];
-        $ponPort = ($input['pon_port'] ?? '') === '' ? null : (int) $input['pon_port'];
-        $onuIndex = ($input['onu_index'] ?? '') === '' ? null : (int) $input['onu_index'];
         $ontSerial = trim($input['ont_serial'] ?? '');
 
-        if ($oltId !== null && db_fetch_one('SELECT id FROM olt_devices WHERE id = :id AND deleted_at IS NULL', ['id' => $oltId]) === null) {
-            json_response(false, 'Invalid OLT device.');
-        }
-        if (($oltId === null) !== ($ponPort === null && $onuIndex === null)) {
-            json_response(false, 'OLT, PON port and ONU index must be provided together.');
-        }
-
         $existingOnu = db_fetch_one('SELECT id FROM subscriber_onu WHERE subscriber_id = :id', ['id' => $id]);
-        if ($oltId === null) {
-            if ($existingOnu !== null) {
-                db_delete('subscriber_onu', 'id = :id', ['id' => (int) $existingOnu['id']]);
+        if ($existingOnu === null) {
+            if ($ontSerial !== '') {
+                db_insert('subscriber_onu', [
+                    'subscriber_id' => $id,
+                    'ont_serial' => $ontSerial,
+                    'created_by' => auth_user_id(),
+                ]);
             }
-        } elseif ($existingOnu === null) {
-            db_insert('subscriber_onu', [
-                'subscriber_id' => $id,
-                'olt_id' => $oltId,
-                'pon_port' => $ponPort,
-                'onu_index' => $onuIndex,
-                'ont_serial' => $ontSerial === '' ? null : $ontSerial,
-                'created_by' => auth_user_id(),
-            ]);
         } else {
             db_update('subscriber_onu', [
-                'olt_id' => $oltId,
-                'pon_port' => $ponPort,
-                'onu_index' => $onuIndex,
                 'ont_serial' => $ontSerial === '' ? null : $ontSerial,
                 'updated_by' => auth_user_id(),
             ], 'id = :id', ['id' => (int) $existingOnu['id']]);
+        }
+
+        $attrAttributes = $input['attr_attribute'] ?? [];
+        $attrOps = $input['attr_op'] ?? [];
+        $attrValues = $input['attr_value'] ?? [];
+        $attrAttributes = is_array($attrAttributes) ? $attrAttributes : [];
+        $attrOps = is_array($attrOps) ? $attrOps : [];
+        $attrValues = is_array($attrValues) ? $attrValues : [];
+
+        if (count($attrAttributes) > 50) {
+            json_response(false, 'Too many subscriber radius reply attributes (maximum 50).');
+        }
+
+        $replyRows = [];
+        for ($i = 0, $count = count($attrAttributes); $i < $count; $i++) {
+            $attribute = trim((string) ($attrAttributes[$i] ?? ''));
+            $op = trim((string) ($attrOps[$i] ?? ''));
+            $value = trim((string) ($attrValues[$i] ?? ''));
+
+            if ($attribute === '' && $value === '') {
+                continue;
+            }
+            if ($attribute === '' || $value === '') {
+                json_response(false, 'Each subscriber radius reply attribute must have both an Attribute and a Value.');
+            }
+            if (preg_match('/^[A-Za-z0-9_.-]+$/', $attribute) !== 1) {
+                json_response(false, 'Invalid attribute name: ' . $attribute);
+            }
+            if (!in_array($op, ['=', ':=', '==', '+='], true)) {
+                json_response(false, 'Invalid operator: ' . $op);
+            }
+            if (mb_strlen($value) > 255) {
+                json_response(false, 'Attribute value must not exceed 255 characters: ' . $attribute);
+            }
+
+            $replyRows[] = ['attribute_name' => $attribute, 'op' => $op, 'value' => $value];
+        }
+
+        $removedNames = [];
+        $removedRaw = trim((string) ($input['removed_attrs'] ?? ''));
+        if ($removedRaw !== '') {
+            foreach (explode(',', $removedRaw) as $name) {
+                $name = trim($name);
+                if ($name === '' || count($removedNames) >= 50) {
+                    continue;
+                }
+                if (preg_match('/^[A-Za-z0-9_.-]+$/', $name) !== 1) {
+                    json_response(false, 'Invalid attribute name: ' . $name);
+                }
+                $removedNames[] = $name;
+            }
+        }
+
+        db_delete('subscriber_reply', 'subscriber_id = :id AND deleted_at IS NULL', ['id' => $id]);
+        foreach ($replyRows as $row) {
+            db_insert('subscriber_reply', array_merge(['subscriber_id' => $id], audit_add_columns($row)));
+        }
+        foreach ($removedNames as $name) {
+            db_insert('subscriber_reply', audit_add_columns([
+                'subscriber_id' => $id,
+                'attribute_name' => $name,
+                'op' => '=',
+                'value' => '',
+                'is_removed' => 1,
+            ]));
+        }
+
+        $checkAttributes = $input['check_attribute'] ?? [];
+        $checkOps = $input['check_op'] ?? [];
+        $checkValues = $input['check_value'] ?? [];
+        $checkAttributes = is_array($checkAttributes) ? $checkAttributes : [];
+        $checkOps = is_array($checkOps) ? $checkOps : [];
+        $checkValues = is_array($checkValues) ? $checkValues : [];
+
+        if (count($checkAttributes) > 50) {
+            json_response(false, 'Too many subscriber RADIUS check attributes (maximum 50).');
+        }
+
+        $checkRows = [];
+        for ($i = 0, $count = count($checkAttributes); $i < $count; $i++) {
+            $attribute = trim((string) ($checkAttributes[$i] ?? ''));
+            $op = trim((string) ($checkOps[$i] ?? ''));
+            $value = trim((string) ($checkValues[$i] ?? ''));
+
+            if ($attribute === '' && $value === '') {
+                continue;
+            }
+            if ($attribute === '' || $value === '') {
+                json_response(false, 'Each subscriber RADIUS check attribute must have both an Attribute and a Value.');
+            }
+            if (preg_match('/^[A-Za-z0-9_.-]+$/', $attribute) !== 1) {
+                json_response(false, 'Invalid attribute name: ' . $attribute);
+            }
+            if (!in_array($op, ['=', ':=', '==', '+='], true)) {
+                json_response(false, 'Invalid operator: ' . $op);
+            }
+            if (mb_strlen($value) > 255) {
+                json_response(false, 'Attribute value must not exceed 255 characters: ' . $attribute);
+            }
+
+            $checkRows[] = ['attribute_name' => $attribute, 'op' => $op, 'value' => $value];
+        }
+
+        db_delete('subscriber_check', 'subscriber_id = :id AND deleted_at IS NULL', ['id' => $id]);
+        foreach ($checkRows as $row) {
+            db_insert('subscriber_check', array_merge(['subscriber_id' => $id], audit_add_columns($row)));
         }
         break;
 

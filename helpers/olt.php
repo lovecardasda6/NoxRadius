@@ -76,6 +76,12 @@ function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
     }
     $serial = ($row['ont_serial'] ?? '') === '' ? null : trim((string) $row['ont_serial']);
     $raw = ($row['raw_state'] ?? '') === '' ? null : trim((string) $row['raw_state']);
+    $regist = ($row['last_regist_at'] ?? '') === '' ? null : trim((string) $row['last_regist_at']);
+    $deregist = ($row['last_deregist_at'] ?? '') === '' ? null : trim((string) $row['last_deregist_at']);
+    $reason = ($row['last_deregist_reason'] ?? '') === '' ? null : trim((string) $row['last_deregist_reason']);
+    $alive = ($row['alive_time'] ?? '') === '' ? null : trim((string) $row['alive_time']);
+    $onuRx = ($row['onu_rx'] ?? '') === '' ? null : trim((string) $row['onu_rx']);
+    $oltRx = ($row['olt_rx'] ?? '') === '' ? null : trim((string) $row['olt_rx']);
     $now = date('Y-m-d H:i:s');
 
     $existing = db_fetch_one(
@@ -91,6 +97,12 @@ function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
             'ont_serial' => $serial,
             'state' => $state,
             'raw_state' => $raw,
+            'last_regist_at' => $regist,
+            'last_deregist_at' => $deregist,
+            'last_deregist_reason' => $reason,
+            'alive_time' => $alive,
+            'onu_rx' => $onuRx,
+            'olt_rx' => $oltRx,
             'last_seen' => $now,
             'last_change' => $now,
             'source' => $source,
@@ -102,6 +114,12 @@ function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
         'ont_serial' => $serial,
         'state' => $state,
         'raw_state' => $raw,
+        'last_regist_at' => $regist,
+        'last_deregist_at' => $deregist,
+        'last_deregist_reason' => $reason,
+        'alive_time' => $alive,
+        'onu_rx' => $onuRx,
+        'olt_rx' => $oltRx,
         'last_seen' => $now,
         'source' => $source,
     ];
@@ -112,15 +130,21 @@ function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
 }
 
 /**
- * Build the poller driver for an OLT device based on its model.
+ * Build the poller driver for an OLT device based on its device type and
+ * management protocol. Only VSOL is supported for now; other vendor types
+ * report an explicit error.
  */
 function olt_driver(array $olt): object
 {
-    $model = strtolower((string) ($olt['model'] ?? ''));
-    if (str_contains($model, 'v1600') || str_contains($model, 'vsol') || $model === '') {
+    $type = strtoupper((string) ($olt['device_type'] ?? 'VSOL'));
+    $protocol = strtolower((string) ($olt['management_protocol'] ?? 'telnet'));
+    if ($type === 'VSOL') {
+        if ($protocol === 'telnet') {
+            return new VsolV1600GSTelnetDriver($olt);
+        }
         return new VsolV1600GSFDriver($olt);
     }
-    return new VsolV1600GSFDriver($olt);
+    throw new \RuntimeException('Poller driver not implemented for device type "' . $type . '". Only VSOL is supported at this time.');
 }
 
 /**
@@ -251,5 +275,485 @@ class VsolV1600GSFDriver
     {
         $res = @snmp2_get($this->olt['management_ip'], $this->olt['snmp_community'], $oid);
         return is_string($res) ? trim($res, "\"\n ") : '';
+    }
+}
+
+/**
+ * VSOL V1600GS-F telnet driver.
+ *
+ * Connects over plain telnet (no SSH/SNMP needed) and pulls the ONU table per
+ * PON port with the exact CLI sequence used on the device:
+ *     enable → config terminal → interface gpon <board>/<port> → show onu state
+ *
+ * GPON boards always start at 0 (see the OLT's number_of_boards count), so the
+ * poller loops board 0..number_of_boards-1 and port 1..pon_port_count, issuing
+ * `interface gpon <board>/<port>` for each combination. A single ONU's live
+ * detail can also be fetched with fetchOnuInfo(), which runs
+ * `show onu time-stamp <N>` and `show onu optical-info <N>` inside the same
+ * interface context.
+ *
+ * The device's "show onu state" output is emitted with ANSI cursor-forward
+ * control codes (ESC[nC) acting as column separators; rows carry the ONU index
+ * (pon:onu), the phase state and the ONT serial. It is merged with
+ * "show onu time" which reports the last registration / deregistration
+ * timestamps and the last deregister reason (e.g. Dying Gasp / Onu Los), and
+ * with "show onu rx-power" which reports ONU_Rx / OLT_Rx optical levels (dBm).
+ * Ports that do not exist on the device return "% Unknown command" and are
+ * skipped gracefully.
+ */
+class VsolV1600GSTelnetDriver
+{
+    private const CMD_TIMEOUT = 15;
+
+    /** @var array */
+    private array $olt;
+
+    /** @var resource|null */
+    private $socket = null;
+
+    public function __construct(array $olt)
+    {
+        $this->olt = $olt;
+    }
+
+    public function poll(): array
+    {
+        $ip = trim((string) ($this->olt['management_ip'] ?? ''));
+        if ($ip === '') {
+            throw new \RuntimeException('OLT has no management IP configured.');
+        }
+        $port = max(1, (int) ($this->olt['management_port'] ?? 23));
+        $username = trim((string) ($this->olt['ssh_username'] ?? ''));
+        $password = (string) ($this->olt['ssh_password'] ?? '');
+        if ($username === '' || $password === '') {
+            throw new \RuntimeException('OLT telnet credentials are not configured.');
+        }
+
+        try {
+            $this->connect($ip, $port);
+            $this->login($username, $password);
+            $this->enterEnable($password);
+            $this->sendCommand('config terminal', ['/gpon-olt\(config\)#\s*$/']);
+
+            $boardCount = $this->numberOfBoards();
+            $ponCount = max(1, (int) ($this->olt['pon_port_count'] ?? 1));
+            $rows = [];
+            for ($board = 0; $board < $boardCount; $board++) {
+                for ($pon = 1; $pon <= $ponCount; $pon++) {
+                    foreach ($this->pollPort($board, $pon) as $row) {
+                        $rows[] = $row;
+                    }
+                }
+            }
+            return $rows;
+        } finally {
+            $this->close();
+        }
+    }
+
+    private function connect(string $ip, int $port): void
+    {
+        $errno = 0;
+        $errstr = '';
+        $socket = @stream_socket_client("tcp://{$ip}:{$port}", $errno, $errstr, 10);
+        if ($socket === false) {
+            throw new \RuntimeException("Telnet connection to {$ip}:{$port} failed: {$errstr} ({$errno}).");
+        }
+        stream_set_timeout($socket, 3);
+        $this->socket = $socket;
+    }
+
+    /**
+     * Fetch live detail for a single ONU by running `show onu time-stamp <N>`
+     * and `show onu optical-info <N>` inside `interface gpon <board>/<pon>`.
+     * Returns the parsed fields plus the raw device output for both commands.
+     */
+    public function fetchOnuInfo(int $ponPort, int $onuIndex): array
+    {
+        $ip = trim((string) ($this->olt['management_ip'] ?? ''));
+        if ($ip === '') {
+            throw new \RuntimeException('OLT has no management IP configured.');
+        }
+        $port = max(1, (int) ($this->olt['management_port'] ?? 23));
+        $username = trim((string) ($this->olt['ssh_username'] ?? ''));
+        $password = (string) ($this->olt['ssh_password'] ?? '');
+        if ($username === '' || $password === '') {
+            throw new \RuntimeException('OLT telnet credentials are not configured.');
+        }
+
+        try {
+            $this->connect($ip, $port);
+            $this->login($username, $password);
+            $this->enterEnable($password);
+            $this->sendCommand('config terminal', ['/gpon-olt\(config\)#\s*$/']);
+            if (!$this->enterInterfaceGpon(0, $ponPort)) {
+                throw new \RuntimeException("PON port {$ponPort} does not exist on this OLT.");
+            }
+            $timeStampOut = $this->sendCommand("show onu time-stamp {$onuIndex}", ['/gpon-olt\(config-pon-\d+\/\d+\)#\s*$/']);
+            $opticalOut = $this->sendCommand("show onu optical-info {$onuIndex}", ['/gpon-olt\(config-pon-\d+\/\d+\)#\s*$/']);
+            return [
+                'time_stamp' => $this->parseDetail($timeStampOut),
+                'optical_info' => $this->parseDetail($opticalOut),
+                'time_stamp_raw' => $timeStampOut,
+                'optical_info_raw' => $opticalOut,
+            ];
+        } finally {
+            $this->close();
+        }
+    }
+
+    private function enterInterfaceGpon(int $board, int $pon): bool
+    {
+        $out = $this->sendCommand("interface gpon {$board}/{$pon}", [
+            '/gpon-olt\(config-pon-\d+\/\d+\)#\s*$/',
+            '/gpon-olt\(config\)#\s*$/',
+        ]);
+        return !preg_match('/Unknown command|Invalid|error/i', $out);
+    }
+
+    /**
+     * Number of GPON boards on the OLT. Boards always start at 0, so the poller
+     * iterates board 0..number_of_boards-1. Defaults to 1 (single-board OLTs).
+     */
+    private function numberOfBoards(): int
+    {
+        $boards = (int) ($this->olt['number_of_boards'] ?? 1);
+        return $boards < 1 ? 1 : $boards;
+    }
+
+    private function login(string $username, string $password): void
+    {
+        $out = $this->readUntil(['/Login\s*:/', '/[Uu]sername\s*:/']);
+        fwrite($this->socket, $username . "\r\n");
+        $out = $this->readUntil(['/Password\s*:/', '/[Ii]ncorrect/', '/[Ff]ailed/']);
+        if (preg_match('/[Ii]ncorrect|[Ff]ailed/', $out)) {
+            throw new \RuntimeException('Telnet login rejected: bad username or password.');
+        }
+        fwrite($this->socket, $password . "\r\n");
+        $out = $this->readUntil(['/gpon-olt[>#]\s*$/', '/[Ii]ncorrect/', '/Bad UserName/', '/Too many failures/']);
+        if (!preg_match('/gpon-olt[>#]\s*$/', $out)) {
+            throw new \RuntimeException('Telnet login rejected: bad username or password.');
+        }
+    }
+
+    private function enterEnable(string $password): void
+    {
+        fwrite($this->socket, "enable\r\n");
+        $out = $this->readUntil(['/Password\s*:/', '/gpon-olt#\s*$/']);
+        if (preg_match('/Password\s*:/', $out)) {
+            fwrite($this->socket, $password . "\r\n");
+            $out = $this->readUntil(['/gpon-olt#\s*$/', '/Bad UserName/', '/Too many failures/', '/[Ff]ailed/']);
+        }
+        if (!preg_match('/gpon-olt#\s*$/', $out)) {
+            throw new \RuntimeException('OLT enable password rejected.');
+        }
+    }
+
+    private function pollPort(int $board, int $pon): array
+    {
+        if (!$this->enterInterfaceGpon($board, $pon)) {
+            return []; // PON port does not exist on this device — skip it
+        }
+        $stateOut = $this->sendCommand('show onu state', ['/gpon-olt\(config-pon-\d+\/\d+\)#\s*$/']);
+        if (preg_match('/Unknown command/i', $stateOut)) {
+            return [];
+        }
+        $rows = $this->parseOnuState($stateOut, $pon);
+
+        $timeOut = $this->sendCommand('show onu time', ['/gpon-olt\(config-pon-\d+\/\d+\)#\s*$/']);
+        if (!preg_match('/Unknown command/i', $timeOut)) {
+            $timeRows = $this->parseOnuTime($timeOut);
+            foreach ($rows as $i => $row) {
+                $key = (int) $row['onu_index'];
+                if (isset($timeRows[$key])) {
+                    $rows[$i]['last_regist_at'] = $timeRows[$key]['last_regist_at'];
+                    $rows[$i]['last_deregist_at'] = $timeRows[$key]['last_deregist_at'];
+                    $rows[$i]['last_deregist_reason'] = $timeRows[$key]['last_deregist_reason'];
+                    $rows[$i]['alive_time'] = $timeRows[$key]['alive_time'];
+                }
+            }
+        }
+
+        $rxOut = $this->sendCommand('show onu rx-power', ['/gpon-olt\(config-pon-\d+\/\d+\)#\s*$/']);
+        if (!preg_match('/Unknown command/i', $rxOut)) {
+            $rxRows = $this->parseOnuRxPower($rxOut);
+            foreach ($rows as $i => $row) {
+                $key = (int) $row['onu_index'];
+                if (isset($rxRows[$key])) {
+                    $rows[$i]['onu_rx'] = $rxRows[$key]['onu_rx'];
+                    $rows[$i]['olt_rx'] = $rxRows[$key]['olt_rx'];
+                }
+            }
+        }
+        return $rows;
+    }
+
+    private function sendCommand(string $cmd, array $patterns): string
+    {
+        fwrite($this->socket, $cmd . "\r\n");
+        return $this->readUntil($patterns);
+    }
+
+    private function readUntil(array $patterns, int $timeoutSec = self::CMD_TIMEOUT): string
+    {
+        $buffer = '';
+        $deadline = microtime(true) + $timeoutSec;
+        while (microtime(true) < $deadline) {
+            $chunk = fread($this->socket, 8192);
+            if ($chunk !== false && $chunk !== '') {
+                $buffer .= $chunk;
+            }
+            $clean = $this->stripTelnet($buffer);
+            foreach ($patterns as $p) {
+                if (preg_match($p, $clean)) {
+                    return $clean;
+                }
+            }
+            if ($chunk === false || $chunk === '') {
+                usleep(200000);
+            }
+        }
+        throw new \RuntimeException('Telnet read timed out waiting for the OLT prompt.');
+    }
+
+    /**
+     * Parse `show onu state` output issued inside `interface gpon 0/<port>`.
+     * Rows carry the phase state (working / offline) and the ONT serial, keyed
+     * by the ONU index (pon:onu).
+     */
+    private function parseOnuState(string $output, int $ponPort): array
+    {
+        $rows = [];
+        $clean = $this->stripTelnet($output);
+        // The device emits `\r ESC[nC` between columns, so turn that into a
+        // real field separator before splitting the rows.
+        $normalized = (string) preg_replace('/\r\x1b\[\d+C/', "\t", $clean);
+        $lines = preg_split('/\r\n|\r|\n/', $normalized);
+        foreach ($lines as $line) {
+            if (!preg_match('/^(\d+):(\d+)/', $line, $m)) {
+                continue;
+            }
+            $onuIndex = (int) $m[2];
+            $fields = array_values(array_filter(array_map(
+                fn ($f) => trim($this->stripAnsi($f)),
+                explode("\t", $line)
+            ), fn ($f) => $f !== ''));
+            $phase = trim((string) ($fields[3] ?? ''));
+            $serial = trim((string) ($fields[4] ?? ''));
+            $rows[] = [
+                'pon_port' => $ponPort,
+                'onu_index' => $onuIndex,
+                'ont_serial' => $serial !== '' ? $serial : null,
+                'raw_state' => $phase !== '' ? $phase : null,
+                'state' => olt_parse_vsol_state($phase),
+                'last_regist_at' => null,
+                'last_deregist_at' => null,
+                'last_deregist_reason' => null,
+                'alive_time' => null,
+                'onu_rx' => null,
+                'olt_rx' => null,
+            ];
+        }
+        return $rows;
+    }
+
+    /**
+     * Parse `show onu rx-power` output issued inside `interface gpon 0/<port>`.
+     * Reports ONU_Rx (receive power at the ONU) and OLT_Rx (receive power at
+     * the OLT), in dBm. Returns rows keyed by ONU index.
+     */
+    private function parseOnuRxPower(string $output): array
+    {
+        $rows = [];
+        $clean = $this->stripTelnet($output);
+        $normalized = (string) preg_replace('/\r\x1b\[\d+C/', "\t", $clean);
+        $lines = preg_split('/\r\n|\r|\n/', $normalized);
+        foreach ($lines as $line) {
+            if (!preg_match('/^(\d+)/', $line, $m)) {
+                continue;
+            }
+            $onuIndex = (int) $m[1];
+            $fields = array_values(array_filter(array_map(
+                fn ($f) => trim($this->stripAnsi($f)),
+                explode("\t", $line)
+            ), fn ($f) => $f !== ''));
+            $rows[$onuIndex] = [
+                'onu_rx' => $this->normalizeRxPower($fields[1] ?? ''),
+                'olt_rx' => $this->normalizeRxPower($fields[2] ?? ''),
+            ];
+        }
+        return $rows;
+    }
+
+    private function normalizeRxPower(string $v): ?string
+    {
+        $v = trim($v);
+        return ($v === '' || $v === 'N/A') ? null : $v;
+    }
+
+    /**
+     * Parse `show onu time` output issued inside `interface gpon 0/<port>`.
+     * Reports the last registration / deregistration timestamps, the last
+     * deregister reason (e.g. Dying Gasp / Onu Los) and the alive time.
+     * Returns rows keyed by ONU index.
+     */
+    private function parseOnuTime(string $output): array
+    {
+        $rows = [];
+        $clean = $this->stripTelnet($output);
+        $normalized = (string) preg_replace('/\r\x1b\[\d+C/', "\t", $clean);
+        $lines = preg_split('/\r\n|\r|\n/', $normalized);
+        foreach ($lines as $line) {
+            if (!preg_match('/^(\d+)\/(\d+)/', $line, $m)) {
+                continue;
+            }
+            $onuIndex = (int) $m[2];
+            $fields = array_values(array_filter(array_map(
+                fn ($f) => trim($this->stripAnsi($f)),
+                explode("\t", $line)
+            ), fn ($f) => $f !== ''));
+            $rows[$onuIndex] = [
+                'last_regist_at' => $this->normalizeOnuTime($fields[1] ?? ''),
+                'last_deregist_at' => $this->normalizeOnuTime($fields[2] ?? ''),
+                'last_deregist_reason' => $this->normalizeReason($fields[3] ?? ''),
+                'alive_time' => $this->normalizeAliveTime($fields[4] ?? ''),
+            ];
+        }
+        return $rows;
+    }
+
+    /**
+     * Tolerant parser for single-ONU detail commands (`show onu time-stamp <N>`,
+     * `show onu optical-info <N>`). The device may emit key:value lines or an
+     * ANSI-aligned table; both forms are handled. Unknown-command responses are
+     * ignored. Returns ['kind', 'fields', 'rows'] so callers can render the
+     * parsed fields and always fall back to the raw output.
+     */
+    private function parseDetail(string $output): array
+    {
+        $clean = $this->stripTelnet($output);
+        $normalized = (string) preg_replace('/\r\x1b\[\d+C/', "\t", $clean);
+        $lines = preg_split('/\r\n|\r|\n/', $normalized);
+
+        $fields = [];
+        $rows = [];
+        $header = null;
+        $prevSignificant = '';
+        foreach ($lines as $line) {
+            $line = trim($this->stripAnsi($line));
+            if ($line === '' || stripos($line, '% unknown command') !== false) {
+                continue;
+            }
+            if (str_contains($line, "\t")) {
+                $cells = array_values(array_filter(array_map(
+                    fn ($f) => trim($this->stripAnsi($f)),
+                    explode("\t", $line)
+                ), fn ($f) => $f !== ''));
+                if (count($cells) >= 2) {
+                    $rows[] = $cells;
+                }
+                continue;
+            }
+            if (preg_match('/^[-_=\s]{3,}$/', $line)) {
+                $header = $prevSignificant;
+                continue;
+            }
+            if (preg_match('/^([^:=\t]{1,60}?)\s*[:=]\s*(.+)$/', $line, $m)) {
+                $key = trim($m[1]);
+                if ($key !== '') {
+                    $fields[$key] = $this->normalizeDetailValue($m[2]);
+                }
+                $prevSignificant = '';
+                continue;
+            }
+            $prevSignificant = $line;
+        }
+
+        if (count($fields) > 0) {
+            return ['kind' => 'kv', 'fields' => $fields, 'rows' => []];
+        }
+
+        if (count($rows) >= 1) {
+            $headerCells = $header !== null ? array_values(array_filter(
+                preg_split('/\s{2,}/', $header),
+                fn ($c) => trim($c) !== ''
+            )) : [];
+            $data = $rows[0];
+            $mapped = [];
+            foreach ($data as $i => $cell) {
+                $key = isset($headerCells[$i])
+                    ? strtolower((string) preg_replace('/[^A-Za-z0-9]+/', '_', $headerCells[$i]))
+                    : 'field_' . ($i + 1);
+                if ($key !== '') {
+                    $mapped[$key] = $this->normalizeDetailValue($cell);
+                }
+            }
+            return ['kind' => 'table', 'fields' => $mapped, 'rows' => $rows];
+        }
+
+        return ['kind' => 'raw', 'fields' => [], 'rows' => []];
+    }
+
+    private function normalizeDetailValue(string $v): string
+    {
+        $v = trim($v);
+        return ($v === '' || strtolower($v) === 'n/a' || $v === '-') ? '' : $v;
+    }
+
+    /** Device timestamps look like 2026:08:07 20:08:24 -> MySQL DATETIME. */
+    private function normalizeOnuTime(string $v): ?string
+    {
+        $v = trim($v);
+        if ($v === '' || $v === 'N/A') {
+            return null;
+        }
+        $v = (string) preg_replace('/^(\d{4}):(\d{2}):(\d{2})\s+/', '$1-$2-$3 ', $v);
+        return $v !== '' ? $v : null;
+    }
+
+    private function normalizeReason(string $v): ?string
+    {
+        $v = trim($v);
+        return ($v === '' || $v === 'N/A') ? null : $v;
+    }
+
+    private function normalizeAliveTime(string $v): ?string
+    {
+        $v = trim($v);
+        return ($v === '' || $v === 'N/A') ? null : $v;
+    }
+
+    private function stripTelnet(string $data): string
+    {
+        $out = '';
+        $len = strlen($data);
+        for ($i = 0; $i < $len; $i++) {
+            $c = ord($data[$i]);
+            if ($c === 255) { // IAC
+                if ($i + 1 < $len) {
+                    $cmd = ord($data[$i + 1]);
+                    $i++;
+                    if ($cmd >= 251 && $cmd <= 254 && $i + 1 < $len) {
+                        $i++; // skip negotiation option byte
+                    }
+                }
+                continue;
+            }
+            $out .= $data[$i];
+        }
+        return $out;
+    }
+
+    private function stripAnsi(string $s): string
+    {
+        return (string) preg_replace('/\x1b\[[0-9;?]*[A-Za-z]/', '', $s);
+    }
+
+    private function close(): void
+    {
+        if (is_resource($this->socket)) {
+            @fclose($this->socket);
+        }
+        $this->socket = null;
     }
 }

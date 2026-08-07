@@ -42,13 +42,20 @@ try {
         json_response(false, 'OLT device not found.');
     }
 
-    $onu = db_fetch_one('SELECT id, ont_serial FROM onu_link_status WHERE olt_id = :olt AND pon_port = :pon AND onu_index = :onu', [
-        'olt' => $oltId,
-        'pon' => $ponPort,
-        'onu' => $onuIndex,
-    ]);
-    if ($onu === null) {
-        json_response(false, 'Connected ONU not found for this OLT / PON / ONU.');
+    // The ONT serial is the stable identity: the live onu_link_status row may be gone
+    // (list wiped / not yet re-polled), so fall back to the serial supplied by the caller.
+    if ($ontSerial === '') {
+        $onu = db_fetch_one('SELECT id, ont_serial FROM onu_link_status WHERE olt_id = :olt AND pon_port = :pon AND onu_index = :onu', [
+            'olt' => $oltId,
+            'pon' => $ponPort,
+            'onu' => $onuIndex,
+        ]);
+        if ($onu !== null) {
+            $ontSerial = trim((string) ($onu['ont_serial'] ?? ''));
+        }
+    }
+    if ($ontSerial === '') {
+        json_response(false, 'No ONT serial available. Supply the ONT serial to authorize this ONU to a subscriber.');
     }
 
     $zoneId = ($input['zone_id'] ?? '') === '' ? null : (int) $input['zone_id'];
@@ -83,12 +90,17 @@ try {
         json_response(false, 'This ONU is already authorized to a subscriber.');
     }
 
+    $alreadySerial = db_fetch_one('SELECT id FROM subscriber_onu WHERE ont_serial = :serial', ['serial' => $ontSerial]);
+    if ($alreadySerial !== null) {
+        json_response(false, 'This ONT serial is already authorized to a subscriber.');
+    }
+
     $existingSub = db_fetch_one('SELECT id FROM subscriber_onu WHERE subscriber_id = :id', ['id' => $subscriberId]);
     if ($existingSub !== null) {
         json_response(false, 'This subscriber is already tagged to another ONU.');
     }
 
-    $serial = $ontSerial !== '' ? $ontSerial : ($onu['ont_serial'] ?? null);
+    $serial = $ontSerial;
     $note = trim((string) ($input['note'] ?? ''));
     $portNumber = trim((string) ($input['port_number'] ?? ''));
     $userId = auth_user_id();

@@ -98,6 +98,11 @@ a {
   border-radius: 0 !important;
 }
 
+.bg-unregistered {
+  --bs-bg-opacity: 1;
+  background-color: rgba(124, 58, 237, var(--bs-bg-opacity)) !important;
+}
+
 .table {
   --bs-table-bg: transparent;
   color: var(--nx-text);

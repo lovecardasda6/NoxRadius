@@ -33,6 +33,12 @@ if ($s === null) {
 $pageTitle = 'Subscriber Profile';
 $activePage = 'subscribers';
 
+$profileTabs = ['personal', 'network', 'billing', 'monitoring', 'tickets', 'documents', 'inventory', 'audit'];
+$activeTab = (string) ($_GET['tab'] ?? 'personal');
+if (!in_array($activeTab, $profileTabs, true)) {
+    $activeTab = 'personal';
+}
+
 $fullName = subscriber_full_name($s);
 $topbarName = $fullName;
 $canManage = auth_can('subscribers.manage');
@@ -76,10 +82,6 @@ $napNodes = db_fetch_all(
 
 require_once __DIR__ . '/../../helpers/olt.php';
 
-$oltDevices = db_fetch_all(
-    'SELECT id, model, management_ip FROM olt_devices WHERE deleted_at IS NULL ORDER BY model'
-);
-
 $onu = db_fetch_one(
     'SELECT so.olt_id, so.pon_port, so.onu_index, so.ont_serial, o.model AS olt_model,
             ol.state AS link_state, ol.raw_state AS link_raw, ol.last_change AS link_changed
@@ -89,6 +91,40 @@ $onu = db_fetch_one(
      WHERE so.subscriber_id = :id',
     ['id' => $id]
 );
+
+$planReplyAttrs = [];
+if ($s['plan_id'] !== null) {
+    $planReplyAttrs = db_fetch_all(
+        'SELECT attribute_name, op, value
+         FROM internet_plan_reply
+         WHERE internet_plan_id = :id AND deleted_at IS NULL
+         ORDER BY id',
+        ['id' => (int) $s['plan_id']]
+    );
+}
+
+$subReplyAttrs = db_fetch_all(
+    'SELECT id, attribute_name, op, value, is_removed
+     FROM subscriber_reply
+     WHERE subscriber_id = :id AND deleted_at IS NULL
+     ORDER BY id',
+    ['id' => $id]
+);
+
+$subCheckAttrs = db_fetch_all(
+    'SELECT id, attribute_name, op, value
+     FROM subscriber_check
+     WHERE subscriber_id = :id AND deleted_at IS NULL
+     ORDER BY id',
+    ['id' => $id]
+);
+
+$removedPlanAttrs = [];
+foreach ($subReplyAttrs as $sr) {
+    if ((int) $sr['is_removed'] === 1) {
+        $removedPlanAttrs[] = $sr['attribute_name'];
+    }
+}
 $activeTickets = db_fetch_all(
     'SELECT t.*
      FROM tickets t
@@ -304,33 +340,33 @@ $row = function (string $label, string $value): string {
             <div class="col-9">
         <ul class="nav nav-tabs mb-4" id="profileTabs" role="tablist">
             <li class="nav-item" role="presentation">
-                <button class="nav-link active" id="tab-personal" data-bs-toggle="tab" data-bs-target="#pane-personal" type="button" role="tab">Personal Info</button>
+                <button class="nav-link<?= $activeTab === 'personal' ? ' active' : '' ?>" id="tab-personal" data-bs-toggle="tab" data-bs-target="#pane-personal" type="button" role="tab">Personal Info</button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link" id="tab-network" data-bs-toggle="tab" data-bs-target="#pane-network" type="button" role="tab">Network / Radius</button>
+                <button class="nav-link<?= $activeTab === 'network' ? ' active' : '' ?>" id="tab-network" data-bs-toggle="tab" data-bs-target="#pane-network" type="button" role="tab">Network / Radius</button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link" id="tab-billing" data-bs-toggle="tab" data-bs-target="#pane-billing" type="button" role="tab">Billing</button>
+                <button class="nav-link<?= $activeTab === 'billing' ? ' active' : '' ?>" id="tab-billing" data-bs-toggle="tab" data-bs-target="#pane-billing" type="button" role="tab">Billing</button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link" id="tab-monitoring" data-bs-toggle="tab" data-bs-target="#pane-monitoring" type="button" role="tab">Monitoring</button>
+                <button class="nav-link<?= $activeTab === 'monitoring' ? ' active' : '' ?>" id="tab-monitoring" data-bs-toggle="tab" data-bs-target="#pane-monitoring" type="button" role="tab">Monitoring</button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link" id="tab-tickets" data-bs-toggle="tab" data-bs-target="#pane-tickets" type="button" role="tab">Tickets</button>
+                <button class="nav-link<?= $activeTab === 'tickets' ? ' active' : '' ?>" id="tab-tickets" data-bs-toggle="tab" data-bs-target="#pane-tickets" type="button" role="tab">Tickets</button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link" id="tab-documents" data-bs-toggle="tab" data-bs-target="#pane-documents" type="button" role="tab">Documents &amp; Files</button>
+                <button class="nav-link<?= $activeTab === 'documents' ? ' active' : '' ?>" id="tab-documents" data-bs-toggle="tab" data-bs-target="#pane-documents" type="button" role="tab">Documents &amp; Files</button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link" id="tab-inventory" data-bs-toggle="tab" data-bs-target="#pane-inventory" type="button" role="tab">Inventory / Equipment</button>
+                <button class="nav-link<?= $activeTab === 'inventory' ? ' active' : '' ?>" id="tab-inventory" data-bs-toggle="tab" data-bs-target="#pane-inventory" type="button" role="tab">Inventory / Equipment</button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link" id="tab-audit" data-bs-toggle="tab" data-bs-target="#pane-audit" type="button" role="tab">Audit Timeline</button>
+                <button class="nav-link<?= $activeTab === 'audit' ? ' active' : '' ?>" id="tab-audit" data-bs-toggle="tab" data-bs-target="#pane-audit" type="button" role="tab">Audit Timeline</button>
             </li>
         </ul>
 
         <div class="tab-content" id="profileTabsContent">
-            <div class="tab-pane fade show active" id="pane-personal" role="tabpanel" tabindex="0">
+            <div class="tab-pane fade<?= $activeTab === 'personal' ? ' show active' : '' ?>" id="pane-personal" role="tabpanel" tabindex="0">
                 <form id="profilePersonalForm" method="post" novalidate>
                     <?= csrf_field() ?>
                     <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
@@ -482,15 +518,39 @@ $row = function (string $label, string $value): string {
                 </form>
             </div>
 
-            <div class="tab-pane fade" id="pane-network" role="tabpanel" tabindex="0">
+            <div class="tab-pane fade<?= $activeTab === 'network' ? ' show active' : '' ?>" id="pane-network" role="tabpanel" tabindex="0">
                 <form id="networkForm" method="post" novalidate>
                     <?= csrf_field() ?>
                     <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
                     <input type="hidden" name="field" value="network">
+                    <input type="hidden" name="removed_attrs" id="removed_attrs" value="<?= htmlspecialchars(implode(',', $removedPlanAttrs)) ?>">
                     <div class="card mb-4">
-                        <div class="card-header"><i class="bi bi-shield-lock"></i> Network / Radius</div>
+                        <div class="card-header d-flex align-items-center justify-content-between">
+                            <span><i class="bi bi-shield-lock"></i> Network / Radius</span>
+                            <?php if ($canManage): ?>
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="btnPushRadius" title="Push this subscriber's RADIUS configuration (radcheck/radreply)">
+                                    <i class="bi bi-upload"></i> Push to Radcheck/radreply
+                                </button>
+                            <?php endif; ?>
+                        </div>
                         <div class="card-body">
                             <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label for="ntw_auth_type" class="form-label">Authentication Type <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="ntw_auth_type" name="auth_type"<?= $dis ?>>
+                                        <option value="pppoe"<?= (($s['auth_type'] ?? 'pppoe') === 'pppoe') ? ' selected' : '' ?>>PPPoE (username + password)</option>
+                                        <option value="ipoe"<?= (($s['auth_type'] ?? 'pppoe') === 'ipoe') ? ' selected' : '' ?>>IPoE (device MAC address)</option>
+                                    </select>
+                                    <div class="form-text">PPPoE authenticates with a username and password. IPoE authenticates with the device MAC address.</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="ntw_simultaneous_use" class="form-label">Simultaneous Use</label>
+                                    <input type="number" class="form-control" id="ntw_simultaneous_use" name="simultaneous_use" min="0" step="1" value="<?= (int) $s['simultaneous_use'] ?>"<?= $ro ?>>
+                                    <div class="form-text">Allowed concurrent sessions</div>
+                                </div>
+                                <?= $row('Status', htmlspecialchars(ucfirst($s['status']))) ?>
+                            </div>
+                            <div class="row g-3 mt-1" id="ntw_pppoe_fields">
                                 <div class="col-md-5">
                                     <label for="ntw_pppoe_username" class="form-label">PPPoE/Hotspot Username <span class="text-danger">*</span></label>
                                     <div class="input-group">
@@ -511,37 +571,21 @@ $row = function (string $label, string $value): string {
                                     </div>
                                     <div class="form-text">RADIUS password / 10-digit PIN.</div>
                                 </div>
-                                <div class="col-md-2">
-                                    <label for="ntw_simultaneous_use" class="form-label">Simultaneous Use</label>
-                                    <input type="number" class="form-control" id="ntw_simultaneous_use" name="simultaneous_use" min="0" step="1" value="<?= (int) $s['simultaneous_use'] ?>"<?= $ro ?>>
-                                    <div class="form-text">Allowed concurrent sessions</div>
-                                </div>
-                                <?= $row('Status', htmlspecialchars(ucfirst($s['status']))) ?>
                             </div>
-                            <div class="row g-3 mt-1">
-                                <div class="col-md-6">
-                                    <label for="network_node_name" class="form-label">Network Access Point (NAP)</label>
-                                    <div class="position-relative">
-                                        <input type="text" class="form-control" id="network_node_name" placeholder="Type to search or click to choose..." autocomplete="off"<?= $ro ?>>
-                                        <input type="hidden" id="network_node_id" name="node_id" value="">
-                                        <ul class="list-group position-absolute w-100 d-none" id="networkNodeList" style="z-index:1050;max-height:220px;overflow-y:auto;"></ul>
-                                    </div>
+                            <div class="row g-3 mt-1 d-none" id="ntw_ipoe_fields">
+                                <div class="col-md-5">
+                                    <label for="ntw_mac_address" class="form-label">Device MAC Address <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="ntw_mac_address" name="mac_address" value="<?= $h($s['mac_address'] ?? '') ?>" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off"<?= $ro ?>>
+                                    <div class="form-text">Used for IPoE / MAC-based authentication. Format: AA:BB:CC:DD:EE:FF</div>
                                 </div>
-                                <div class="col-md-6">
-                                    <label for="network_port_number" class="form-label">Port Number</label>
-                                    <input type="text" class="form-control" id="network_port_number" name="port_number" placeholder="e.g. 1, 2, 3"<?= $ro ?>>
-                                </div>
-                                <?php if (count($napNodes) === 0): ?>
-                                    <div class="col-12">
-                                        <div class="form-text">No NAP / Access Point nodes yet. Add one under Networks &rsaquo; Nodes.</div>
-                                    </div>
-                                <?php endif; ?>
                             </div>
+                        </div>
+                    </div>
 
-                            <div class="row g-3 mt-3 border-top pt-3">
-                                <div class="col-12">
-                                    <span class="fw-semibold small"><i class="bi bi-cash-coin me-1"></i>Internet Plan</span>
-                                </div>
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="bi bi-cash-coin"></i> Internet Plan</div>
+                        <div class="card-body">
+                            <div class="row g-3">
                                 <div class="col-md-6">
                                     <label for="network_plan_id" class="form-label">Internet Plan</label>
                                     <select class="form-select" id="network_plan_id" name="plan_id"<?= $dis ?>>
@@ -559,66 +603,130 @@ $row = function (string $label, string $value): string {
                                     <?php endif; ?>
                                 </div>
                             </div>
-
-                            <div class="row g-3 mt-3 border-top pt-3">
+                            <div class="row g-3 mt-1">
                                 <div class="col-12">
-                                    <span class="fw-semibold small"><i class="bi bi-hdd-stack me-1"></i>ONU Mapping (GPON / OLT)</span>
-                                    <?php if ($onu !== null && $onu['link_state'] !== null): ?>
-                                        <span class="badge ms-2" style="background-color: <?= olt_state_color((string) $onu['link_state']) ?>;">
-                                            <?= htmlspecialchars(olt_state_label((string) $onu['link_state'])) ?>
-                                        </span>
-                                    <?php endif; ?>
+                                    <span class="fw-semibold small"><i class="bi bi-list-check me-1"></i>Radius Reply Attributes</span>
                                 </div>
+                                <div class="col-12">
+                                    <div class="table-responsive">
+                                        <table class="table table-sm align-middle mb-2" id="subReplyTable">
+                                            <thead>
+                                                <tr>
+                                                    <th style="width: 4%">#</th>
+                                                    <th style="width: 32%">Attribute</th>
+                                                    <th style="width: 12%">op</th>
+                                                    <th style="width: 38%">Value</th>
+                                                    <th style="width: 8%">Source</th>
+                                                    <th style="width: 6%"></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody></tbody>
+                                        </table>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="addSubReplyRow"><i class="bi bi-plus-lg"></i> Add Attribute</button>
+                                    <div class="form-text mt-2">
+                                        Attributes from the selected Internet Plan are filled in automatically and can be removed for this subscriber.
+                                        Add extra attributes for this subscriber as needed. A subscriber row with the same attribute overrides the plan value.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="bi bi-lock"></i> RADIUS Checks (radcheck)</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <span class="fw-semibold small"><i class="bi bi-list-check me-1"></i>Check Attributes</span>
+                                </div>
+                                <div class="col-12">
+                                    <div class="table-responsive">
+                                        <table class="table table-sm align-middle mb-2" id="subCheckTable">
+                                            <thead>
+                                                <tr>
+                                                    <th style="width: 4%">#</th>
+                                                    <th style="width: 32%">Attribute</th>
+                                                    <th style="width: 12%">op</th>
+                                                    <th style="width: 38%">Value</th>
+                                                    <th style="width: 8%">Source</th>
+                                                    <th style="width: 6%"></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody></tbody>
+                                        </table>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="addSubCheckRow"><i class="bi bi-plus-lg"></i> Add Attribute</button>
+                                    <div class="form-text mt-2">
+                                        Extra radcheck attributes for this subscriber (e.g. Max-Daily-Session, Expiration).
+                                        A subscriber row with the same attribute overrides the auto-generated check (Cleartext-Password, Simultaneous-Use, Auth-Type, Calling-Station-Id).
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header d-flex align-items-center justify-content-between">
+                            <span><i class="bi bi-diagram-3"></i> Network Mapping (NAP / ONT)</span>
+                            <?php if ($onu !== null && $onu['link_state'] !== null): ?>
+                                <span class="badge ms-2" style="background-color: <?= olt_state_color((string) $onu['link_state']) ?>;">
+                                    <?= htmlspecialchars(olt_state_label((string) $onu['link_state'])) ?>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
                                 <div class="col-md-6">
-                                    <label for="network_olt_id" class="form-label">OLT</label>
-                                    <select class="form-select" id="network_olt_id" name="olt_id"<?= $dis ?>>
-                                        <option value="">Select OLT...</option>
-                                        <?php foreach ($oltDevices as $od): ?>
-                                            <option value="<?= (int) $od['id'] ?>"<?= $onu !== null && (int) $onu['olt_id'] === (int) $od['id'] ? ' selected' : '' ?>><?= htmlspecialchars($od['model']) ?> (<?= htmlspecialchars($od['management_ip']) ?>)</option>
-                                        <?php endforeach; ?>
-                                    </select>
+                                    <label for="network_node_name" class="form-label">Network Access Point (NAP)</label>
+                                    <div class="position-relative">
+                                        <input type="text" class="form-control" id="network_node_name" placeholder="Type to search or click to choose..." autocomplete="off"<?= $ro ?>>
+                                        <input type="hidden" id="network_node_id" name="node_id" value="">
+                                        <ul class="list-group position-absolute w-100 d-none" id="networkNodeList" style="z-index:1050;max-height:220px;overflow-y:auto;"></ul>
+                                    </div>
                                 </div>
-                                <div class="col-md-3">
-                                    <label for="network_pon_port" class="form-label">PON Port</label>
-                                    <input type="number" class="form-control" id="network_pon_port" name="pon_port" min="1" max="64" placeholder="1" value="<?= $onu !== null && $onu['pon_port'] !== null ? (int) $onu['pon_port'] : '' ?>"<?= $ro ?>>
-                                </div>
-                                <div class="col-md-3">
-                                    <label for="network_onu_index" class="form-label">ONU Index</label>
-                                    <input type="number" class="form-control" id="network_onu_index" name="onu_index" min="1" max="256" placeholder="e.g. 1" value="<?= $onu !== null && $onu['onu_index'] !== null ? (int) $onu['onu_index'] : '' ?>"<?= $ro ?>>
-                                </div>
+                                <?php if (count($napNodes) === 0): ?>
+                                    <div class="col-12">
+                                        <div class="form-text">No NAP / Access Point nodes yet. Add one under Networks &rsaquo; Nodes.</div>
+                                    </div>
+                                <?php endif; ?>
                                 <div class="col-md-6">
                                     <label for="network_ont_serial" class="form-label">ONT Serial</label>
                                     <input type="text" class="form-control" id="network_ont_serial" name="ont_serial" placeholder="e.g. VSOLTEST0001" value="<?= $onu !== null ? htmlspecialchars((string) ($onu['ont_serial'] ?? '')) : '' ?>"<?= $ro ?>>
                                     <div class="form-text">Used to match OLT dying-gasp / LOS alarms to this subscriber.</div>
                                 </div>
                             </div>
-                            <?php if ($canManage): ?>
-                                <div class="d-flex justify-content-end mt-3">
-                                    <button type="submit" class="btn btn-primary" id="networkSaveBtn">
-                                        <i class="bi bi-check-lg"></i> Save Network Details
-                                    </button>
-                                </div>
-                            <?php endif; ?>
                         </div>
                     </div>
+
+                    <?php if ($canManage): ?>
+                        <div class="d-flex justify-content-end gap-2 mb-4">
+                            <button type="button" class="btn btn-primary" id="networkSavePushBtn">
+                                <i class="bi bi-upload"></i> Save Network Details &amp; Push
+                            </button>
+                            <button type="submit" class="btn btn-success" id="networkSaveBtn">
+                                <i class="bi bi-check-lg"></i> Save Network Details
+                            </button>
+                        </div>
+                    <?php endif; ?>
                 </form>
             </div>
 
-            <div class="tab-pane fade" id="pane-billing" role="tabpanel" tabindex="0">
+            <div class="tab-pane fade<?= $activeTab === 'billing' ? ' show active' : '' ?>" id="pane-billing" role="tabpanel" tabindex="0">
                 <div class="card mb-4">
                     <div class="card-header"><i class="bi bi-cash-stack"></i> Billing</div>
                     <div class="card-body text-muted-c">No data yet.</div>
                 </div>
             </div>
 
-            <div class="tab-pane fade" id="pane-monitoring" role="tabpanel" tabindex="0">
+            <div class="tab-pane fade<?= $activeTab === 'monitoring' ? ' show active' : '' ?>" id="pane-monitoring" role="tabpanel" tabindex="0">
                 <div class="card mb-4">
                     <div class="card-header"><i class="bi bi-activity"></i> Monitoring</div>
                     <div class="card-body text-muted-c">No data yet.</div>
                 </div>
             </div>
 
-            <div class="tab-pane fade" id="pane-tickets" role="tabpanel" tabindex="0">
+            <div class="tab-pane fade<?= $activeTab === 'tickets' ? ' show active' : '' ?>" id="pane-tickets" role="tabpanel" tabindex="0">
                 <div class="card mb-4">
                     <div class="card-header d-flex align-items-center justify-content-between">
                         <span><i class="bi bi-life-preserver me-1"></i> Tickets (<?= count($allTickets) ?>)</span>
@@ -667,21 +775,21 @@ $row = function (string $label, string $value): string {
                 </div>
             </div>
 
-            <div class="tab-pane fade" id="pane-documents" role="tabpanel" tabindex="0">
+            <div class="tab-pane fade<?= $activeTab === 'documents' ? ' show active' : '' ?>" id="pane-documents" role="tabpanel" tabindex="0">
                 <div class="card mb-4">
                     <div class="card-header"><i class="bi bi-folder2"></i> Documents &amp; Files</div>
                     <div class="card-body text-muted-c">No data yet.</div>
                 </div>
             </div>
 
-            <div class="tab-pane fade" id="pane-inventory" role="tabpanel" tabindex="0">
+            <div class="tab-pane fade<?= $activeTab === 'inventory' ? ' show active' : '' ?>" id="pane-inventory" role="tabpanel" tabindex="0">
                 <div class="card mb-4">
                     <div class="card-header"><i class="bi bi-box-seam"></i> Inventory / Equipment</div>
                     <div class="card-body text-muted-c">No data yet.</div>
                 </div>
             </div>
 
-            <div class="tab-pane fade" id="pane-audit" role="tabpanel" tabindex="0">
+            <div class="tab-pane fade<?= $activeTab === 'audit' ? ' show active' : '' ?>" id="pane-audit" role="tabpanel" tabindex="0">
                 <div class="card mb-4">
                     <div class="card-header"><i class="bi bi-clock-history"></i> Audit Timeline</div>
                     <div class="card-body p-4">
@@ -851,8 +959,23 @@ $row = function (string $label, string $value): string {
             middle_name: <?= json_encode($s['middle_name']) ?>,
             last_name: <?= json_encode($s['last_name']) ?>,
             node_type: <?= json_encode($s['node_type']) ?>,
-            naps: <?= json_encode($napNodes, JSON_UNESCAPED_UNICODE) ?>
+            naps: <?= json_encode($napNodes, JSON_UNESCAPED_UNICODE) ?>,
+            planReplyAttrs: <?= json_encode($planReplyAttrs, JSON_UNESCAPED_UNICODE) ?>,
+            subReplyAttrs: <?= json_encode($subReplyAttrs, JSON_UNESCAPED_UNICODE) ?>,
+            subCheckAttrs: <?= json_encode($subCheckAttrs, JSON_UNESCAPED_UNICODE) ?>,
+            removedPlanAttrs: <?= json_encode($removedPlanAttrs, JSON_UNESCAPED_UNICODE) ?>
         };
+
+        function reloadWithTab() {
+            var active = "personal";
+            $("#profileTabs .nav-link.active").each(function () {
+                var id = $(this).attr("id");
+                if (id && id.indexOf("tab-") === 0) {
+                    active = id.slice(4);
+                }
+            });
+            window.location.href = "view.php?id=" + <?= (int) $s['id'] ?> + "&tab=" + encodeURIComponent(active);
+        }
 
         function renderNapList(filter) {
             var list = $("#networkNodeList").empty();
@@ -958,7 +1081,7 @@ $row = function (string $label, string $value): string {
                     if (res && res.success) {
                         $("#quickEditModal").modal("hide");
                         Swal.fire({ icon: "success", title: res.message || "Saved!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
-                        setTimeout(function () { location.reload(); }, 700);
+                        setTimeout(reloadWithTab, 700);
                     } else {
                         Swal.fire({ icon: "error", title: (res && res.message) || "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
                         btn.prop("disabled", false);
@@ -974,7 +1097,6 @@ $row = function (string $label, string $value): string {
             $("#network_node_id").val(String(subData.node_id));
             $("#network_node_name").val((subData.node_type ? subData.node_type + " — " : "") + subData.node_name);
         }
-        $("#network_port_number").val(subData.port_number || "");
 
         function genUsername() {
             var base = ((subData.first_name || "") + (subData.middle_name ? subData.middle_name.charAt(0) : "") + (subData.last_name || "")).toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -995,6 +1117,167 @@ $row = function (string $label, string $value): string {
             $("#ntw_radius_password").val(genPin(10));
         });
 
+        function syncAuthFields() {
+            var isIpoe = $("#ntw_auth_type").val() === "ipoe";
+            $("#ntw_pppoe_fields").toggleClass("d-none", isIpoe);
+            $("#ntw_ipoe_fields").toggleClass("d-none", !isIpoe);
+            if (isIpoe) {
+                $("#ntw_pppoe_username").prop("required", false);
+                $("#ntw_radius_password").prop("required", false);
+            } else {
+                $("#ntw_pppoe_username").prop("required", true);
+                $("#ntw_radius_password").prop("required", true);
+            }
+        }
+        $("#ntw_auth_type").on("change", syncAuthFields);
+        syncAuthFields();
+
+        function esc(s) {
+            return String(s == null ? "" : s)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+        function planReplyRowHtml(attr, op, value) {
+            return '<tr data-source="plan" data-attr="' + esc(attr) + '">' +
+                '<td></td>' +
+                '<td><input type="text" class="form-control form-control-sm" value="' + esc(attr) + '" readonly disabled></td>' +
+                '<td><input type="text" class="form-control form-control-sm" value="' + esc(op) + '" readonly disabled></td>' +
+                '<td><input type="text" class="form-control form-control-sm" value="' + esc(value) + '" readonly disabled></td>' +
+                '<td><span class="badge bg-primary">Plan</span></td>' +
+                '<td><button type="button" class="btn btn-sm btn-outline-danger remove-plan-reply-row" title="Remove plan attribute for this subscriber"><i class="bi bi-trash"></i></button></td>' +
+                '</tr>';
+        }
+        function subReplyRowHtml(attr, op, value) {
+            var ops = ["=", ":=", "==", "+="];
+            var opOpts = "";
+            for (var i = 0; i < ops.length; i++) {
+                opOpts += '<option value="' + ops[i] + '"' + (ops[i] === op ? " selected" : "") + ">" + ops[i] + "</option>";
+            }
+            return '<tr data-source="subscriber">' +
+                '<td></td>' +
+                '<td><input type="text" class="form-control form-control-sm reply-attr" name="attr_attribute[]" placeholder="Attribute name" value="' + esc(attr) + '"></td>' +
+                '<td><select class="form-select form-select-sm reply-op" name="attr_op[]">' + opOpts + "</select></td>" +
+                '<td><input type="text" class="form-control form-control-sm reply-value" name="attr_value[]" placeholder="Value" value="' + esc(value) + '"></td>' +
+                '<td><span class="badge bg-secondary">Subscriber</span></td>' +
+                '<td><button type="button" class="btn btn-sm btn-outline-danger remove-sub-reply-row" title="Remove row"><i class="bi bi-trash"></i></button></td>' +
+                "</tr>";
+        }
+        function renumberReplyRows() {
+            $("#subReplyTable tbody tr").each(function (i) {
+                $(this).children(":first").text(i + 1);
+            });
+        }
+        function isPlanAttrRemoved(attr) {
+            return subData.removedPlanAttrs.indexOf(attr) !== -1;
+        }
+        function renderPlanReplyRows(tbody) {
+            $.each(subData.planReplyAttrs, function (i, a) {
+                if (isPlanAttrRemoved(a.attribute_name)) {
+                    return;
+                }
+                tbody.append(planReplyRowHtml(a.attribute_name, a.op, a.value));
+            });
+        }
+        function renderSubReplyTable() {
+            var tbody = $("#subReplyTable tbody").empty();
+            renderPlanReplyRows(tbody);
+            $.each(subData.subReplyAttrs, function (i, a) {
+                if ((Number(a.is_removed) || 0) === 1) {
+                    return;
+                }
+                tbody.append(subReplyRowHtml(a.attribute_name, a.op, a.value));
+            });
+            renumberReplyRows();
+        }
+        function removePlanReplyRow(attr) {
+            if (!isPlanAttrRemoved(attr)) {
+                subData.removedPlanAttrs.push(attr);
+            }
+            $("#removed_attrs").val(subData.removedPlanAttrs.join(","));
+            $("#subReplyTable tbody tr[data-source='plan'][data-attr='" + attr + "']").remove();
+            renumberReplyRows();
+        }
+        $("#addSubReplyRow").on("click", function () {
+            $("#subReplyTable tbody").append(subReplyRowHtml("", "=", ""));
+            renumberReplyRows();
+        });
+        $(document).on("click", ".remove-sub-reply-row", function () {
+            $(this).closest("tr").remove();
+            renumberReplyRows();
+        });
+        $(document).on("click", ".remove-plan-reply-row", function () {
+            removePlanReplyRow($(this).closest("tr").data("attr"));
+        });
+        $("#network_plan_id").on("change", function () {
+            var planId = $(this).val();
+            $("#subReplyTable tbody tr[data-source='plan']").remove();
+            if (!planId) {
+                subData.planReplyAttrs = [];
+                renumberReplyRows();
+                return;
+            }
+            $.ajax({
+                url: "../../ajax/subscribers/plan_attributes.php",
+                method: "GET",
+                data: { plan_id: planId },
+                dataType: "json"
+            })
+                .done(function (res) {
+                    subData.planReplyAttrs = (res && res.success && res.attributes) ? res.attributes : [];
+                    var tbody = $("#subReplyTable tbody");
+                    var subRows = tbody.find("tr[data-source='subscriber']");
+                    tbody.empty();
+                    renderPlanReplyRows(tbody);
+                    subRows.appendTo(tbody);
+                    renumberReplyRows();
+                })
+                .fail(function () {
+                    subData.planReplyAttrs = [];
+                    renumberReplyRows();
+                });
+        });
+        renderSubReplyTable();
+
+        function subCheckRowHtml(attr, op, value) {
+            var ops = ["=", ":=", "==", "+="];
+            var opOpts = "";
+            for (var i = 0; i < ops.length; i++) {
+                opOpts += '<option value="' + ops[i] + '"' + (ops[i] === op ? " selected" : "") + ">" + ops[i] + "</option>";
+            }
+            return '<tr data-source="subscriber">' +
+                '<td></td>' +
+                '<td><input type="text" class="form-control form-control-sm check-attr" name="check_attribute[]" placeholder="Attribute name" value="' + esc(attr) + '"></td>' +
+                '<td><select class="form-select form-select-sm check-op" name="check_op[]">' + opOpts + "</select></td>" +
+                '<td><input type="text" class="form-control form-control-sm check-value" name="check_value[]" placeholder="Value" value="' + esc(value) + '"></td>' +
+                '<td><span class="badge bg-secondary">Subscriber</span></td>' +
+                '<td><button type="button" class="btn btn-sm btn-outline-danger remove-sub-check-row" title="Remove row"><i class="bi bi-trash"></i></button></td>' +
+                "</tr>";
+        }
+        function renumberCheckRows() {
+            $("#subCheckTable tbody tr").each(function (i) {
+                $(this).children(":first").text(i + 1);
+            });
+        }
+        function renderSubCheckTable() {
+            var tbody = $("#subCheckTable tbody").empty();
+            $.each(subData.subCheckAttrs, function (i, a) {
+                tbody.append(subCheckRowHtml(a.attribute_name, a.op, a.value));
+            });
+            renumberCheckRows();
+        }
+        $("#addSubCheckRow").on("click", function () {
+            $("#subCheckTable tbody").append(subCheckRowHtml("", "=", ""));
+            renumberCheckRows();
+        });
+        $(document).on("click", ".remove-sub-check-row", function () {
+            $(this).closest("tr").remove();
+            renumberCheckRows();
+        });
+        renderSubCheckTable();
+
         $("#networkForm").on("submit", function (e) {
             e.preventDefault();
             var btn = $("#networkSaveBtn");
@@ -1010,7 +1293,7 @@ $row = function (string $label, string $value): string {
                 .done(function (res) {
                     if (res && res.success) {
                         Swal.fire({ icon: "success", title: res.message || "Network details saved!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
-                        setTimeout(function () { location.reload(); }, 700);
+                        setTimeout(reloadWithTab, 700);
                     } else {
                         Swal.fire({ icon: "error", title: (res && res.message) || "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
                         if (btn.length) {
@@ -1023,6 +1306,87 @@ $row = function (string $label, string $value): string {
                     if (btn.length) {
                         btn.prop("disabled", false);
                     }
+                });
+        });
+
+        $("#networkSavePushBtn").on("click", function () {
+            var data = $("#networkForm").serialize();
+            var btn = $("#networkSavePushBtn");
+            var saveBtn = $("#networkSaveBtn");
+            btn.prop("disabled", true);
+            if (saveBtn.length) {
+                saveBtn.prop("disabled", true);
+            }
+            $.ajax({
+                url: "../../ajax/subscribers/quick_update.php",
+                method: "POST",
+                data: data,
+                dataType: "json"
+            })
+                .done(function (res) {
+                    if (res && res.success) {
+                        $.ajax({
+                            url: "../../ajax/subscribers/radius_push.php",
+                            method: "POST",
+                            data: data,
+                            dataType: "json"
+                        })
+                            .done(function (res2) {
+                                if (res2 && res2.success) {
+                                    Swal.fire({ icon: "success", title: res2.message || "Network details saved and RADIUS configuration pushed!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                                    setTimeout(reloadWithTab, 700);
+                                } else {
+                                    Swal.fire({ icon: "error", title: (res2 && res2.message) || "Saved but failed to push RADIUS configuration.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                                    btn.prop("disabled", false);
+                                    if (saveBtn.length) {
+                                        saveBtn.prop("disabled", false);
+                                    }
+                                }
+                            })
+                            .fail(function () {
+                                Swal.fire({ icon: "error", title: "Saved but failed to push RADIUS configuration.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                                btn.prop("disabled", false);
+                                if (saveBtn.length) {
+                                    saveBtn.prop("disabled", false);
+                                }
+                            });
+                    } else {
+                        Swal.fire({ icon: "error", title: (res && res.message) || "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        btn.prop("disabled", false);
+                        if (saveBtn.length) {
+                            saveBtn.prop("disabled", false);
+                        }
+                    }
+                })
+                .fail(function () {
+                    Swal.fire({ icon: "error", title: "Failed to save network details.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                    btn.prop("disabled", false);
+                    if (saveBtn.length) {
+                        saveBtn.prop("disabled", false);
+                    }
+                });
+        });
+
+        $("#btnPushRadius").on("click", function () {
+            var btn = $(this);
+            btn.prop("disabled", true);
+            $.ajax({
+                url: "../../ajax/subscribers/radius_push.php",
+                method: "POST",
+                data: $("#networkForm").serialize(),
+                dataType: "json"
+            })
+                .done(function (res) {
+                    if (res && res.success) {
+                        Swal.fire({ icon: "success", title: res.message || "RADIUS configuration pushed!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                    } else {
+                        Swal.fire({ icon: "error", title: (res && res.message) || "Failed to push RADIUS configuration.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                    }
+                    btn.prop("disabled", false);
+                })
+                .fail(function () {
+                    Swal.fire({ icon: "error", title: "Failed to push RADIUS configuration.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                    btn.prop("disabled", false);
                 });
         });
 
@@ -1041,7 +1405,7 @@ $row = function (string $label, string $value): string {
                 .done(function (res) {
                     if (res && res.success) {
                         Swal.fire({ icon: "success", title: res.message || "Personal information saved!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
-                        setTimeout(function () { location.reload(); }, 700);
+                        setTimeout(reloadWithTab, 700);
                     } else {
                         Swal.fire({ icon: "error", title: (res && res.message) || "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
                         if (btn.length) {

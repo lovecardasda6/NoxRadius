@@ -15,15 +15,9 @@ auth_require_permission('networks.view');
 $canManage = auth_can('networks.manage');
 
 $olts = db_fetch_all(
-    'SELECT o.*, n.name AS node_name
-     FROM olt_devices o
-     LEFT JOIN nodes n ON n.id = o.node_id
-     WHERE o.deleted_at IS NULL
-     ORDER BY o.id'
-);
-
-$oltNodes = db_fetch_all(
-    'SELECT id, name, type FROM nodes WHERE deleted_at IS NULL AND type = "OLT" ORDER BY name'
+    'SELECT * FROM olt_devices
+     WHERE deleted_at IS NULL
+     ORDER BY id'
 );
 
 $pageTitle = 'OLT Management';
@@ -69,12 +63,15 @@ $activePage = 'olt-management';
                         <thead>
                             <tr>
                                 <th style="width: 50px;">#</th>
-                                <th>Node</th>
+                                <th>Device Type</th>
+                                <th>Device Code</th>
                                 <th>Model</th>
+                                <th>Firmware</th>
                                 <th>Management IP</th>
+                                <th>Boards</th>
                                 <th>PON Ports</th>
                                 <th>ONU Max</th>
-                                <th>Poller</th>
+                                <th>Active</th>
                                 <th>Last Polled</th>
                                 <th>Last Poll Error</th>
                                 <?php if ($canManage): ?><th style="width: 130px;">Actions</th><?php endif; ?>
@@ -83,28 +80,39 @@ $activePage = 'olt-management';
                         <tbody>
                             <?php foreach ($olts as $olt): ?>
                                 <tr data-id="<?= (int) $olt['id'] ?>"
-                                    data-node-id="<?= $olt['node_id'] !== null ? (int) $olt['node_id'] : '' ?>"
-                                    data-node-name="<?= htmlspecialchars($olt['node_name'] ?? '') ?>"
+                                    data-device-type="<?= htmlspecialchars($olt['device_type']) ?>"
+                                    data-device-code="<?= htmlspecialchars($olt['device_code'] ?? '') ?>"
                                     data-model="<?= htmlspecialchars($olt['model']) ?>"
+                                    data-firmware-version="<?= htmlspecialchars($olt['firmware_version'] ?? '') ?>"
                                     data-mgmt-ip="<?= htmlspecialchars($olt['management_ip']) ?>"
                                     data-mgmt-port="<?= $olt['management_port'] !== null ? (int) $olt['management_port'] : '' ?>"
-                                    data-snmp-version="<?= htmlspecialchars($olt['snmp_version']) ?>"
-                                    data-snmp-community="<?= htmlspecialchars($olt['snmp_community'] ?? '') ?>"
-                                    data-ssh-user="<?= htmlspecialchars($olt['ssh_username'] ?? '') ?>"
-                                    data-ssh-pass="<?= htmlspecialchars($olt['ssh_password'] ?? '') ?>"
+                                    data-mgmt-protocol="<?= htmlspecialchars($olt['management_protocol']) ?>"
+                                    data-username="<?= htmlspecialchars($olt['ssh_username'] ?? '') ?>"
+                                    data-password="<?= htmlspecialchars($olt['ssh_password'] ?? '') ?>"
                                     data-pon-ports="<?= (int) $olt['pon_port_count'] ?>"
+                                    data-number-of-boards="<?= (int) $olt['number_of_boards'] ?>"
                                     data-onu-max="<?= (int) $olt['onu_max'] ?>"
-                                    data-poller="<?= (int) $olt['poller_enabled'] ?>"
+                                    data-is-active="<?= (int) $olt['is_active'] ?>"
                                     data-note="<?= htmlspecialchars($olt['note'] ?? '') ?>">
                                     <td></td>
-                                    <td class="fw-semibold"><?= $olt['node_name'] !== null ? htmlspecialchars($olt['node_name']) : '<span class="text-muted-c">—</span>' ?></td>
+                                    <?php $typeClass = match (strtoupper($olt['device_type'])) {
+                                        'ZTE' => 'text-bg-primary',
+                                        'HUAWEI' => 'text-bg-danger',
+                                        'HIOSO' => 'text-bg-warning',
+                                        'VSOL' => 'text-bg-success',
+                                        default => 'text-bg-secondary',
+                                    }; ?>
+                                    <td><span class="badge <?= $typeClass ?>"><?= htmlspecialchars($olt['device_type']) ?></span></td>
+                                    <td><code><?= htmlspecialchars($olt['device_code'] ?? '') ?></code></td>
                                     <td><?= htmlspecialchars($olt['model']) ?></td>
+                                    <td><?= $olt['firmware_version'] !== null && $olt['firmware_version'] !== '' ? htmlspecialchars($olt['firmware_version']) : '<span class="text-muted-c">—</span>' ?></td>
                                     <td><code><?= htmlspecialchars($olt['management_ip']) ?></code></td>
+                                    <td><?= (int) $olt['number_of_boards'] ?></td>
                                     <td><?= (int) $olt['pon_port_count'] ?></td>
                                     <td><?= (int) $olt['onu_max'] ?></td>
                                     <td>
-                                        <?php $poll = (int) $olt['poller_enabled'] === 1; ?>
-                                        <span class="badge bg-<?= $poll ? 'success' : 'secondary' ?>"><?= $poll ? 'Enabled' : 'Disabled' ?></span>
+                                        <?php $active = (int) $olt['is_active'] === 1; ?>
+                                        <span class="badge bg-<?= $active ? 'success' : 'secondary' ?>"><?= $active ? 'Active' : 'Inactive' ?></span>
                                     </td>
                                     <td><?= $olt['last_polled_at'] !== null ? htmlspecialchars($olt['last_polled_at']) : '<span class="text-muted-c">Never</span>' ?></td>
                                     <td>
@@ -152,50 +160,59 @@ $activePage = 'olt-management';
             <div class="modal-body">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label for="olt_node_id" class="form-label">Topology Node</label>
-                        <select class="form-select" id="olt_node_id" name="node_id">
-                            <option value="">Select OLT node...</option>
-                            <?php foreach ($oltNodes as $n): ?>
-                                <option value="<?= (int) $n['id'] ?>"><?= htmlspecialchars($n['name']) ?></option>
-                            <?php endforeach; ?>
+                        <label for="olt_device_type" class="form-label">Device Type <span class="text-danger">*</span></label>
+                        <select class="form-select" id="olt_device_type" name="device_type" required>
+                            <option value="VSOL" selected>VSOL</option>
+                            <option value="ZTE">ZTE</option>
+                            <option value="Huawei">Huawei</option>
+                            <option value="HIOSO">HIOSO</option>
                         </select>
-                        <div class="form-text">Optional link to an OLT node in the Networks &rsaquo; Nodes page.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="device_code" class="form-label">Device Code <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="device_code" name="device_code" required placeholder="e.g. VSOL-01">
                     </div>
                     <div class="col-md-6">
                         <label for="model" class="form-label">Model <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="model" name="model" required placeholder="e.g. VSOL V1600GS-F">
                     </div>
                     <div class="col-md-6">
-                        <label for="management_ip" class="form-label">Management IP <span class="text-danger">*</span></label>
+                        <label for="firmware_version" class="form-label">Firmware Version <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="firmware_version" name="firmware_version" required placeholder="e.g. V1.2.1">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="management_ip" class="form-label">Management IP Address <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="management_ip" name="management_ip" required placeholder="e.g. 10.0.0.1">
                     </div>
                     <div class="col-md-6">
-                        <label for="management_port" class="form-label">Management Port</label>
-                        <input type="number" class="form-control" id="management_port" name="management_port" min="1" max="65535" placeholder="161">
-                    </div>
-                    <div class="col-md-4">
-                        <label for="snmp_version" class="form-label">SNMP Version</label>
-                        <select class="form-select" id="snmp_version" name="snmp_version">
-                            <option value="2c" selected>2c</option>
-                            <option value="1">1</option>
-                            <option value="3">3</option>
+                        <label for="management_protocol" class="form-label">Management Protocol <span class="text-danger">*</span></label>
+                        <select class="form-select" id="management_protocol" name="management_protocol" required>
+                            <option value="telnet" selected>telnet</option>
+                            <option value="ssh">ssh</option>
+                            <option value="snmp">snmp</option>
+                            <option value="api">api</option>
                         </select>
                     </div>
-                    <div class="col-md-4">
-                        <label for="snmp_community" class="form-label">SNMP Community</label>
-                        <input type="text" class="form-control" id="snmp_community" name="snmp_community" placeholder="public">
-                    </div>
-                    <div class="col-md-4">
-                        <label for="pon_port_count" class="form-label">PON Ports</label>
-                        <input type="number" class="form-control" id="pon_port_count" name="pon_port_count" min="1" max="64" value="1">
+                    <div class="col-md-6">
+                        <label for="management_port" class="form-label">Management Port <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="management_port" name="management_port" min="1" max="65535" required placeholder="23">
                     </div>
                     <div class="col-md-6">
-                        <label for="ssh_username" class="form-label">SSH Username</label>
-                        <input type="text" class="form-control" id="ssh_username" name="ssh_username" autocomplete="off">
+                        <label for="username" class="form-label">Username <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="username" name="username" required autocomplete="off" placeholder="e.g. admin">
                     </div>
                     <div class="col-md-6">
-                        <label for="ssh_password" class="form-label">SSH Password</label>
-                        <input type="password" class="form-control" id="ssh_password" name="ssh_password" autocomplete="off">
+                        <label for="password" class="form-label">Password <span class="text-danger">*</span></label>
+                        <input type="password" class="form-control" id="password" name="password" required autocomplete="off">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="pon_port_count" class="form-label">Number of PON <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="pon_port_count" name="pon_port_count" min="1" max="64" required value="1">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="number_of_boards" class="form-label">Number of Board <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="number_of_boards" name="number_of_boards" min="1" max="32" required value="1">
+                        <div class="form-text">GPON boards start at 0; the poller loops board 0 to number_of_boards-1 (e.g. <code>interface gpon 0/1</code>).</div>
                     </div>
                     <div class="col-md-6">
                         <label for="onu_max" class="form-label">ONU Max</label>
@@ -203,12 +220,12 @@ $activePage = 'olt-management';
                     </div>
                     <div class="col-md-6">
                         <div class="form-check form-switch mt-4">
-                            <input class="form-check-input" type="checkbox" id="poller_enabled" name="poller_enabled" value="1" checked>
-                            <label class="form-check-label" for="poller_enabled">Poller Enabled</label>
+                            <input class="form-check-input" type="checkbox" id="is_active" name="is_active" value="1" checked>
+                            <label class="form-check-label" for="is_active">is_active</label>
                         </div>
                     </div>
                     <div class="col-12">
-                        <label for="olt_note" class="form-label">Note</label>
+                        <label for="olt_note" class="form-label">Notes</label>
                         <textarea class="form-control" id="olt_note" name="note" rows="2"></textarea>
                     </div>
                 </div>
@@ -231,12 +248,12 @@ $activePage = 'olt-management';
 <script src="../../assets/js/dashboard.js"></script>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
-    window.NX_OLT_POLL_SIMULATE = <?= function_exists('snmp2_real_walk') ? 'false' : 'true' ?>;
+    window.NX_OLT_POLL_SIMULATE = false;
 
     $(function () {
         var table = $("#oltsTable").DataTable({
             columnDefs: [{ orderable: false, targets: 0 }, <?= $canManage ? '{ orderable: false, targets: -1 }' : '' ?>],
-            order: [[1, "asc"]]
+            order: [[3, "asc"]]
         });
         table.on("order.dt search.dt", function () {
             table.column(0, { search: "applied", order: "applied" }).nodes().each(function (cell, i) {
@@ -248,26 +265,30 @@ $activePage = 'olt-management';
                 $("#oltForm")[0].reset();
                 $("#oltId").val("");
                 $("#oltModalTitle").text("Add OLT Device");
+                $("#olt_device_type").val("VSOL");
+                $("#management_protocol").val("telnet");
                 $("#pon_port_count").val(1);
+                $("#number_of_boards").val(1);
                 $("#onu_max").val(64);
-                $("#snmp_version").val("2c");
-                $("#poller_enabled").prop("checked", true);
+                $("#is_active").prop("checked", true);
             });
 
         $("#oltsTable").on("click", ".btn-edit", function () {
             var tr = $(this).closest("tr");
             $("#oltId").val(tr.data("id"));
-            $("#olt_node_id").val(tr.data("node-id") ? String(tr.data("node-id")) : "");
+            $("#olt_device_type").val(tr.data("device-type"));
+            $("#device_code").val(tr.data("device-code"));
             $("#model").val(tr.data("model"));
+            $("#firmware_version").val(tr.data("firmware-version"));
             $("#management_ip").val(tr.data("mgmt-ip"));
             $("#management_port").val(tr.data("mgmt-port") ? String(tr.data("mgmt-port")) : "");
-            $("#snmp_version").val(tr.data("snmp-version"));
-            $("#snmp_community").val(tr.data("snmp-community"));
-            $("#ssh_username").val(tr.data("ssh-user"));
-            $("#ssh_password").val(tr.data("ssh-pass"));
+            $("#management_protocol").val(tr.data("mgmt-protocol"));
+            $("#username").val(tr.data("username"));
+            $("#password").val(tr.data("password"));
             $("#pon_port_count").val(tr.data("pon-ports"));
+            $("#number_of_boards").val(tr.data("number-of-boards") !== undefined ? tr.data("number-of-boards") : 1);
             $("#onu_max").val(tr.data("onu-max"));
-            $("#poller_enabled").prop("checked", parseInt(tr.data("poller"), 10) === 1);
+            $("#is_active").prop("checked", parseInt(tr.data("is-active"), 10) === 1);
             $("#olt_note").val(tr.data("note"));
             $("#oltModalTitle").text("Edit OLT");
             $("#oltModal").modal("show");

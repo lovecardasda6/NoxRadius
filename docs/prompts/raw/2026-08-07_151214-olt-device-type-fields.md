@@ -1,0 +1,1 @@
+in the olt-management, i want to integrate vsol otl only but add Device Type Select like ZTE, Huawei, VSOL, HIOSO, for now let us focus on VSOL OLT, when adding new OLD Device, Please add fields Device Type (*), Model (*), Management IP Address (*), Management Protocol (*)[telnet, ssh, snmp, api] Management Port(*), Username (*), Password (*), Number of PON (*), is_active, Notes

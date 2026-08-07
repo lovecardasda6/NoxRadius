@@ -28,24 +28,46 @@ function check(string $name, bool $ok): void
     }
 }
 
-// --- page renders and includes All ONUs table ---
+// --- page renders and includes per-OLT ONU tables ---
 ob_start();
 include 'C:/laragon/www/NoxRadius/pages/main/monitoring.php';
 $html = ob_get_clean();
 
 check('page renders', strlen($html) > 1000);
-check('page has All ONUs card', strpos($html, 'All ONUs') !== false);
-check('page has allOnusTable', strpos($html, 'id="allOnusTable"') !== false);
-check('page has ONU stat columns', strpos($html, '>Last Seen</th>') !== false && strpos($html, '>Last Change</th>') !== false);
-check('page keeps alarms card', strpos($html, 'OLT Alarms') !== false && strpos($html, 'id="monitorTable"') !== false);
+check('page has Poll All OLTs button', strpos($html, 'id="pollAllBtn"') !== false);
+check('page has per-OLT table class', strpos($html, 'olt-onu-table') !== false);
+check('page has ONU stat columns', strpos($html, '>Last Regist</th>') !== false && strpos($html, '>Last Deregist</th>') !== false && strpos($html, '>Deregist Reason</th>') !== false);
+check('page has stat tiles', strpos($html, 'stat-tile') !== false);
+check('page has OLT summary badges', strpos($html, 'online') !== false && strpos($html, 'alerts') !== false);
+check('page has subscriber column', strpos($html, '>Subscriber</th>') !== false);
+check('page has Unregistered tile', strpos($html, 'Unregistered ONUs') !== false);
+check('page has unregistered badge style', strpos($html, 'bg-unregistered') !== false);
+check('page has Map button linking to onu-info', strpos($html, 'btn-map-onu') !== false && strpos($html, 'onu-info.php?olt_id=') !== false);
+check('page has no map modal', strpos($html, 'id="mapModal"') === false);
+check('page has ONU monitor tabs', strpos($html, 'id="monitorTabs"') !== false);
+check('page has Authorized tab', strpos($html, 'data-tab="authorized"') !== false);
+check('page has Unauthorized tab', strpos($html, 'data-tab="unauthorized"') !== false);
+check('page has no All ONUs tab', strpos($html, 'data-tab="all"') === false);
+check('page has no Active tab', strpos($html, 'data-tab="active"') === false);
+check('onu rows carry mapped attribute', strpos($html, 'data-mapped=') !== false);
+check('authorized rows get View button', strpos($html, 'btn-view-onu') !== false);
+check('View button links to onu-info', strpos($html, 'onu-info.php?olt_id=') !== false);
 
 // --- source-level guards ---
 $src = file_get_contents('C:/laragon/www/NoxRadius/pages/main/monitoring.php');
 check('page keeps monitoring permission guard', strpos($src, "auth_require_permission('networks.view')") !== false);
-check('all ONU rows rendered', strpos($src, 'olt_state_label') !== false && strpos($src, '$onus as $onu') !== false);
+check('page renders ONU rows', strpos($src, 'olt_state_label') !== false && strpos($src, '$onus as &$onu') !== false);
+check('page wires poll all endpoint', strpos($src, 'olt_poll_all.php') !== false);
+check('page wires per-OLT poll endpoint', strpos($src, 'olt_poll.php') !== false);
+check('page joins subscriber_onu for mapping', strpos($src, 'subscriber_onu') !== false && strpos($src, 'subscriber_full_name') !== false);
+check('page gates mapping on subscribers.manage', strpos($src, "auth_can('subscribers.manage')") !== false);
+check('page sends ont_serial on mapping rows', strpos($src, 'data-ont-serial') !== false);
+check('page filters by mapped attribute', strpos($src, 'var mapped = $tr.attr("data-mapped")') !== false);
+check('page filters tables by authorized tab', strpos($src, 'mapped === "1"') !== false);
+check('page filters tables by unauthorized tab', strpos($src, 'mapped === "0"') !== false);
 
-// --- row numbering column present for both tables (DataTables client-side) ---
-check('onu table row-number init present', strpos($html, "onuTable.column(0, { search: \"applied\", order: \"applied\" })") !== false);
+// --- row numbering column present (DataTables client-side) ---
+check('onu table row-number init present', strpos($html, "api.column(0, { order: \"applied\" }).nodes()") !== false);
 
 echo "Result: {$pass} passed, {$fail} failed\n";
 exit($fail > 0 ? 1 : 0);

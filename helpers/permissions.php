@@ -14,6 +14,7 @@ if (!function_exists('permissions_catalog')) {
             'networks' => ['networks.view', 'networks.manage'],
             'subscribers' => ['subscribers.view', 'subscribers.manage'],
             'tickets' => ['tickets.view', 'tickets.manage', 'tickets.create', 'tickets.process'],
+            'items' => ['items.view', 'items.manage'],
             'users' => ['users.view', 'users.manage'],
             'sms_gateway' => ['sms_gateway.view', 'sms_gateway.manage'],
             'audit' => ['audit.view'],

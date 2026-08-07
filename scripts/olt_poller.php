@@ -32,7 +32,7 @@ $simulate = !empty($args['simulate']);
 if (isset($args['olt'])) {
     $olts = db_fetch_all('SELECT * FROM olt_devices WHERE id = :id AND deleted_at IS NULL', ['id' => (int) $args['olt']]);
 } else {
-    $olts = db_fetch_all('SELECT * FROM olt_devices WHERE poller_enabled = 1 AND deleted_at IS NULL ORDER BY id');
+    $olts = db_fetch_all('SELECT * FROM olt_devices WHERE is_active = 1 AND deleted_at IS NULL ORDER BY id');
 }
 
 if (count($olts) === 0) {
@@ -42,7 +42,7 @@ if (count($olts) === 0) {
 
 $anyError = false;
 foreach ($olts as $olt) {
-    $mode = $simulate ? 'simulate' : 'snmp';
+    $mode = $simulate ? 'simulate' : strtolower((string) ($olt['management_protocol'] ?? 'telnet'));
     echo sprintf("[%s] Polling OLT #%d (%s %s)...\n", $mode, (int) $olt['id'], (string) $olt['model'], (string) $olt['management_ip']);
     $summary = olt_refresh_device($olt, $simulate);
     if ($summary['error'] !== null) {

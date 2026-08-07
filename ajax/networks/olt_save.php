@@ -17,41 +17,79 @@ csrf_require();
 $input = trim_inputs($_POST);
 $id = (int) ($input['id'] ?? 0);
 
-if (($input['model'] ?? '') === '') {
+$deviceType = strtoupper((string) ($input['device_type'] ?? ''));
+if (!in_array($deviceType, ['ZTE', 'HUAWEI', 'VSOL', 'HIOSO'], true)) {
+    json_response(false, 'Device type must be one of ZTE, Huawei, VSOL, or HIOSO.');
+}
+
+$deviceCode = (string) ($input['device_code'] ?? '');
+if ($deviceCode === '') {
+    json_response(false, 'Device code is required.');
+}
+
+$model = (string) ($input['model'] ?? '');
+if ($model === '') {
     json_response(false, 'OLT model is required.');
 }
+
+$firmwareVersion = (string) ($input['firmware_version'] ?? '');
+if ($firmwareVersion === '') {
+    json_response(false, 'Firmware version is required.');
+}
+
 $managementIp = trim($input['management_ip'] ?? '');
 if ($managementIp === '' || filter_var($managementIp, FILTER_VALIDATE_IP) === false) {
     json_response(false, 'A valid management IP is required.');
 }
 
-$nodeId = ($input['node_id'] ?? '') === '' ? null : (int) $input['node_id'];
-if ($nodeId !== null && db_fetch_one('SELECT id FROM nodes WHERE id = :id AND deleted_at IS NULL', ['id' => $nodeId]) === null) {
-    json_response(false, 'Selected topology node does not exist.');
+$managementProtocol = strtolower((string) ($input['management_protocol'] ?? ''));
+if (!in_array($managementProtocol, ['telnet', 'ssh', 'snmp', 'api'], true)) {
+    json_response(false, 'Management protocol must be telnet, ssh, snmp, or api.');
 }
 
-$snmpVersion = in_array($input['snmp_version'] ?? '', ['1', '2c', '3'], true) ? $input['snmp_version'] : '2c';
-$ponPortCount = (int) ($input['pon_port_count'] ?? 1);
+$managementPort = (int) ($input['management_port'] ?? 0);
+if ($managementPort < 1 || $managementPort > 65535) {
+    json_response(false, 'A valid management port (1-65535) is required.');
+}
+
+$username = (string) ($input['username'] ?? '');
+if ($username === '') {
+    json_response(false, 'Username is required.');
+}
+
+$password = (string) ($input['password'] ?? '');
+if ($password === '') {
+    json_response(false, 'Password is required.');
+}
+
+$ponPortCount = (int) ($input['pon_port_count'] ?? 0);
 $onuMax = (int) ($input['onu_max'] ?? 64);
 if ($ponPortCount < 1 || $ponPortCount > 64) {
-    json_response(false, 'PON port count must be between 1 and 64.');
+    json_response(false, 'Number of PON ports must be between 1 and 64.');
 }
 if ($onuMax < 1 || $onuMax > 256) {
     json_response(false, 'ONU max must be between 1 and 256.');
 }
 
+$numberOfBoards = (int) ($input['number_of_boards'] ?? 1);
+if ($numberOfBoards < 1 || $numberOfBoards > 32) {
+    json_response(false, 'Number of boards must be between 1 and 32 (GPON boards start at 0).');
+}
+
 $data = [
-    'node_id' => $nodeId,
-    'model' => $input['model'],
+    'device_type' => $deviceType,
+    'device_code' => $deviceCode,
+    'model' => $model,
+    'firmware_version' => $firmwareVersion,
     'management_ip' => $managementIp,
-    'management_port' => ($input['management_port'] ?? '') === '' ? null : (int) $input['management_port'],
-    'snmp_version' => $snmpVersion,
-    'snmp_community' => ($input['snmp_community'] ?? '') === '' ? null : $input['snmp_community'],
-    'ssh_username' => ($input['ssh_username'] ?? '') === '' ? null : $input['ssh_username'],
-    'ssh_password' => ($input['ssh_password'] ?? '') === '' ? null : $input['ssh_password'],
+    'management_protocol' => $managementProtocol,
+    'management_port' => $managementPort,
+    'ssh_username' => $username,
+    'ssh_password' => $password,
     'pon_port_count' => $ponPortCount,
+    'number_of_boards' => $numberOfBoards,
     'onu_max' => $onuMax,
-    'poller_enabled' => isset($input['poller_enabled']) ? 1 : 0,
+    'is_active' => isset($input['is_active']) ? 1 : 0,
     'note' => $input['note'] ?? '',
 ];
 
