@@ -122,15 +122,6 @@ $activePage = 'ticket-new';
                                 <input type="text" class="form-control" id="subject" name="subject" autocomplete="off">
                             </div>
                             <div class="col-md-6">
-                                <label for="install_plan_id" class="form-label">Subscription</label>
-                                <select class="form-select" id="install_plan_id" name="install_plan_id">
-                                    <option value="">— Select subscription —</option>
-                                    <?php foreach ($plans as $pl): ?>
-                                        <option value="<?= (int) $pl['id'] ?>"><?= htmlspecialchars($pl['name']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
                                 <label for="branch_id" class="form-label">Assigned Branch</label>
                                 <select class="form-select" id="branch_id" name="branch_id">
                                     <option value="">— Select branch —</option>
@@ -148,11 +139,19 @@ $activePage = 'ticket-new';
                                     <?php endforeach; ?>
                                 </select>
                             </div>
+                            <div class="col-md-6">
+                                <label for="agent_name" class="form-label">Agent Name</label>
+                                <input type="text" class="form-control" id="agent_name" name="agent_name" autocomplete="off">
+                            </div>
+                            <div class="col-12">
+                                <label for="remarks" class="form-label">Remarks</label>
+                                <textarea class="form-control" id="remarks" name="remarks" rows="3"></textarea>
+                            </div>
                         </div>
                     </div>
 
                     <div class="row g-3 mt-1">
-                        <div class="col-md-4">
+                        <div class="col-md-4" id="statusFieldCol">
                             <label for="status" class="form-label">Status</label>
                             <select class="form-select" id="status" name="status">
                                 <option value="open" selected>Open</option>
@@ -170,7 +169,7 @@ $activePage = 'ticket-new';
                                 <option value="urgent">Urgent</option>
                             </select>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-4" id="categoryFieldCol">
                             <label for="category" class="form-label">Category</label>
                             <select class="form-select" id="category" name="category">
                                 <option value="billing">Billing</option>
@@ -294,6 +293,8 @@ $activePage = 'ticket-new';
             var isInstall = $(this).val() === "install";
             $("#tabInstall").toggleClass("d-none", !isInstall);
             $("#tabRepair").toggleClass("d-none", isInstall);
+            $("#categoryFieldCol").toggleClass("d-none", isInstall);
+            $("#statusFieldCol").toggleClass("d-none", isInstall);
             if (isInstall && $("#subject").val() === "") {
                 $("#subject").focus();
             }

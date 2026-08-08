@@ -362,6 +362,7 @@
 
   CRUD.initNodes = function () {
     CRUD.initTable("#nodesTable");
+    CRUD.initTable("#unconfirmedTable");
 
     var parentSearchEl = $("#parent_search");
     var parentDatalist = $("#parentDatalist");
@@ -469,6 +470,9 @@
       $("#type").val(row.data("type"));
       setParent(row.data("parent-id"), row.data("parent-name"));
       $("#ports").val(row.data("ports") !== "" ? row.data("ports") : "");
+      $("#in_reading").val(row.data("in-reading") !== "" ? row.data("in-reading") : "");
+      $("#out_reading").val(row.data("out-reading") !== "" ? row.data("out-reading") : "");
+      $("#port_reading").val(row.data("port-reading") !== "" ? row.data("port-reading") : "");
       $("#latitude").val(row.data("lat"));
       $("#longitude").val(row.data("lng"));
       $("#coverage_m").val(row.data("coverage") !== "" ? row.data("coverage") : "");
@@ -493,6 +497,27 @@
       e.preventDefault();
       var data = $(this).serialize();
       crudPost("../../ajax/networks/save.php", data, "Node saved!", "Failed to save node.");
+    });
+
+    $(".btn-approve-node").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("name");
+      if (typeof Swal === "undefined") {
+        crudPost("../../ajax/networks/node_approve.php", { id: id, csrf_token: global.NX_CSRF }, "Node approved!", "Failed to approve node.");
+        return;
+      }
+      Swal.fire({
+        title: "Approve node?",
+        text: "Approve \"" + name + "\"? It will move to the Nodes list.",
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonColor: "#2563eb",
+        cancelButtonColor: "#6b7280",
+        confirmButtonText: "Yes, approve"
+      }).then(function (result) {
+        if (!result.isConfirmed) return;
+        crudPost("../../ajax/networks/node_approve.php", { id: id, csrf_token: global.NX_CSRF }, "Node approved!", "Failed to approve node.");
+      });
     });
 
     $(".btn-delete").off("click").on("click", function () {
@@ -1305,9 +1330,9 @@
       var data = {
         csrf_token: window.NX_CSRF || "",
         type: type,
-        status: $("#status").val(),
+        status: type === "install" ? "open" : $("#status").val(),
         priority: $("#priority").val(),
-        category: $("#category").val()
+        category: type === "install" ? "installation" : $("#category").val()
       };
 
       if (type === "repair") {
@@ -1320,9 +1345,10 @@
         data.contact_person = $("#contact_person").val();
         data.contact_number = $("#contact_number").val();
         data.address = $("#address").val();
-        data.plan_id = $("#install_plan_id").val();
         data.branch_id = $("#branch_id").val();
         data.assigned_to = $("#assigned_to").val();
+        data.agent_name = $("#agent_name").val();
+        data.remarks = $("#remarks").val();
       }
 
       $.ajax({

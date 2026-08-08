@@ -87,7 +87,7 @@ $activePage = 'users';
                                     </td>
                                     <td><?= htmlspecialchars($user['full_name']) ?></td>
                                     <td><?= htmlspecialchars($user['email']) ?></td>
-                                    <td><span class="badge bg-<?= $user['role'] === 'admin' ? 'danger' : ($user['role'] === 'staff' ? 'primary' : 'secondary') ?>"><?= htmlspecialchars($user['role']) ?></span></td>
+                                    <td><span class="badge bg-<?= $user['role'] === 'admin' ? 'danger' : ($user['role'] === 'staff' || $user['role'] === 'field_leader' ? 'primary' : 'secondary') ?>"><?= htmlspecialchars($user['role']) ?></span></td>
                                     <td>
                                         <?php $active = (int) $user['is_active'] === 1; ?>
                                         <span class="badge bg-<?= $active ? 'success' : 'secondary' ?>"><?= $active ? 'Active' : 'Inactive' ?></span>

@@ -133,6 +133,10 @@ $activePage = 'ticket-list';
                         <dd class="col-sm-9"><?= $h((string) $ticket['contact_number']) === '' ? '<span class="text-muted-c">—</span>' : $h((string) $ticket['contact_number']) ?></dd>
                         <dt class="col-sm-3">Address</dt>
                         <dd class="col-sm-9"><?= $h((string) $ticket['address']) === '' ? '<span class="text-muted-c">—</span>' : $h((string) $ticket['address']) ?></dd>
+                        <dt class="col-sm-3">Agent Name</dt>
+                        <dd class="col-sm-9"><?= $h((string) $ticket['agent_name']) === '' ? '<span class="text-muted-c">—</span>' : $h((string) $ticket['agent_name']) ?></dd>
+                        <dt class="col-sm-3">Remarks</dt>
+                        <dd class="col-sm-9"><p class="mb-0 text-pre-wrap"><?= $h((string) $ticket['remarks']) === '' ? '<span class="text-muted-c">—</span>' : nl2br($h((string) $ticket['remarks'])) ?></p></dd>
                     <?php else: ?>
                         <dt class="col-sm-3">Scheduled</dt>
                         <dd class="col-sm-9"><?= $ticket['scheduled_at'] !== null ? htmlspecialchars(date('d/m/Y H:i', strtotime((string) $ticket['scheduled_at']))) : '<span class="text-muted-c">—</span>' ?></dd>

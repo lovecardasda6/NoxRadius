@@ -41,6 +41,13 @@ $category = in_array($input['category'] ?? '', $validCategories, true) ? $input[
 $validTypes = ['repair', 'install'];
 $type = in_array($input['type'] ?? '', $validTypes, true) ? $input['type'] : 'repair';
 
+// Install tickets have no Status / Category fields in the UI: they default to
+// Open and are stored under the Installation category.
+if ($type === 'install') {
+    $status = 'open';
+    $category = 'installation';
+}
+
 $assignedTo = (int) ($input['assigned_to'] ?? 0);
 
 $scheduledAt = trim((string) ($input['scheduled_at'] ?? ''));
@@ -80,6 +87,8 @@ $data = [
     'address' => $type === 'install' ? trim((string) ($input['address'] ?? '')) : null,
     'branch_id' => $type === 'install' && $branchId > 0 ? $branchId : null,
     'plan_id' => $planId > 0 ? $planId : null,
+    'agent_name' => $type === 'install' ? trim((string) ($input['agent_name'] ?? '')) : null,
+    'remarks' => $type === 'install' ? trim((string) ($input['remarks'] ?? '')) : null,
     'assigned_to' => $assignedTo > 0 ? $assignedTo : null,
     'resolved_at' => $status === 'resolved' ? date('Y-m-d H:i:s') : null,
 ];

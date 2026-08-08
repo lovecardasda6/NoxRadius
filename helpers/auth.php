@@ -65,6 +65,10 @@ function auth_role_permissions(string $role): array
         ],
     ];
 
+    // field_leader is field technician personnel: it executes assigned tickets
+    // (tickets.process) but does not create / manage them, same as staff.
+    $map['field_leader'] = $map['staff'];
+
     return $map[$role] ?? [];
 }
 

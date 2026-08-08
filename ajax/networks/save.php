@@ -14,6 +14,10 @@ require_once __DIR__ . '/../../helpers/audit.php';
 auth_require_permission('networks.manage');
 csrf_require();
 
+// Admin-created nodes are approved by default; field leader / staff-created
+// nodes land in the Unconfirmed tab until an admin approves them.
+$isAdmin = auth_user_role() === 'admin';
+
 $input = trim_inputs($_POST);
 $id = (int) ($input['id'] ?? 0);
 
@@ -28,6 +32,9 @@ if ($lineColor === '' || !preg_match('/^#[0-9a-fA-F]{6}$/', $lineColor)) {
 
 $parentId = ($input['parent_id'] ?? '') === '' ? null : (int) $input['parent_id'];
 $ports = ($input['ports'] ?? '') === '' ? null : (int) $input['ports'];
+$inReading = ($input['in_reading'] ?? '') === '' ? null : (float) $input['in_reading'];
+$outReading = ($input['out_reading'] ?? '') === '' ? null : (float) $input['out_reading'];
+$portReading = ($input['port_reading'] ?? '') === '' ? null : (int) $input['port_reading'];
 $coverageM = ($input['coverage_m'] ?? '') === '' ? null : (float) $input['coverage_m'];
 $latitude = ($input['latitude'] ?? '') === '' ? null : (float) $input['latitude'];
 $longitude = ($input['longitude'] ?? '') === '' ? null : (float) $input['longitude'];
@@ -52,6 +59,9 @@ $data = [
     'name' => $input['name'],
     'type' => $input['type'],
     'ports' => $ports,
+    'in_reading' => $inReading,
+    'out_reading' => $outReading,
+    'port_reading' => $portReading,
     'latitude' => $latitude,
     'longitude' => $longitude,
     'coverage_m' => $coverageM,
@@ -76,6 +86,7 @@ try {
         json_response(true, 'Node updated successfully.', ['id' => $id]);
     }
 
+    $data['is_approved'] = $isAdmin ? 1 : 0;
     $newId = db_insert('nodes', audit_add_columns($data));
     $new = db_fetch_one('SELECT * FROM nodes WHERE id = :id', ['id' => $newId]);
     audit_log('nodes', 'add', 'Added node ' . $new['name'], null, audit_encode($new));

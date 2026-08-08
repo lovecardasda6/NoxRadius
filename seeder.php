@@ -9,6 +9,7 @@ $systemRoles = [
     'admin'  => ['description' => 'Full system access', 'permissions' => ['*']],
     'staff'  => ['description' => 'Operational staff', 'permissions' => auth_role_permissions('staff')],
     'viewer' => ['description' => 'Read-only access', 'permissions' => auth_role_permissions('viewer')],
+    'field_leader' => ['description' => 'Field leader (technician) — executes assigned tickets', 'permissions' => auth_role_permissions('field_leader')],
 ];
 
 $roleCount = 0;
