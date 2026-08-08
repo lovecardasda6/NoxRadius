@@ -30,10 +30,10 @@ $points = db_fetch_all(
 $subColor = function (string $status, bool $online, ?string $linkState): string {
     if ($status === 'active') {
         if ($linkState === 'offline_po') {
-            return '#7c3aed';
+            return '#6b7280';
         }
         if ($linkState === 'offline_los') {
-            return '#b91c1c';
+            return '#dc2626';
         }
         return $online ? '#16a34a' : '#f97316';
     }
@@ -178,7 +178,7 @@ $activePage = 'live-maps';
             </div>
             <div class="col-6 col-md-2">
                 <div class="stat-tile">
-                    <div class="stat-icon" style="background-color: #7c3aed;"><i class="bi bi-power"></i></div>
+                    <div class="stat-icon" style="background-color: #6b7280;"><i class="bi bi-power"></i></div>
                     <div class="stat-body">
                         <div class="stat-value"><?= $offlinePoCount ?></div>
                         <div class="stat-label">Offline · Power</div>
@@ -187,7 +187,7 @@ $activePage = 'live-maps';
             </div>
             <div class="col-6 col-md-2">
                 <div class="stat-tile">
-                    <div class="stat-icon" style="background-color: #b91c1c;"><i class="bi bi-activity"></i></div>
+                    <div class="stat-icon" style="background-color: #dc2626;"><i class="bi bi-activity"></i></div>
                     <div class="stat-body">
                         <div class="stat-value"><?= $offlineLosCount ?></div>
                         <div class="stat-label">Offline · LOS</div>
@@ -219,8 +219,8 @@ $activePage = 'live-maps';
                 <span>Subscriber Locations</span>
                 <div class="map-legend">
                     <span class="legend-chip"><span class="legend-dot" style="background-color:#16a34a;"></span> Active / Online</span>
-                    <span class="legend-chip"><span class="legend-dot" style="background-color:#7c3aed;"></span> Offline · Power</span>
-                    <span class="legend-chip"><span class="legend-dot" style="background-color:#b91c1c;"></span> Offline · LOS</span>
+                    <span class="legend-chip"><span class="legend-dot" style="background-color:#6b7280;"></span> Offline · Power</span>
+                    <span class="legend-chip"><span class="legend-dot" style="background-color:#dc2626;"></span> Offline · LOS</span>
                     <span class="legend-chip"><span class="legend-dot" style="background-color:#f97316;"></span> Active / Offline</span>
                     <span class="legend-chip"><span class="legend-dot" style="background-color:#ec4899;"></span> Suspended / Online</span>
                     <span class="legend-chip"><span class="legend-dot" style="background-color:#dc2626;"></span> Suspended / Offline</span>

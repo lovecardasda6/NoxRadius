@@ -34,7 +34,7 @@ $_SESSION['user'] = ['id' => 1, 'username' => 'admin', 'full_name' => 'Administr
 // --- helpers/olt.php ---
 check('olt states list', olt_states() === ['online', 'offline_po', 'offline_los', 'wait_auth', 'offline_unknown']);
 check('olt state labels', olt_state_label('offline_po') === 'Offline · Power' && olt_state_label('offline_los') === 'Offline · LOS' && olt_state_label('wait_auth') === 'Waiting Auth');
-check('olt state colors', olt_state_color('offline_po') === '#7c3aed' && olt_state_color('offline_los') === '#b91c1c' && olt_state_color('wait_auth') === '#d97706');
+check('olt state colors', olt_state_color('offline_po') === '#6b7280' && olt_state_color('offline_los') === '#dc2626' && olt_state_color('wait_auth') === '#d97706');
 check('olt short labels', olt_state_short('offline_po') === 'offline/po' && olt_state_short('offline_los') === 'offline/los' && olt_state_short('wait_auth') === 'wait/auth');
 check('vsol parse working -> online', olt_parse_vsol_state('Working') === 'online');
 check('vsol parse dying gasp -> offline_po', olt_parse_vsol_state('Dying Gasp') === 'offline_po');
@@ -148,8 +148,8 @@ check('sidebar gates Monitoring by permission', strpos($sidebar, "'page' => 'mon
 // --- subscriber live maps link_state integration ---
 $subMap = file_get_contents('C:/laragon/www/NoxRadius/pages/live-maps/index.php');
 check('live maps joins onu_link_status', strpos($subMap, 'LEFT JOIN subscriber_onu so') !== false && strpos($subMap, 'ol.state AS link_state') !== false);
-check('live maps offline_po color', strpos($subMap, "'offline_po'") !== false && strpos($subMap, "'#7c3aed'") !== false);
-check('live maps offline_los color', strpos($subMap, "'offline_los'") !== false && strpos($subMap, "'#b91c1c'") !== false);
+check('live maps offline_po color', strpos($subMap, "'offline_po'") !== false && strpos($subMap, "'#6b7280'") !== false);
+check('live maps offline_los color', strpos($subMap, "'offline_los'") !== false && strpos($subMap, "'#dc2626'") !== false);
 check('live maps counts offline po/los', strpos($subMap, '$offlinePoCount') !== false && strpos($subMap, '$offlineLosCount') !== false);
 check('live maps legend has power', strpos($subMap, 'Offline · Power') !== false);
 check('live maps legend has los', strpos($subMap, 'Offline · LOS') !== false);

@@ -24,8 +24,8 @@ function olt_state_color(string $state): string
 {
     return match ($state) {
         'online' => '#16a34a',
-        'offline_po' => '#7c3aed',
-        'offline_los' => '#b91c1c',
+        'offline_po' => '#6b7280',
+        'offline_los' => '#dc2626',
         'wait_auth' => '#d97706',
         default => '#f97316',
     };
@@ -40,6 +40,28 @@ function olt_state_short(string $state): string
         'wait_auth' => 'wait/auth',
         default => 'offline',
     };
+}
+
+/**
+ * Render an OLT deregist reason as a colored badge: LOS-type reasons (e.g.
+ * "Onu Los") as a red badge, power-type reasons ("Power Off" / Dying Gasp) as a
+ * gray badge, anything else as plain muted text. Empty reasons render an em-dash.
+ */
+function olt_deregist_badge(?string $reason): string
+{
+    $reason = trim((string) $reason);
+    if ($reason === '') {
+        return '<span class="text-muted-c">&mdash;</span>';
+    }
+    $esc = htmlspecialchars($reason);
+    $low = strtolower($reason);
+    if (str_contains($low, 'los')) {
+        return '<span class="badge text-bg-danger">' . $esc . '</span>';
+    }
+    if (str_contains($low, 'power') || str_contains($low, 'dying')) {
+        return '<span class="badge text-bg-secondary">' . $esc . '</span>';
+    }
+    return '<span class="text-muted-c">' . $esc . '</span>';
 }
 
 /**

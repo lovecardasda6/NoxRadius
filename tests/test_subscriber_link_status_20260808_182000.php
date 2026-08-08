@@ -52,8 +52,8 @@ check('olt_state_label power outage', olt_state_label('offline_po') === 'Offline
 check('olt_state_label los', olt_state_label('offline_los') === 'Offline · LOS');
 check('olt_state_label unknown', olt_state_label('offline_unknown') === 'Offline');
 check('olt_state_color online', olt_state_color('online') === '#16a34a');
-check('olt_state_color power outage', olt_state_color('offline_po') === '#7c3aed');
-check('olt_state_color los', olt_state_color('offline_los') === '#b91c1c');
+check('olt_state_color power outage', olt_state_color('offline_po') === '#6b7280');
+check('olt_state_color los', olt_state_color('offline_los') === '#dc2626');
 
 db_query('START TRANSACTION');
 
