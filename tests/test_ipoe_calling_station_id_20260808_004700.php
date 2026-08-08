@@ -53,13 +53,14 @@ $subscriber1 = db_fetch_one('SELECT * FROM subscribers WHERE id = :id', ['id' =>
 $res1 = freeradius_sync_subscriber($subscriber1);
 
 $radcheck1 = db_fetch_all('SELECT * FROM radcheck WHERE username = :u', ['u' => $res1['username']]);
-$hasCsId1 = false;
+$csIdValue1 = null;
 foreach ($radcheck1 as $r) {
     if ($r['attribute'] === 'Calling-Station-Id') {
-        $hasCsId1 = true;
+        $csIdValue1 = $r['value'];
     }
 }
-assertTest(!$hasCsId1, 'Calling-Station-Id is NOT automatically included in radcheck for IPoE when not in plan');
+assertTest($csIdValue1 !== null, 'Calling-Station-Id is automatically included in radcheck for IPoE');
+assertTest($csIdValue1 === 'AA:BB:CC:DD:EE:11', 'Calling-Station-Id defaults to the subscriber MAC when not in plan');
 
 // 2. Create a plan WITH Calling-Station-Id
 $planWithCsId = db_insert('internet_plans', [

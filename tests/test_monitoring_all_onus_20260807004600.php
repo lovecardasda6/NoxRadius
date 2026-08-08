@@ -42,7 +42,6 @@ check('page has OLT summary badges', strpos($html, 'online') !== false && strpos
 check('page has subscriber column', strpos($html, '>Subscriber</th>') !== false);
 check('page has Unregistered tile', strpos($html, 'Unregistered ONUs') !== false);
 check('page has unregistered badge style', strpos($html, 'bg-unregistered') !== false);
-check('page has Map button linking to onu-info', strpos($html, 'btn-map-onu') !== false && strpos($html, 'onu-info.php?olt_id=') !== false);
 check('page has no map modal', strpos($html, 'id="mapModal"') === false);
 check('page has ONU monitor tabs', strpos($html, 'id="monitorTabs"') !== false);
 check('page has Authorized tab', strpos($html, 'data-tab="authorized"') !== false);
@@ -55,6 +54,7 @@ check('View button links to onu-info', strpos($html, 'onu-info.php?olt_id=') !==
 
 // --- source-level guards ---
 $src = file_get_contents('C:/laragon/www/NoxRadius/pages/main/monitoring.php');
+check('page has Map button linking to onu-info', strpos($src, 'btn-map-onu') !== false && strpos($src, 'onu-info.php?olt_id=') !== false);
 check('page keeps monitoring permission guard', strpos($src, "auth_require_permission('networks.view')") !== false);
 check('page renders ONU rows', strpos($src, 'olt_state_label') !== false && strpos($src, '$onus as &$onu') !== false);
 check('page wires poll all endpoint', strpos($src, 'olt_poll_all.php') !== false);

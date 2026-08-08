@@ -176,6 +176,38 @@
         }
       });
     }
+
+    var authChart = document.getElementById("chartAuth");
+    if (authChart && window.NX_AUTH_CHART && window.NX_AUTH_CHART.labels) {
+      var ac = window.NX_AUTH_CHART;
+      new Chart(authChart.getContext("2d"), {
+        type: "bar",
+        data: {
+          labels: ac.labels,
+          datasets: [
+            {
+              label: "Authenticated sessions",
+              data: ac.accepted,
+              backgroundColor: "#16a34a",
+              borderRadius: 4,
+              maxBarThickness: 42
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { position: "top", labels: { usePointStyle: true, boxWidth: 8 } }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "rgba(139,147,167,0.12)" } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
   }
 
   function initOnlineTable() {

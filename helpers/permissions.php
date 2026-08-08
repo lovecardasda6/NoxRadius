@@ -17,6 +17,9 @@ if (!function_exists('permissions_catalog')) {
             'items' => ['items.view', 'items.manage'],
             'users' => ['users.view', 'users.manage'],
             'sms_gateway' => ['sms_gateway.view', 'sms_gateway.manage'],
+            'cron_jobs' => ['cron_jobs.view', 'cron_jobs.manage'],
+            'backups' => ['backups.view', 'backups.manage'],
+            'internal' => ['internal.view', 'internal.manage'],
             'audit' => ['audit.view'],
         ];
     }

@@ -137,6 +137,10 @@ function freeradius_sync_subscriber(array $subscriber): array
 
     if (($subscriber['auth_type'] ?? 'pppoe') === 'ipoe') {
         $checks[] = ['username' => $username, 'attribute' => 'Auth-Type', 'op' => ':=', 'value' => 'Accept'];
+        $mac = strtoupper(str_replace('-', ':', trim((string) ($subscriber['mac_address'] ?? ''))));
+        if ($mac !== '') {
+            $checks[] = ['username' => $username, 'attribute' => 'Calling-Station-Id', 'op' => ':=', 'value' => $mac];
+        }
     } else {
         $checks[] = [
             'username' => $username,

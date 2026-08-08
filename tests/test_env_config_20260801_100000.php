@@ -31,8 +31,8 @@ require_once $root . '/helpers/env.php';
 $config = require $root . '/config/config.php';
 
 check('BASE_URL is defined', defined('BASE_URL'));
-check('BASE_URL value', BASE_URL === '/NoxRadius');
-check('env() reads APP_URL', env('APP_URL') === '/NoxRadius');
+check('BASE_URL value', BASE_URL === 'https://noxradius.test');
+check('env() reads APP_URL', env('APP_URL') === 'https://noxradius.test');
 check('env() reads DB_DATABASE', env('DB_DATABASE') === 'noxradius');
 check('env() falls back to default', env('NONEXISTENT_KEY', 'fallback') === 'fallback');
 check('env() returns null without default', env('NONEXISTENT_KEY') === null);

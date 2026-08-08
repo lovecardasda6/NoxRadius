@@ -33,7 +33,7 @@ if ($s === null) {
 $pageTitle = 'Subscriber Profile';
 $activePage = 'subscribers';
 
-$profileTabs = ['personal', 'network', 'billing', 'monitoring', 'tickets', 'documents', 'inventory', 'audit'];
+$profileTabs = ['personal', 'network', 'billing', 'monitoring', 'auth', 'tickets', 'documents', 'inventory', 'audit'];
 $activeTab = (string) ($_GET['tab'] ?? 'personal');
 if (!in_array($activeTab, $profileTabs, true)) {
     $activeTab = 'personal';
@@ -87,7 +87,9 @@ $onu = db_fetch_one(
             ol.state AS link_state, ol.raw_state AS link_raw, ol.last_change AS link_changed
      FROM subscriber_onu so
      LEFT JOIN olt_devices o ON o.id = so.olt_id
-     LEFT JOIN onu_link_status ol ON ol.olt_id = so.olt_id AND ol.pon_port = so.pon_port AND ol.onu_index = so.onu_index
+     LEFT JOIN onu_link_status ol
+            ON (so.ont_serial IS NOT NULL AND ol.ont_serial = so.ont_serial AND ol.olt_id = so.olt_id)
+            OR (so.ont_serial IS NULL AND ol.olt_id = so.olt_id AND ol.pon_port = so.pon_port AND ol.onu_index = so.onu_index)
      WHERE so.subscriber_id = :id',
     ['id' => $id]
 );
@@ -154,6 +156,15 @@ $logouts = db_fetch_all(
      FROM radacct
      WHERE username = :u AND acctstoptime IS NOT NULL
      ORDER BY acctstoptime DESC',
+    ['u' => $s['pppoe_username']]
+);
+
+$authLog = db_fetch_all(
+    'SELECT id, username, reply, authdate, class
+     FROM radpostauth
+     WHERE username = :u AND deleted_at IS NULL
+     ORDER BY id DESC
+     LIMIT 100',
     ['u' => $s['pppoe_username']]
 );
 
@@ -362,6 +373,9 @@ $row = function (string $label, string $value): string {
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link<?= $activeTab === 'monitoring' ? ' active' : '' ?>" id="tab-monitoring" data-bs-toggle="tab" data-bs-target="#pane-monitoring" type="button" role="tab">Monitoring</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link<?= $activeTab === 'auth' ? ' active' : '' ?>" id="tab-auth" data-bs-toggle="tab" data-bs-target="#pane-auth" type="button" role="tab">Authentication Log</button>
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link<?= $activeTab === 'tickets' ? ' active' : '' ?>" id="tab-tickets" data-bs-toggle="tab" data-bs-target="#pane-tickets" type="button" role="tab">Tickets</button>
@@ -741,6 +755,53 @@ $row = function (string $label, string $value): string {
                 <div class="card mb-4">
                     <div class="card-header"><i class="bi bi-activity"></i> Monitoring</div>
                     <div class="card-body text-muted-c">No data yet.</div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade<?= $activeTab === 'auth' ? ' show active' : '' ?>" id="pane-auth" role="tabpanel" tabindex="0">
+                <div class="card mb-4">
+                    <div class="card-header d-flex align-items-center justify-content-between">
+                        <span><i class="bi bi-shield-check me-1"></i> Authentication Log</span>
+                        <span class="text-muted-c small">RADIUS post-auth attempts for <code><?= htmlspecialchars($s['pppoe_username']) ?></code></span>
+                    </div>
+                    <?php if (count($authLog) === 0): ?>
+                        <div class="card-body text-muted-c">No authentication attempts recorded for this subscriber yet.</div>
+                    <?php else: ?>
+                        <div class="card-body p-4">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:50px;">#</th>
+                                            <th>Date &amp; Time</th>
+                                            <th>Username</th>
+                                            <th>Result</th>
+                                            <th>Class</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($authLog as $i => $auth): ?>
+                                            <?php
+                                            $authDate = preg_replace('/\.\d+$/', '', (string) $auth['authdate']);
+                                            $authTs = strtotime($authDate);
+                                            $authDateStr = $authTs !== false ? date('d/m/Y H:i:s', $authTs) : $h($auth['authdate']);
+                                            $isAccept = str_contains((string) $auth['reply'], 'Accept');
+                                            ?>
+                                            <tr>
+                                                <td><?= $i + 1 ?></td>
+                                                <td><?= $authDateStr ?></td>
+                                                <td><?= htmlspecialchars($auth['username']) ?></td>
+                                                <td>
+                                                    <span class="badge bg-<?= $isAccept ? 'success' : 'danger' ?>"><?= htmlspecialchars($auth['reply']) ?></span>
+                                                </td>
+                                                <td><?= $auth['class'] !== null && $auth['class'] !== '' ? htmlspecialchars($auth['class']) : '—' ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
 

@@ -17,8 +17,9 @@ csrf_require();
 $oltId = (int) ($_POST['olt_id'] ?? 0);
 $ponPort = (int) ($_POST['pon_port'] ?? 0);
 $onuIndex = (int) ($_POST['onu_index'] ?? 0);
+$ontSerial = trim((string) ($_POST['ont_serial'] ?? ''));
 
-if ($oltId <= 0 || $ponPort <= 0 || $onuIndex <= 0) {
+if ($oltId <= 0 || ($ontSerial === '' && ($ponPort <= 0 || $onuIndex <= 0))) {
     json_response(false, 'Invalid OLT / PON / ONU reference.');
 }
 
@@ -32,11 +33,22 @@ try {
     if (!method_exists($driver, 'fetchOnuInfo')) {
         json_response(false, 'Live ONU detail is not supported for this OLT protocol.');
     }
+
+    if ($ontSerial !== '') {
+        $live = olt_resolve_live_onu_by_serial($olt, $ontSerial);
+        if ($live === null) {
+            json_response(false, 'ONU serial not found on the OLT. The ONU may be offline or was removed from the device.');
+        }
+        $ponPort = (int) $live['pon_port'];
+        $onuIndex = (int) $live['onu_index'];
+    }
+
     $result = $driver->fetchOnuInfo($ponPort, $onuIndex);
     json_response(true, 'ONU detail fetched.', [
         'olt_id' => $oltId,
         'pon_port' => $ponPort,
         'onu_index' => $onuIndex,
+        'ont_serial' => $ontSerial,
         'time_stamp' => $result['time_stamp'],
         'optical_info' => $result['optical_info'],
         'time_stamp_raw' => $result['time_stamp_raw'],

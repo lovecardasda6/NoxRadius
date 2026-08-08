@@ -64,6 +64,13 @@ function olt_parse_vsol_state(string $raw): string
 
 /**
  * Insert or update the latest per-ONU link status row. Only bumps last_change when the state changes.
+ *
+ * ONU identity is the ONT serial — it is fixed on the device — while the PON
+ * port / ONU index can change dynamically on VSOL when an ONU is deleted from
+ * the OLT and re-added. To keep the table consistent (one row per serial, at
+ * its CURRENT index) the upsert relocates a serial that reappears at a new
+ * slot: the stale row at the old index is removed, and any row now occupying
+ * the target slot (a displaced ONU) is replaced by the polled one.
  */
 function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
 {
@@ -74,7 +81,7 @@ function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
     if (!in_array($state, olt_states(), true)) {
         $state = 'offline_unknown';
     }
-    $serial = ($row['ont_serial'] ?? '') === '' ? null : trim((string) $row['ont_serial']);
+    $serial = ($row['ont_serial'] ?? '') === '' ? null : strtoupper(trim((string) $row['ont_serial']));
     $raw = ($row['raw_state'] ?? '') === '' ? null : trim((string) $row['raw_state']);
     $regist = ($row['last_regist_at'] ?? '') === '' ? null : trim((string) $row['last_regist_at']);
     $deregist = ($row['last_deregist_at'] ?? '') === '' ? null : trim((string) $row['last_deregist_at']);
@@ -85,9 +92,27 @@ function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
     $now = date('Y-m-d H:i:s');
 
     $existing = db_fetch_one(
-        'SELECT id, state FROM onu_link_status WHERE olt_id = :olt AND pon_port = :pon AND onu_index = :onu',
+        'SELECT id, state, ont_serial FROM onu_link_status WHERE olt_id = :olt AND pon_port = :pon AND onu_index = :onu',
         ['olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex]
     );
+
+    if ($serial !== null) {
+        $serialRow = db_fetch_one(
+            'SELECT id, pon_port, onu_index FROM onu_link_status WHERE olt_id = :olt AND ont_serial = :serial',
+            ['olt' => $oltId, 'serial' => $serial]
+        );
+
+        if (
+            $serialRow !== null
+            && ((int) $serialRow['pon_port'] !== $ponPort || (int) $serialRow['onu_index'] !== $onuIndex)
+        ) {
+            db_delete('onu_link_status', 'id = :id', ['id' => (int) $serialRow['id']]);
+            if ($existing !== null) {
+                db_delete('onu_link_status', 'id = :id', ['id' => (int) $existing['id']]);
+            }
+            $existing = null;
+        }
+    }
 
     if ($existing === null) {
         db_insert('onu_link_status', [
@@ -127,6 +152,50 @@ function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
         $data['last_change'] = $now;
     }
     db_update('onu_link_status', $data, 'id = :id', ['id' => (int) $existing['id']]);
+}
+
+/**
+ * Resolve the latest stored link-status row for an ONU by its ONT serial
+ * (case-insensitive, the serial is fixed on the device while the PON port /
+ * ONU index can change dynamically). Returns null when the serial is unknown.
+ */
+function olt_link_status_by_serial(int $oltId, string $serial): ?array
+{
+    $serial = trim($serial);
+    if ($serial === '') {
+        return null;
+    }
+    return db_fetch_one(
+        'SELECT * FROM onu_link_status WHERE olt_id = :olt AND ont_serial = :serial ORDER BY id DESC LIMIT 1',
+        ['olt' => $oltId, 'serial' => strtoupper($serial)]
+    );
+}
+
+/**
+ * Resolve an ONU's CURRENT slot by polling the OLT and matching the ONT serial
+ * against the live ONU list. The PON port / ONU index reported back is the one
+ * the ONU has right now, so the caller can then fetch optical status at that
+ * exact index. Returns null when the serial is not present on the OLT (the ONU
+ * may be offline or was deleted from the device).
+ */
+function olt_resolve_live_onu_by_serial(array $olt, string $serial, ?object $driver = null): ?array
+{
+    $serial = trim($serial);
+    if ($serial === '') {
+        return null;
+    }
+    try {
+        $rows = $driver !== null ? $driver->poll() : olt_driver($olt)->poll();
+    } catch (\Throwable $e) {
+        return null;
+    }
+    foreach ($rows as $row) {
+        $rowSerial = trim((string) ($row['ont_serial'] ?? ''));
+        if ($rowSerial !== '' && strcasecmp($rowSerial, $serial) === 0) {
+            return $row;
+        }
+    }
+    return null;
 }
 
 /**

@@ -2,10 +2,25 @@
 
 $activePage = $activePage ?? '';
 
+$losBadgeCount = 0;
+if (auth_can('networks.view')) {
+    $losCountRow = db_fetch_one(
+        'SELECT COUNT(DISTINCT s.id) AS c
+         FROM onu_link_status ol
+         JOIN subscriber_onu so
+                ON (ol.ont_serial IS NOT NULL AND so.ont_serial = ol.ont_serial)
+                OR (ol.ont_serial IS NULL AND so.olt_id = ol.olt_id AND so.pon_port = ol.pon_port AND so.onu_index = ol.onu_index)
+         JOIN subscribers s ON s.id = so.subscriber_id AND s.deleted_at IS NULL
+         WHERE ol.state IN ("offline_los", "offline_po", "offline_unknown")
+           AND (ol.state = "offline_los" OR LOWER(COALESCE(ol.last_deregist_reason, "")) LIKE "%los%")'
+    );
+    $losBadgeCount = (int) ($losCountRow['c'] ?? 0);
+}
+
 $sidebarNav = [
     ['page' => 'dashboard', 'label' => 'Dashboard', 'href' => BASE_URL . '/dashboard.php', 'icon' => 'bi bi-grid-1x2-fill', 'permission' => null],
     ['section' => 'Main', 'icon' => 'bi bi-house-fill', 'items' => [
-        ['page' => 'internal', 'label' => 'Internal', 'href' => BASE_URL . '/pages/main/internal.php', 'icon' => 'bi bi-diagram-2'],
+        ['page' => 'internal', 'label' => 'Internal', 'href' => BASE_URL . '/pages/main/internal.php', 'icon' => 'bi bi-diagram-2', 'permission' => 'internal.view'],
         ['page' => 'monitoring', 'label' => 'Monitoring', 'href' => BASE_URL . '/pages/main/monitoring.php', 'icon' => 'bi bi-activity', 'permission' => 'networks.view'],
     ]],
     ['section' => 'Masterfile', 'icon' => 'bi bi-collection-fill', 'items' => [
@@ -39,6 +54,8 @@ $sidebarNav = [
     ]],
     ['section' => 'System', 'icon' => 'bi bi-gear-fill', 'items' => [
         ['page' => 'sms-gateway', 'label' => 'SMS Gateway', 'href' => BASE_URL . '/pages/sms-gateway/index.php', 'icon' => 'bi bi-chat-dots', 'permission' => 'sms_gateway.view'],
+        ['page' => 'cron-jobs', 'label' => 'CRON Job', 'href' => BASE_URL . '/pages/cron-jobs/index.php', 'icon' => 'bi bi-clock', 'permission' => 'cron_jobs.view'],
+        ['page' => 'database-backup', 'label' => 'Database Backup', 'href' => BASE_URL . '/pages/database-backup/index.php', 'icon' => 'bi bi-database-down', 'permission' => 'backups.view'],
         ['page' => 'branches', 'label' => 'Branch', 'href' => BASE_URL . '/pages/branches/index.php', 'icon' => 'bi bi-building', 'permission' => 'branches.view'],
         ['page' => 'departments', 'label' => 'Department', 'href' => BASE_URL . '/pages/departments/index.php', 'icon' => 'bi bi-diagram-3', 'permission' => null],
         ['page' => 'employees', 'label' => 'Employee', 'href' => BASE_URL . '/pages/employees/index.php', 'icon' => 'bi bi-person-badge', 'permission' => 'employees.view'],
@@ -83,6 +100,9 @@ $sidebarNav = [
                             <a class="nav-link<?= $activePage === $child['page'] ? ' active' : '' ?>" href="<?= htmlspecialchars($child['href']) ?>">
                                 <i class="<?= htmlspecialchars($child['icon']) ?>"></i>
                                 <span><?= htmlspecialchars($child['label']) ?></span>
+                                <?php if ($child['page'] === 'los-subscribers' && $losBadgeCount > 0): ?>
+                                    <span class="nav-item-badge"><?= $losBadgeCount ?></span>
+                                <?php endif; ?>
                             </a>
                         <?php endforeach; ?>
                     </div>

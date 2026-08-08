@@ -265,7 +265,7 @@ $activePage = 'monitoring';
                                         <?php if ($onu['subscriber_id'] !== null): ?>
                                             <td>
                                                 <a class="btn btn-sm btn-outline-secondary btn-view-onu"
-                                                   href="../../pages/networks/onu-info.php?olt_id=<?= (int) $olt['id'] ?>&pon_port=<?= (int) $onu['pon_port'] ?>&onu_index=<?= (int) $onu['onu_index'] ?>">
+                                                   href="../../pages/networks/onu-info.php?olt_id=<?= (int) $olt['id'] ?>&pon_port=<?= (int) $onu['pon_port'] ?>&onu_index=<?= (int) $onu['onu_index'] ?><?= ($onu['ont_serial'] ?? '') !== '' ? '&ont_serial=' . rawurlencode((string) $onu['ont_serial']) : '' ?>">
                                                     <i class="bi bi-eye"></i> View
                                                 </a>
                                             </td>
@@ -273,7 +273,7 @@ $activePage = 'monitoring';
                                             <td>
                                                 <?php if ($canTag): ?>
                                                     <a class="btn btn-sm btn-outline-primary btn-map-onu"
-                                                       href="../../pages/networks/onu-info.php?olt_id=<?= (int) $olt['id'] ?>&pon_port=<?= (int) $onu['pon_port'] ?>&onu_index=<?= (int) $onu['onu_index'] ?>"
+                                                       href="../../pages/networks/onu-info.php?olt_id=<?= (int) $olt['id'] ?>&pon_port=<?= (int) $onu['pon_port'] ?>&onu_index=<?= (int) $onu['onu_index'] ?><?= ($onu['ont_serial'] ?? '') !== '' ? '&ont_serial=' . rawurlencode((string) $onu['ont_serial']) : '' ?>"
                                                        title="Open ONU details to map a subscriber">
                                                         <i class="bi bi-person-plus"></i> Map
                                                     </a>
@@ -410,8 +410,10 @@ $activePage = 'monitoring';
             var oltId = $(this).data("olt-id");
             var ponPort = $(this).data("pon-port");
             var onuIndex = $(this).data("onu-index");
+            var ontSerial = $(this).data("ont-serial") || "";
             if (oltId && ponPort && onuIndex) {
-                window.location.href = "../../pages/networks/onu-info.php?olt_id=" + oltId + "&pon_port=" + ponPort + "&onu_index=" + onuIndex;
+                var serialQ = ontSerial ? "&ont_serial=" + encodeURIComponent(ontSerial) : "";
+                window.location.href = "../../pages/networks/onu-info.php?olt_id=" + oltId + "&pon_port=" + ponPort + "&onu_index=" + onuIndex + serialQ;
             }
         });
     });

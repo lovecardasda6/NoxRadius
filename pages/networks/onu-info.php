@@ -21,24 +21,42 @@ $canTag = auth_can('subscribers.manage');
 $oltId = (int) ($_GET['olt_id'] ?? 0);
 $ponPort = (int) ($_GET['pon_port'] ?? 0);
 $onuIndex = (int) ($_GET['onu_index'] ?? 0);
+$ontSerial = trim((string) ($_GET['ont_serial'] ?? ''));
 
-if ($oltId <= 0 || $ponPort <= 0 || $onuIndex <= 0) {
+if ($oltId <= 0 || ($ontSerial === '' && ($ponPort <= 0 || $onuIndex <= 0))) {
     http_response_code(400);
     exit('Invalid OLT / PON / ONU reference.');
 }
 
-$onu = db_fetch_one(
-    'SELECT ol.*, o.model AS olt_model, o.management_ip AS olt_ip, o.note AS olt_note, o.board_index AS olt_board
-     FROM onu_link_status ol
-     JOIN olt_devices o ON o.id = ol.olt_id
-     WHERE ol.olt_id = :olt AND ol.pon_port = :pon AND ol.onu_index = :onu',
-    ['olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex]
-);
+if ($ontSerial !== '') {
+    $onu = db_fetch_one(
+        'SELECT ol.*, o.model AS olt_model, o.management_ip AS olt_ip, o.note AS olt_note, o.board_index AS olt_board
+         FROM onu_link_status ol
+         JOIN olt_devices o ON o.id = ol.olt_id
+         WHERE ol.olt_id = :olt AND ol.ont_serial = :serial
+         ORDER BY ol.id DESC LIMIT 1',
+        ['olt' => $oltId, 'serial' => strtoupper($ontSerial)]
+    );
+} else {
+    $onu = db_fetch_one(
+        'SELECT ol.*, o.model AS olt_model, o.management_ip AS olt_ip, o.note AS olt_note, o.board_index AS olt_board
+         FROM onu_link_status ol
+         JOIN olt_devices o ON o.id = ol.olt_id
+         WHERE ol.olt_id = :olt AND ol.pon_port = :pon AND ol.onu_index = :onu',
+        ['olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex]
+    );
+}
 
 if ($onu === null) {
     http_response_code(404);
-    exit('ONU not found for this OLT / PON / ONU.');
+    exit('ONU not found on this OLT. It may have been removed from the device; re-poll to refresh the ONU list.');
 }
+
+// Resolve to the ONU's CURRENT slot: the PON port / ONU index can change when
+// an ONU is deleted from the OLT and re-added, but the serial is fixed.
+$ponPort = (int) $onu['pon_port'];
+$onuIndex = (int) $onu['onu_index'];
+$ontSerial = (string) ($onu['ont_serial'] ?? '');
 
 $mapping = db_fetch_one(
     'SELECT so.*, s.first_name, s.middle_name, s.last_name, s.suffix, s.phone, s.status,
@@ -49,9 +67,12 @@ $mapping = db_fetch_one(
      LEFT JOIN zones z ON z.id = s.zone_id AND z.deleted_at IS NULL
      LEFT JOIN internet_plans p ON p.id = s.plan_id
      LEFT JOIN nodes n ON n.id = s.node_id
-     WHERE so.olt_id = :olt AND so.pon_port = :pon AND so.onu_index = :onu
-        OR (so.ont_serial IS NOT NULL AND :serial IS NOT NULL AND so.ont_serial = :serial)',
-    ['olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex, 'serial' => $onu['ont_serial']]
+     WHERE so.olt_id = :olt
+       AND ((:serial IS NOT NULL AND so.ont_serial = :serial)
+            OR (so.pon_port = :pon AND so.onu_index = :onu))
+     ORDER BY (:serial IS NOT NULL AND so.ont_serial = :serial) DESC
+     LIMIT 1',
+    ['olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex, 'serial' => $ontSerial]
 );
 
 $config = onu_get_config($oltId, $ponPort, $onuIndex);
@@ -567,6 +588,7 @@ $activePage = 'monitoring';
     window.NX_OLT_ID = <?= (int) $oltId ?>;
     window.NX_PON_PORT = <?= (int) $ponPort ?>;
     window.NX_ONU_INDEX = <?= (int) $onuIndex ?>;
+    window.NX_ONU_SERIAL = <?= json_encode($ontSerial) ?>;
     window.NX_CAN_MANAGE = <?= $canManage ? 'true' : 'false' ?>;
     window.NX_CAN_TAG = <?= $canTag ? 'true' : 'false' ?>;
     window.BASE_URL = <?= json_encode(BASE_URL) ?>;
@@ -898,10 +920,11 @@ $activePage = 'monitoring';
         }
 
         function loadLiveOltInfo() {
+            var serialQ = window.NX_ONU_SERIAL ? window.NX_ONU_SERIAL : "";
             $.ajax({
                 url: "../../ajax/networks/onu_live_fetch.php",
                 method: "POST",
-                data: { csrf_token: window.NX_CSRF, olt_id: NX_OLT_ID, pon_port: NX_PON_PORT, onu_index: NX_ONU_INDEX },
+                data: { csrf_token: window.NX_CSRF, olt_id: NX_OLT_ID, pon_port: NX_PON_PORT, onu_index: NX_ONU_INDEX, ont_serial: serialQ },
                 dataType: "json"
             })
                 .done(function (res) {

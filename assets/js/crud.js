@@ -13,10 +13,10 @@
       .replace(/'/g, "&#039;");
   };
 
-  CRUD.initTable = function (selector) {
+  CRUD.initTable = function (selector, extraOptions) {
     if (typeof $.fn.DataTable === "undefined") return null;
 
-    return $(selector).DataTable({
+    var defaults = {
       pageLength: 10,
       lengthChange: true,
       order: [[1, "asc"]],
@@ -30,13 +30,16 @@
       columnDefs: [{ orderable: false, targets: [0] }],
       drawCallback: function () {
         var api = this.api();
+        if (api.rows({ filter: "applied" }).count() === 0) return;
         api.column(0, { order: "index" })
           .nodes()
           .each(function (cell, i) {
             cell.innerHTML = api.page.info().start + i + 1;
           });
       }
-    });
+    };
+
+    return $(selector).DataTable($.extend(true, {}, defaults, extraOptions || {}));
   };
 
   CRUD.toast = function (icon, title) {
@@ -726,6 +729,366 @@
     });
   };
 
+  CRUD.initCronJobs = function () {
+    CRUD.initTable("#cronJobsTable");
+    CRUD.initTable("#cronRunsTable");
+    CRUD.initTable("#pingTargetsTable");
+
+    $(".btn-run-cron").off("click").on("click", function () {
+      var btn = $(this);
+      var key = btn.data("key");
+      var name = btn.data("name");
+      if (btn.prop("disabled")) return;
+      btn.prop("disabled", true);
+
+      $.ajax({
+        url: "../../ajax/cron-jobs/run.php",
+        method: "POST",
+        data: { script_key: key, csrf_token: global.NX_CSRF },
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Cron job ran successfully!");
+            setTimeout(function () { location.reload(); }, 900);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to run cron job.");
+            btn.prop("disabled", false);
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to run cron job.");
+          btn.prop("disabled", false);
+        });
+    });
+
+    $(".btn-run-view").off("click").on("click", function () {
+      $("#cronRunScript").text($(this).data("script") || "—");
+
+      var status = $(this).data("status");
+      var statusEl = $("#cronRunStatus");
+      statusEl.empty();
+      var badge = $('<span class="badge"></span>');
+      badge.addClass(status === "success" ? "bg-success" : "bg-danger").text(status || "—");
+      statusEl.append(badge);
+
+      var duration = $(this).data("duration");
+      $("#cronRunDuration").text(duration ? duration + " ms" : "—");
+      $("#cronRunOutput").text($(this).data("output") || "— no output —");
+      $("#cronRunError").text($(this).data("error") || "— no error —");
+      $("#cronRunModal").modal("show");
+    });
+
+    $("#addCronJobBtn").off("click").on("click", function () {
+      $("#cronJobModalTitle").text("Add Cron Job");
+      $("#cronJobForm")[0].reset();
+      $("#cronJobId").val("");
+      $("#is_active").prop("checked", true);
+    });
+
+    $(".btn-edit-cron").off("click").on("click", function () {
+      var btn = $(this);
+      $("#cronJobModalTitle").text("Edit Cron Job");
+      $("#cronJobId").val(btn.data("id"));
+      $("#job_name").val(btn.data("name"));
+      $("#command").val(btn.data("command"));
+      $("#schedule").val(btn.data("schedule"));
+      $("#description").val(btn.data("description"));
+      $("#is_active").prop("checked", String(btn.data("active")) === "1");
+      $("#cronJobModal").modal("show");
+    });
+
+    $("#cronJobForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      crudPost("../../ajax/cron-jobs/save.php", $(this).serialize(), "Cron job saved!", "Failed to save cron job.");
+    });
+
+    $(".btn-delete-cron").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("name");
+      CRUD.confirmDelete("Delete cron job \"" + name + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/cron-jobs/delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "Cron job deleted!", "Failed to delete cron job.");
+      });
+    });
+
+    $("#addPingTargetBtn").off("click").on("click", function () {
+      $("#pingTargetModalTitle").text("Add Device");
+      $("#pingTargetForm")[0].reset();
+      $("#pingTargetId").val("");
+      $("#packet_count").val(10);
+      $("#interval_seconds").val(20);
+      $("#ping_is_active").prop("checked", true);
+    });
+
+    $(".btn-edit-ping").off("click").on("click", function () {
+      var btn = $(this);
+      $("#pingTargetModalTitle").text("Edit Device");
+      $("#pingTargetId").val(btn.data("id"));
+      $("#ping_name").val(btn.data("name"));
+      $("#ping_target").val(btn.data("target"));
+      $("#packet_count").val(btn.data("packets"));
+      $("#interval_seconds").val(btn.data("interval"));
+      $("#timeout_action").val(btn.data("timeout"));
+      $("#success_action").val(btn.data("success"));
+      $("#ping_is_active").prop("checked", String(btn.data("active")) === "1");
+      $("#pingTargetModal").modal("show");
+    });
+
+    $("#pingTargetForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var btn = $("#pingTargetSaveBtn");
+      if (btn.length) {
+        btn.prop("disabled", true);
+      }
+      $.ajax({
+        url: "../../ajax/cron-jobs/ping_save.php",
+        method: "POST",
+        data: $(this).serialize(),
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Ping target saved!");
+            setTimeout(function () { location.reload(); }, 700);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to save ping target.");
+            if (btn.length) {
+              btn.prop("disabled", false);
+            }
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to save ping target.");
+          if (btn.length) {
+            btn.prop("disabled", false);
+          }
+        });
+    });
+
+    $(".btn-delete-ping").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("name");
+      CRUD.confirmDelete("Delete ping target \"" + name + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/cron-jobs/ping_delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "Ping target deleted!", "Failed to delete ping target.");
+      });
+    });
+
+    $(".btn-ping-check").off("click").on("click", function () {
+      var btn = $(this);
+      var id = btn.data("id");
+      var name = btn.data("name");
+      if (btn.prop("disabled")) return;
+      btn.prop("disabled", true);
+
+      Swal.fire({
+        title: "Checking " + name + "...",
+        text: "Pinging the device now.",
+        allowOutsideClick: false,
+        didOpen: function () {
+          Swal.showLoading();
+        }
+      });
+
+      $.ajax({
+        url: "../../ajax/cron-jobs/ping_check.php",
+        method: "POST",
+        data: { id: id, csrf_token: global.NX_CSRF },
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            Swal.close();
+            Swal.fire({ icon: "success", title: "Online", text: res.message || "Device is online." });
+          } else {
+            Swal.close();
+            Swal.fire({ icon: "error", title: "Offline", text: (res && res.message) || "Device is offline." });
+          }
+          setTimeout(function () { location.reload(); }, 1200);
+        })
+        .fail(function () {
+          Swal.close();
+          CRUD.toast("error", "Failed to check the device.");
+          btn.prop("disabled", false);
+        });
+    });
+  };
+
+  CRUD.initOnuAlert = function () {
+    CRUD.initTable("#onuAlertsTable", { language: { emptyTable: "No OLT ONU alerts recorded yet." } });
+
+    $("#onuAlertConfigForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var btn = $("#onuAlertConfigSaveBtn");
+      if (btn.length) {
+        btn.prop("disabled", true);
+      }
+      $.ajax({
+        url: "../../ajax/cron-jobs/onu_alert_config_save.php",
+        method: "POST",
+        data: $(this).serialize(),
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Configuration saved!");
+            setTimeout(function () { location.reload(); }, 700);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to save configuration.");
+            if (btn.length) {
+              btn.prop("disabled", false);
+            }
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to save configuration.");
+          if (btn.length) {
+            btn.prop("disabled", false);
+          }
+        });
+    });
+
+    $(".btn-alert-detail").off("click").on("click", function () {
+      Swal.fire({
+        title: "Alert Message",
+        text: $(this).data("message") || "—",
+        icon: "info",
+        confirmButtonText: "OK"
+      });
+    });
+
+    $(".btn-alert-resolve").off("click").on("click", function () {
+      var btn = $(this);
+      var id = btn.data("id");
+      Swal.fire({
+        title: "Resolve alert #" + id + "?",
+        text: "Mark this ONU alert as resolved.",
+        icon: "question",
+        input: "text",
+        inputPlaceholder: "Optional resolution note",
+        showCancelButton: true,
+        confirmButtonText: "Resolve",
+        cancelButtonText: "Cancel"
+      }).then(function (result) {
+        if (!result.isConfirmed) return;
+        $.ajax({
+          url: "../../ajax/cron-jobs/onu_alert_resolve.php",
+          method: "POST",
+          data: { id: id, reason: result.value || "", csrf_token: global.NX_CSRF },
+          dataType: "json"
+        })
+          .done(function (res) {
+            if (res && res.success) {
+              CRUD.toast("success", res.message || "Alert resolved!");
+              setTimeout(function () { location.reload(); }, 700);
+            } else {
+              CRUD.toast("error", (res && res.message) || "Failed to resolve alert.");
+            }
+          })
+          .fail(function () {
+            CRUD.toast("error", "Failed to resolve alert.");
+          });
+      });
+    });
+  };
+
+  CRUD.initInternal = function () {
+    CRUD.initTable("#ipConfigsTable");
+
+    function resetIpConfigForm() {
+      $("#ipConfigForm")[0].reset();
+      $("#ipConfigId").val("");
+    }
+
+    $("#addIpConfigBtn").off("click").on("click", function () {
+      resetIpConfigForm();
+      $("#ipConfigModalTitle").text("Add IP Configuration");
+      $("#ipConfigSaveBtn").text("Save IP Configuration");
+    });
+
+    $(".btn-edit-ip").off("click").on("click", function () {
+      var btn = $(this);
+      resetIpConfigForm();
+      $("#ipConfigModalTitle").text("Edit IP Configuration");
+      $("#ipConfigSaveBtn").text("Update IP Configuration");
+      $("#ipConfigId").val(btn.data("id"));
+      $("#cidr").val(btn.data("cidr"));
+      $("#ipRangeFrom").val(btn.data("from") || "");
+      $("#ipRangeTo").val(btn.data("to") || "");
+      $("#ip_notes").val(btn.data("notes"));
+      $("#ipConfigModal").modal("show");
+    });
+
+    $("#ipConfigForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      crudPost("../../ajax/internal/ip_config_save.php", $(this).serialize(), "IP configuration saved!", "Failed to save IP configuration.");
+    });
+
+    $(".btn-delete-ip").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var cidr = $(this).data("cidr");
+      CRUD.confirmDelete("Delete IP configuration \"" + cidr + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/internal/ip_config_delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "IP configuration deleted!", "Failed to delete IP configuration.");
+      });
+    });
+
+    var editId = new URLSearchParams(window.location.search).get("edit");
+    if (editId) {
+      var $editBtn = $('.btn-edit-ip[data-id="' + parseInt(editId, 10) + '"]');
+      if ($editBtn.length) {
+        $editBtn.trigger("click");
+      }
+    }
+  };
+
+  CRUD.initInternalNotes = function () {
+    function resetNoteForm() {
+      $("#ipConfigNoteForm")[0].reset();
+      $("#ipConfigNoteId").val("");
+    }
+
+    $("#addIpConfigNoteBtn").off("click").on("click", function () {
+      resetNoteForm();
+      $("#ipConfigNoteModalTitle").text("Add Note");
+      $("#ipConfigNoteSaveBtn").text("Save Note");
+    });
+
+    $(".btn-note-edit").off("click").on("click", function () {
+      var btn = $(this);
+      resetNoteForm();
+      $("#ipConfigNoteModalTitle").text("Edit Note");
+      $("#ipConfigNoteSaveBtn").text("Update Note");
+      $("#ipConfigNoteId").val(btn.data("id"));
+      $("#ipConfigNoteCidr").val(btn.data("cidr"));
+      $("#ipConfigNoteFrom").val(btn.data("from") || "");
+      $("#ipConfigNoteTo").val(btn.data("to") || "");
+      $("#ipConfigNoteNotes").val(btn.data("notes") || "");
+      $("#ipConfigNoteModal").modal("show");
+    });
+
+    $("#ipConfigNoteForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      crudPost("../../ajax/internal/ip_config_note_save.php", $(this).serialize(), "Note saved!", "Failed to save note.");
+    });
+
+    $(".btn-note-delete").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var cidr = $(this).data("cidr");
+      CRUD.confirmDelete("Delete note \"" + cidr + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/internal/ip_config_note_delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "Note deleted!", "Failed to delete note.");
+      });
+    });
+
+    $(".btn-note-move").off("click").on("click", function () {
+      var btn = $(this);
+      if (btn.is(":disabled")) return;
+      crudPost("../../ajax/internal/ip_config_note_move.php", { id: btn.data("id"), direction: btn.data("direction"), csrf_token: global.NX_CSRF }, "Note re-ordered!", "Failed to re-order note.");
+    });
+  };
+
   CRUD.initSubscribers = function () {
     CRUD.initTable("#subscribersTable");
   };
@@ -1076,6 +1439,55 @@
             btn.prop("disabled", false);
           }
         });
+    });
+  };
+
+  CRUD.initDbBackup = function () {
+    CRUD.initTable("#dbBackupsTable", { language: { emptyTable: "No database backups recorded yet. Click \"Backup Now\" to create the first snapshot." } });
+
+    $("#backupNowBtn").off("click").on("click", function () {
+      $("#backup_notes").val("");
+    });
+
+    $("#dbBackupForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var btn = $("#dbBackupCreateBtn");
+      if (btn.length) {
+        btn.prop("disabled", true);
+      }
+      $.ajax({
+        url: "../../ajax/database-backup/create.php",
+        method: "POST",
+        data: $(this).serialize(),
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Database backup created!");
+            $("#dbBackupModal").modal("hide");
+            setTimeout(function () { location.reload(); }, 900);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to create backup.");
+            if (btn.length) {
+              btn.prop("disabled", false);
+            }
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to create backup.");
+          if (btn.length) {
+            btn.prop("disabled", false);
+          }
+        });
+    });
+
+    $(".btn-backup-delete").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("name");
+      CRUD.confirm("Delete backup \"" + name + "\"? The file will be removed from storage.", function (ok) {
+        if (!ok) return;
+        crudPost("../../ajax/database-backup/delete.php", { id: id, csrf_token: global.NX_CSRF }, "Backup deleted!", "Failed to delete backup.");
+      });
     });
   };
 

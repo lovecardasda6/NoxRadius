@@ -71,9 +71,7 @@ check('sidebar filters by permission', strpos($side, 'auth_can(') !== false);
 check('sidebar renders groups', strpos($side, 'nav-group') !== false);
 
 $placeholders = [
-    'pages/main/internal.php' => 'internal',
     'pages/masterfile/index.php' => 'masterfile',
-    'pages/items/index.php' => 'items-services',
     'pages/suppliers/index.php' => 'supplier',
     'pages/networks/ip-pool.php' => 'ip-pool',
     'pages/networks/topology-tree.php' => 'topology-tree',
@@ -90,6 +88,16 @@ foreach ($placeholders as $file => $pageKey) {
     $content = file_get_contents($path);
     check("placeholder activePage correct: $file", $content !== false && strpos($content, "'$pageKey'") !== false);
     check("placeholder uses shared template: $file", $content !== false && strpos($content, 'templates/placeholder.php') !== false);
+}
+
+$builtPages = [
+    'pages/main/internal.php' => 'internal',
+    'pages/items/index.php' => 'items-services',
+];
+foreach ($builtPages as $file => $pageKey) {
+    $content = file_get_contents($root . '/' . $file);
+    check("$file is a real page", $content !== false && strpos($content, 'templates/placeholder.php') === false);
+    check("$file activePage correct", $content !== false && strpos($content, "'$pageKey'") !== false);
 }
 
 $ticketsFiles = [

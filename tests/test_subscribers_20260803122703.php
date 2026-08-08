@@ -209,6 +209,12 @@ check('view redirects when missing', strpos($view, 'Location: index.php') !== fa
 check('view shows profile sections', strpos($view, 'Primary Details') !== false && strpos($view, 'Network / Radius') !== false);
 check('view has account id padding', strpos($view, '$accountId') !== false && strpos($view, '100000') !== false);
 check('view has profile tabs', strpos($view, 'Personal Info') !== false && strpos($view, 'Audit Timeline') !== false && strpos($view, 'Billing') !== false);
+check('view has auth log tab', strpos($view, 'id="tab-auth"') !== false && strpos($view, 'Authentication Log') !== false);
+check('view auth log pane exists', strpos($view, 'id="pane-auth"') !== false);
+check('view auth log queries radpostauth', strpos($view, 'FROM radpostauth') !== false && strpos($view, "username = :u AND deleted_at IS NULL") !== false);
+check('view auth log filters by pppoe username', strpos($view, "\$s['pppoe_username']") !== false);
+check('view auth log shows reply badge', strpos($view, 'Access-Accept') !== false || strpos($view, "str_contains((string) \$auth['reply']") !== false);
+check('view auth log strips microseconds', strpos($view, 'preg_replace') !== false && strpos($view, "(string) \$auth['authdate']") !== false);
 check('view shows expiration N/A', strpos($view, 'N/A') !== false);
 check('view has audit timeline query', strpos($view, 'module = "subscribers"') !== false);
 check('view overrides topbar name', strpos($view, '$topbarName') !== false);

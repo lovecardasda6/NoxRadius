@@ -18,7 +18,8 @@ $waitingRows = db_fetch_all(
      FROM onu_link_status ol
      JOIN olt_devices o ON o.id = ol.olt_id
      LEFT JOIN subscriber_onu so
-            ON so.olt_id = ol.olt_id AND so.pon_port = ol.pon_port AND so.onu_index = ol.onu_index
+            ON (ol.ont_serial IS NOT NULL AND so.ont_serial = ol.ont_serial)
+            OR (ol.ont_serial IS NULL AND so.olt_id = ol.olt_id AND so.pon_port = ol.pon_port AND so.onu_index = ol.onu_index)
      LEFT JOIN subscribers s ON s.id = so.subscriber_id AND s.deleted_at IS NULL
      WHERE ol.state = "wait_auth"
      ORDER BY ol.olt_id, ol.pon_port, ol.onu_index'
@@ -155,7 +156,7 @@ $activePage = 'waiting-auth';
                                     <td>
                                         <?php if ($row['subscriber_id'] === null): ?>
                                             <?php if ($canTag): ?>
-                                                <a href="onu-authorize.php?olt_id=<?= (int) $row['olt_id'] ?>&amp;pon_port=<?= (int) $row['pon_port'] ?>&amp;onu_index=<?= (int) $row['onu_index'] ?>" class="btn btn-sm btn-primary btn-authorize">
+                                                <a href="onu-authorize.php?olt_id=<?= (int) $row['olt_id'] ?>&amp;pon_port=<?= (int) $row['pon_port'] ?>&amp;onu_index=<?= (int) $row['onu_index'] ?><?= ($row['ont_serial'] ?? '') !== '' ? '&amp;ont_serial=' . rawurlencode((string) $row['ont_serial']) : '' ?>" class="btn btn-sm btn-primary btn-authorize">
                                                     <i class="bi bi-check2-circle me-1"></i> Authorize
                                                 </a>
                                             <?php else: ?>

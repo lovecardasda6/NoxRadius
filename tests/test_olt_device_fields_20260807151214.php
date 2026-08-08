@@ -59,9 +59,12 @@ if ($olt !== null) {
     check('vsol row exists for backfill check', false);
 }
 
-// 5. olt_driver switches on device_type (VSOL supported, others rejected)
-$vsolOlt = ['device_type' => 'VSOL', 'management_ip' => '10.99.0.254', 'snmp_community' => null];
-check('olt_driver returns VSOL driver', olt_driver($vsolOlt) instanceof VsolV1600GSFDriver);
+// 5. olt_driver switches on device_type/protocol (VSOL supported, others rejected)
+$vsolF = ['device_type' => 'VSOL', 'management_ip' => '10.99.0.254', 'snmp_community' => null, 'management_protocol' => 'snmp'];
+check('olt_driver returns SNMP driver for VSOL', olt_driver($vsolF) instanceof VsolV1600GSFDriver);
+
+$vsolTelnet = ['device_type' => 'VSOL', 'management_ip' => '10.99.0.254', 'management_protocol' => 'telnet'];
+check('olt_driver returns telnet driver for VSOL', olt_driver($vsolTelnet) instanceof VsolV1600GSTelnetDriver);
 
 $zteOlt = ['device_type' => 'ZTE', 'management_ip' => '10.99.0.1'];
 try {

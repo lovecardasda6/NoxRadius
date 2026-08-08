@@ -48,7 +48,7 @@ if ($olt !== null) {
     check('telnet username stored', $olt['ssh_username'] === 'paul');
     check('telnet password stored', $olt['ssh_password'] === 'Cartajena12!');
     check('poller enabled', (int) $olt['poller_enabled'] === 1);
-    check('onu max set', (int) $olt['onu_max'] === 64);
+    check('onu max set', (int) $olt['onu_max'] === 128);
 }
 
 echo "Result: {$pass} passed, {$fail} failed\n";

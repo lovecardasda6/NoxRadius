@@ -17,31 +17,50 @@ $canManage = auth_can('subscribers.manage');
 $oltId = (int) ($_GET['olt_id'] ?? 0);
 $ponPort = (int) ($_GET['pon_port'] ?? 0);
 $onuIndex = (int) ($_GET['onu_index'] ?? 0);
+$ontSerial = trim((string) ($_GET['ont_serial'] ?? ''));
 
-if ($oltId <= 0 || $ponPort <= 0 || $onuIndex <= 0) {
+if ($oltId <= 0 || ($ontSerial === '' && ($ponPort <= 0 || $onuIndex <= 0))) {
     header('Location: waiting-auth.php');
     exit;
 }
 
-$onu = db_fetch_one(
-    'SELECT ol.*, o.model AS olt_model, o.management_ip AS olt_ip, o.node_id AS olt_node_id
-     FROM onu_link_status ol
-     JOIN olt_devices o ON o.id = ol.olt_id
-     WHERE ol.olt_id = :olt AND ol.pon_port = :pon AND ol.onu_index = :onu',
-    ['olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex]
-);
+if ($ontSerial !== '') {
+    $onu = db_fetch_one(
+        'SELECT ol.*, o.model AS olt_model, o.management_ip AS olt_ip, o.node_id AS olt_node_id
+         FROM onu_link_status ol
+         JOIN olt_devices o ON o.id = ol.olt_id
+         WHERE ol.olt_id = :olt AND ol.ont_serial = :serial
+         ORDER BY ol.id DESC LIMIT 1',
+        ['olt' => $oltId, 'serial' => strtoupper($ontSerial)]
+    );
+} else {
+    $onu = db_fetch_one(
+        'SELECT ol.*, o.model AS olt_model, o.management_ip AS olt_ip, o.node_id AS olt_node_id
+         FROM onu_link_status ol
+         JOIN olt_devices o ON o.id = ol.olt_id
+         WHERE ol.olt_id = :olt AND ol.pon_port = :pon AND ol.onu_index = :onu',
+        ['olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex]
+    );
+}
 
 if ($onu === null) {
     header('Location: waiting-auth.php');
     exit;
 }
 
+$ponPort = (int) $onu['pon_port'];
+$onuIndex = (int) $onu['onu_index'];
+
 $tagged = db_fetch_one(
     'SELECT so.*, s.first_name, s.last_name, s.suffix
      FROM subscriber_onu so
      LEFT JOIN subscribers s ON s.id = so.subscriber_id AND s.deleted_at IS NULL
-     WHERE so.olt_id = :olt AND so.pon_port = :pon AND so.onu_index = :onu',
-    ['olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex]
+     WHERE so.olt_id = :olt
+       AND ((:serial IS NOT NULL AND so.ont_serial = :serial)
+            OR (so.pon_port = :pon AND so.onu_index = :onu))
+     ORDER BY (:serial IS NOT NULL AND so.ont_serial = :serial) DESC
+     LIMIT 1',
+    ['olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex, 'serial' => $onu['ont_serial']]
 );
 
 $zones = db_fetch_all('SELECT id, zone_code FROM zones WHERE deleted_at IS NULL ORDER BY zone_code');

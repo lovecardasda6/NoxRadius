@@ -99,6 +99,7 @@ $pdo->query('DELETE FROM onu_link_status');
 $pdo->query('DELETE FROM subscriber_reply');
 $pdo->query('DELETE FROM subscriber_check');
 $pdo->query('DELETE FROM internet_plan_reply');
+$pdo->query('DELETE FROM internet_plan_check');
 $pdo->query('DELETE FROM olt_devices');
 $pdo->query('DELETE FROM subscribers');
 $pdo->query('DELETE FROM internet_plans');

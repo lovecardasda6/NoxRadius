@@ -20,6 +20,10 @@ $input = trim_inputs($_POST);
 $recipient = $input['recipient'] ?? '';
 $recipientsRaw = $input['recipients'] ?? ($recipient !== '' ? $recipient : '');
 $message = $input['message'] ?? '';
+$blastZone = trim((string) ($input['blast_zone'] ?? ''));
+$blastZoneIdRaw = trim((string) ($input['blast_zone_id'] ?? ''));
+$blastZoneId = $blastZoneIdRaw !== '' && ctype_digit($blastZoneIdRaw) ? (int) $blastZoneIdRaw : null;
+$isBlast = $blastZone !== '';
 
 $recipients = sms_parse_recipients($recipientsRaw);
 
@@ -33,6 +37,10 @@ if ($message === '') {
 
 if (mb_strlen($message) > 160) {
     json_response(false, 'Message must not exceed 160 characters.');
+}
+
+if ($isBlast && mb_strlen($blastZone) > 100) {
+    json_response(false, 'Blast zone is invalid.');
 }
 
 $config = sms_gateway_config();
@@ -81,6 +89,10 @@ try {
         null,
         audit_encode(['recipients' => $recipients, 'sent' => $sent, 'failed' => $failed])
     );
+
+    if ($isBlast) {
+        sms_blast_record($blastZoneId, $blastZone, $message, $total, $sent, $failed);
+    }
 
     if ($sent === 0) {
         json_response(false, 'No SMS could be sent. ' . sms_failures_summary($failures));

@@ -51,6 +51,26 @@ check('dashboard has # column header', strpos($dash, '>#</th>') !== false);
 check('dashboard has online table', strpos($dash, 'onlineTable') !== false);
 check('dashboard includes sidebar partial', strpos($dash, 'partials/sidebar.php') !== false);
 check('dashboard includes topbar partial', strpos($dash, 'partials/topbar.php') !== false);
+check('dashboard has auth chart canvas', strpos($dash, 'chartAuth') !== false);
+check('dashboard has auth chart card', strpos($dash, 'Authentication Sessions per Day') !== false);
+check('dashboard queries radpostauth', strpos($dash, 'FROM radpostauth') !== false);
+check('dashboard counts Access-Accept only', strpos($dash, 'Access-Accept%') !== false);
+check('dashboard filters deleted rows', strpos($dash, 'deleted_at IS NULL') !== false);
+check('dashboard passes chart data to JS', strpos($dash, 'NX_AUTH_CHART') !== false);
+check('dashboard escapes peak day', strpos($dash, 'htmlspecialchars((string) $authPeak') !== false);
+
+$seed = file_get_contents($root . '/database/migrations/20260808220000_seed_demo_radpostauth.sql');
+check('radpostauth demo seed exists', $seed !== false);
+check('radpostauth demo seed masks passwords', strpos($seed, "'********'") !== false);
+check('radpostauth demo seed has relative dates', strpos($seed, 'DATE_SUB(NOW()') !== false);
+
+$authCount = db_fetch_one('SELECT COUNT(*) AS c FROM radpostauth WHERE reply LIKE "Access-Accept%" AND deleted_at IS NULL');
+check('radpostauth has demo accepts', (int) $authCount['c'] > 0);
+$peakCheck = db_fetch_one(
+    'SELECT DATE(authdate) AS d, COUNT(*) AS c FROM radpostauth WHERE reply LIKE "Access-Accept%" AND deleted_at IS NULL
+     GROUP BY DATE(authdate) ORDER BY c DESC LIMIT 1'
+);
+check('dashboard aggregation works', is_array($peakCheck) && (int) $peakCheck['c'] > 0);
 
 $topbar = file_get_contents($root . '/templates/partials/topbar.php');
 check('topbar shows logged-in user', strpos($topbar, '$topbarName') !== false && strpos($topbar, '$userName') !== false);
@@ -59,6 +79,8 @@ check('topbar escapes user name', strpos($topbar, 'htmlspecialchars($topbarName)
 
 $dashJs = file_get_contents($root . '/assets/js/dashboard.js');
 check('dashboard.js renumbers # per page', strpos($dashJs, 'api.page.info().start + i + 1') !== false);
+check('dashboard.js renders auth chart', strpos($dashJs, 'chartAuth') !== false);
+check('dashboard.js labels auth dataset', strpos($dashJs, 'Authenticated sessions') !== false);
 
 $dashCss = file_get_contents($root . '/assets/css/dashboard.css');
 check('dashboard.css forces zero radius', strpos($dashCss, 'border-radius: var(--nx-radius) !important') !== false);

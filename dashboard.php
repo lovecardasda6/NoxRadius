@@ -47,6 +47,47 @@ $alerts = [
     ['level' => 'info', 'icon' => 'bi bi-info-circle-fill', 'iconBg' => '#0891b2', 'text' => 'OLT firmware update queued for OLT-C1', 'meta' => 'Scheduled 02:00 · 3 hrs ago'],
 ];
 
+$authRows = db_fetch_all(
+    'SELECT DATE(authdate) AS d,
+            COUNT(*) AS total,
+            SUM(CASE WHEN reply LIKE "Access-Accept%" THEN 1 ELSE 0 END) AS accepted
+     FROM radpostauth
+     WHERE deleted_at IS NULL
+       AND authdate >= DATE_SUB(CURDATE(), INTERVAL 13 DAY)
+     GROUP BY DATE(authdate)
+     ORDER BY d ASC'
+);
+
+$authByDay = [];
+foreach ($authRows as $authRow) {
+    $authByDay[(string) $authRow['d']] = [
+        'total' => (int) $authRow['total'],
+        'accepted' => (int) $authRow['accepted'],
+    ];
+}
+
+$authLabels = [];
+$authAccepted = [];
+$authTotal = [];
+$authPeak = ['date' => '—', 'count' => 0];
+for ($i = 13; $i >= 0; $i--) {
+    $d = date('Y-m-d', strtotime('-' . $i . ' days'));
+    $accepted = $authByDay[$d]['accepted'] ?? 0;
+    $total = $authByDay[$d]['total'] ?? 0;
+    $authLabels[] = date('d M', strtotime($d));
+    $authAccepted[] = $accepted;
+    $authTotal[] = $total;
+    if ($accepted > $authPeak['count']) {
+        $authPeak = ['date' => date('d M', strtotime($d)), 'count' => $accepted];
+    }
+}
+
+$authChart = [
+    'labels' => $authLabels,
+    'accepted' => $authAccepted,
+    'total' => $authTotal,
+];
+
 ?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
@@ -111,6 +152,24 @@ $alerts = [
                     <div class="card-body">
                         <div class="chart-container">
                             <canvas id="chartPlans"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-12">
+                <div class="card h-100">
+                    <div class="card-header d-flex align-items-center justify-content-between">
+                        <span>Authentication Sessions per Day</span>
+                        <span class="text-muted-c small">
+                            Last 14 days &middot; Peak: <strong><?= htmlspecialchars((string) $authPeak['date']) ?> (<?= (int) $authPeak['count'] ?>)</strong>
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="chartAuth"></canvas>
                         </div>
                     </div>
                 </div>
@@ -201,6 +260,9 @@ $alerts = [
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    window.NX_AUTH_CHART = <?= json_encode($authChart) ?>;
+</script>
 <script src="assets/js/dashboard.js"></script>
 </body>
 </html>

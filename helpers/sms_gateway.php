@@ -194,3 +194,80 @@ function sms_template_delete(int $id, ?string $remarks = null): int
 {
     return soft_delete('sms_templates', $id, $remarks);
 }
+
+/**
+ * Record a bulk SMS blast sent to a LOS-affected zone.
+ */
+function sms_blast_record(?int $zoneId, string $zoneCode, string $message, int $recipientCount, int $sentCount, int $failedCount): int
+{
+    $status = $sentCount === 0 ? 'failed' : ($failedCount > 0 ? 'partial' : 'sent');
+
+    return db_insert('sms_blasts', audit_add_columns([
+        'zone_id' => $zoneId,
+        'zone_code' => $zoneCode,
+        'message' => $message,
+        'recipient_count' => $recipientCount,
+        'sent_count' => $sentCount,
+        'failed_count' => $failedCount,
+        'status' => $status,
+        'sent_at' => date('Y-m-d H:i:s'),
+        'sent_by' => auth_user_id(),
+    ]));
+}
+
+/**
+ * Most recent (non-deleted) blast recorded for a zone, or null if none.
+ */
+function sms_blast_latest(string $zoneCode): ?array
+{
+    return db_fetch_one(
+        'SELECT b.*, u.username AS sent_by_name
+         FROM sms_blasts b
+         LEFT JOIN users u ON u.id = b.sent_by
+         WHERE b.zone_code = :zone_code AND b.deleted_at IS NULL
+         ORDER BY b.id DESC LIMIT 1',
+        ['zone_code' => $zoneCode]
+    );
+}
+
+/**
+ * Map of phone number => latest 'sent' SMS timestamp for any of the given
+ * phone numbers after a cutoff time (used to tell whether a subscriber's
+ * number already received the zone blast).
+ *
+ * @return array<string, string>
+ */
+function sms_sent_after_for_phones(array $phones, string $since): array
+{
+    $phones = array_values(array_unique(array_filter($phones, static fn (string $p): bool => $p !== '')));
+
+    if (count($phones) === 0) {
+        return [];
+    }
+
+    $placeholders = [];
+    $params = ['status' => 'sent', 'since' => $since];
+    foreach ($phones as $i => $phone) {
+        $key = 'p' . $i;
+        $placeholders[] = ':' . $key;
+        $params[$key] = $phone;
+    }
+
+    $rows = db_fetch_all(
+        'SELECT recipient, MAX(created_at) AS last_sent_at
+         FROM sms_logs
+         WHERE deleted_at IS NULL
+           AND status = :status
+           AND recipient IN (' . implode(',', $placeholders) . ')
+           AND created_at >= :since
+         GROUP BY recipient',
+        $params
+    );
+
+    $map = [];
+    foreach ($rows as $row) {
+        $map[(string) $row['recipient']] = (string) $row['last_sent_at'];
+    }
+
+    return $map;
+}
