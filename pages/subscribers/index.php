@@ -28,11 +28,17 @@ $subscribers = db_fetch_all(
          SELECT ls.ont_serial, ls.state, ls.raw_state, ls.last_seen
          FROM onu_link_status ls
          INNER JOIN (
-             SELECT ont_serial, MAX(id) AS max_id
+             SELECT ont_serial, MAX(last_seen) AS max_seen
              FROM onu_link_status
              WHERE ont_serial IS NOT NULL AND ont_serial <> \'\'
              GROUP BY ont_serial
-         ) lm ON lm.max_id = ls.id
+         ) lm ON lm.ont_serial = ls.ont_serial AND lm.max_seen = ls.last_seen
+         INNER JOIN (
+             SELECT ont_serial, last_seen, MAX(id) AS max_id
+             FROM onu_link_status
+             WHERE ont_serial IS NOT NULL AND ont_serial <> \'\'
+             GROUP BY ont_serial, last_seen
+         ) lt ON lt.ont_serial = ls.ont_serial AND lt.last_seen = ls.last_seen AND lt.max_id = ls.id
      ) ol ON ol.ont_serial = so.ont_serial
      WHERE s.deleted_at IS NULL
      ORDER BY s.last_name, s.first_name'

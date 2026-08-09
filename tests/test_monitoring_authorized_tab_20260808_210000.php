@@ -61,10 +61,9 @@ $src = file_get_contents('C:/laragon/www/NoxRadius/pages/main/monitoring.php');
 check('query filters to active subscribers only', strpos($src, 's.status = "active"') !== false && strpos($src, 's.status IN ("active", "suspended")') === false);
 check('unauthorized excludes mapped ONUs regardless of account status', strpos($src, "\$onu['subscriber_id'] !== null") !== false);
 
-// --- single current ONU row per subscriber (serial + slot tiebreak) ---
+// --- single current ONU row per subscriber (serial + freshness) ---
 check('authorized join resolves one current ONU row per subscriber', strpos($src, 'SELECT ol2.id') !== false && strpos($src, 'FROM onu_link_status ol2') !== false && strpos($src, 'LIMIT 1') !== false);
-check('authorized join prefers the row at the mapped ONU slot', strpos($src, 'ol2.pon_port = so.pon_port AND ol2.onu_index = so.onu_index') !== false);
-check('authorized join orders by last_seen fallback', strpos($src, 'ol2.last_seen DESC') !== false);
+check('authorized join prefers the freshest polled row', strpos($src, 'ORDER BY ol2.last_seen DESC, ol2.id DESC') !== false);
 check('authorized query keeps serial-first identity', strpos($src, 'ol2.ont_serial = so.ont_serial') !== false);
 check('authorized query keeps PON/ONU slot fallback for serial-less rows', strpos($src, 'so.ont_serial IS NULL AND so.olt_id IS NOT NULL') !== false);
 
@@ -84,7 +83,6 @@ $dbIds = array_column(
                      WHERE ol2.ont_serial = so.ont_serial
                        AND ol2.olt_id = IFNULL(so.olt_id, ol2.olt_id)
                      ORDER BY
-                            (ol2.olt_id = so.olt_id AND ol2.pon_port = so.pon_port AND ol2.onu_index = so.onu_index) DESC,
                             ol2.last_seen DESC,
                             ol2.id DESC
                      LIMIT 1

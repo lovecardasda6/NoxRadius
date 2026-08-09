@@ -88,8 +88,20 @@ $onu = db_fetch_one(
      FROM subscriber_onu so
      LEFT JOIN olt_devices o ON o.id = so.olt_id
      LEFT JOIN onu_link_status ol
-            ON (so.ont_serial IS NOT NULL AND ol.ont_serial = so.ont_serial AND ol.olt_id = so.olt_id)
-            OR (so.ont_serial IS NULL AND ol.olt_id = so.olt_id AND ol.pon_port = so.pon_port AND ol.onu_index = so.onu_index)
+            ON (
+                (so.ont_serial IS NOT NULL
+                 AND ol.ont_serial = so.ont_serial
+                 AND ol.olt_id = so.olt_id
+                 AND ol.id = (
+                     SELECT ol2.id
+                     FROM onu_link_status ol2
+                     WHERE ol2.ont_serial = so.ont_serial
+                       AND ol2.olt_id = so.olt_id
+                     ORDER BY ol2.last_seen DESC, ol2.id DESC
+                     LIMIT 1
+                 ))
+                OR (so.ont_serial IS NULL AND ol.olt_id = so.olt_id AND ol.pon_port = so.pon_port AND ol.onu_index = so.onu_index)
+            )
      WHERE so.subscriber_id = :id',
     ['id' => $id]
 );

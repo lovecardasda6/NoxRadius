@@ -119,20 +119,29 @@ function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
     );
 
     if ($serial !== null) {
-        $serialRow = db_fetch_one(
+        // The serial is matched case-insensitively (utf8mb4_unicode_ci), so one
+        // ONT serial can legitimately match several rows — case-variant copies
+        // left behind by older poller runs. Only the row at the CURRENT slot may
+        // survive; every other row carrying this serial is stale and is removed,
+        // otherwise a subscriber keeps resolving to an old slot with a stale state.
+        $serialRows = db_fetch_all(
             'SELECT id, pon_port, onu_index FROM onu_link_status WHERE olt_id = :olt AND ont_serial = :serial',
             ['olt' => $oltId, 'serial' => $serial]
         );
-
-        if (
-            $serialRow !== null
-            && ((int) $serialRow['pon_port'] !== $ponPort || (int) $serialRow['onu_index'] !== $onuIndex)
-        ) {
-            db_delete('onu_link_status', 'id = :id', ['id' => (int) $serialRow['id']]);
-            if ($existing !== null) {
-                db_delete('onu_link_status', 'id = :id', ['id' => (int) $existing['id']]);
+        foreach ($serialRows as $sr) {
+            if ((int) $sr['pon_port'] !== $ponPort || (int) $sr['onu_index'] !== $onuIndex) {
+                db_delete('onu_link_status', 'id = :id', ['id' => (int) $sr['id']]);
             }
-            $existing = null;
+        }
+
+        // If the row now occupying the polled slot belongs to a different ONT
+        // serial (a displaced ONU), drop it so the polled ONU takes the slot.
+        if ($existing !== null) {
+            $existingSerial = ($existing['ont_serial'] ?? '') === '' ? null : strtoupper(trim((string) $existing['ont_serial']));
+            if ($existingSerial !== null && $existingSerial !== $serial) {
+                db_delete('onu_link_status', 'id = :id', ['id' => (int) $existing['id']]);
+                $existing = null;
+            }
         }
     }
 

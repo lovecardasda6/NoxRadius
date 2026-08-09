@@ -40,7 +40,7 @@ check('page has Link Status column', strpos($page, 'Link Status</th>') !== false
 check('page has # column first', strpos($page, '<th style="width: 50px;">#</th>') !== false);
 check('page joins subscriber_onu', strpos($page, 'LEFT JOIN subscriber_onu so') !== false);
 check('page maps by ont serial', strpos($page, 'ol.ont_serial = so.ont_serial') !== false);
-check('page picks latest per serial', strpos($page, 'MAX(id)') !== false);
+check('page picks freshest row per serial', strpos($page, 'MAX(last_seen) AS max_seen') !== false && strpos($page, 'MAX(id) AS max_id') !== false);
 check('page renders olt_state_label', strpos($page, 'olt_state_label((string) $linkState') !== false);
 check('page renders olt_state_color', strpos($page, 'olt_state_color((string) $linkState') !== false);
 check('page has no-ont fallback', strpos($page, 'No ONT') !== false);
@@ -139,11 +139,17 @@ $mapped = db_fetch_one(
          SELECT ls.ont_serial, ls.state
          FROM onu_link_status ls
          INNER JOIN (
-             SELECT ont_serial, MAX(id) AS max_id
+             SELECT ont_serial, MAX(last_seen) AS max_seen
              FROM onu_link_status
              WHERE ont_serial IS NOT NULL AND ont_serial <> \'\'
              GROUP BY ont_serial
-         ) lm ON lm.max_id = ls.id
+         ) lm ON lm.ont_serial = ls.ont_serial AND lm.max_seen = ls.last_seen
+         INNER JOIN (
+             SELECT ont_serial, last_seen, MAX(id) AS max_id
+             FROM onu_link_status
+             WHERE ont_serial IS NOT NULL AND ont_serial <> \'\'
+             GROUP BY ont_serial, last_seen
+         ) lt ON lt.ont_serial = ls.ont_serial AND lt.last_seen = ls.last_seen AND lt.max_id = ls.id
      ) ol ON ol.ont_serial = so.ont_serial
      WHERE s.id = :id',
     ['id' => $subId]
@@ -160,11 +166,17 @@ $noMap = db_fetch_one(
          SELECT ls.ont_serial, ls.state
          FROM onu_link_status ls
          INNER JOIN (
-             SELECT ont_serial, MAX(id) AS max_id
+             SELECT ont_serial, MAX(last_seen) AS max_seen
              FROM onu_link_status
              WHERE ont_serial IS NOT NULL AND ont_serial <> \'\'
              GROUP BY ont_serial
-         ) lm ON lm.max_id = ls.id
+         ) lm ON lm.ont_serial = ls.ont_serial AND lm.max_seen = ls.last_seen
+         INNER JOIN (
+             SELECT ont_serial, last_seen, MAX(id) AS max_id
+             FROM onu_link_status
+             WHERE ont_serial IS NOT NULL AND ont_serial <> \'\'
+             GROUP BY ont_serial, last_seen
+         ) lt ON lt.ont_serial = ls.ont_serial AND lt.last_seen = ls.last_seen AND lt.max_id = ls.id
      ) ol ON ol.ont_serial = so.ont_serial
      WHERE s.id = :id',
     ['id' => $noMapSubId]

@@ -3,6 +3,8 @@
 
   var mapRef = null;
   var losMarkers = {};
+  var napMarkers = {};
+  var initialBounds = null;
 
   document.addEventListener("DOMContentLoaded", function () {
     initLosMap();
@@ -13,6 +15,39 @@
         var marker = losMarkers[subscriberId];
         var latLng = marker.getLatLng();
         mapRef.flyTo([latLng.lat, latLng.lng], 17, { duration: 1.2 });
+        setTimeout(function () {
+          marker.openPopup();
+        }, 1300);
+      },
+      focus: function (lat, lng, zoom) {
+        if (!mapRef) return;
+        mapRef.flyTo([lat, lng], zoom || 16, { duration: 1.2 });
+      },
+      resize: function (resetView) {
+        if (!mapRef) return;
+        mapRef.invalidateSize();
+        if (resetView && initialBounds) {
+          if (initialBounds.length === 1) {
+            mapRef.setView(initialBounds[0], 14);
+          } else {
+            mapRef.fitBounds(initialBounds, { padding: [40, 40], maxZoom: 16 });
+          }
+        }
+      },
+      focusNap: function (napId) {
+        if (!mapRef) return;
+        var marker = napMarkers[napId];
+        if (!marker) {
+          var nap = (window.NX_LOS_NAPS || []).filter(function (n) {
+            return String(n.id) === String(napId);
+          })[0];
+          if (nap && !isNaN(parseFloat(nap.latitude)) && !isNaN(parseFloat(nap.longitude))) {
+            mapRef.flyTo([parseFloat(nap.latitude), parseFloat(nap.longitude)], 16, { duration: 1.2 });
+          }
+          return;
+        }
+        var latLng = marker.getLatLng();
+        mapRef.flyTo([latLng.lat, latLng.lng], 16, { duration: 1.2 });
         setTimeout(function () {
           marker.openPopup();
         }, 1300);
@@ -71,6 +106,7 @@
 
       marker.bindPopup(popupHtml, { minWidth: 220 });
       marker.addTo(map);
+      napMarkers[String(nap.id)] = marker;
 
       var coverage = parseFloat(nap.coverage_m);
       if (!isNaN(coverage) && coverage > 0) {
@@ -133,6 +169,7 @@
       return;
     }
 
+    initialBounds = bounds;
     if (bounds.length === 1) {
       map.setView(bounds[0], 14);
     } else if (bounds.length > 1) {

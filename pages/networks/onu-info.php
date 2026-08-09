@@ -34,7 +34,7 @@ if ($ontSerial !== '') {
          FROM onu_link_status ol
          JOIN olt_devices o ON o.id = ol.olt_id
          WHERE ol.olt_id = :olt AND ol.ont_serial = :serial
-         ORDER BY ol.id DESC LIMIT 1',
+         ORDER BY ol.last_seen DESC, ol.id DESC LIMIT 1',
         ['olt' => $oltId, 'serial' => strtoupper($ontSerial)]
     );
 } else {

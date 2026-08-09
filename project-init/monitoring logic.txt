@@ -1,0 +1,76 @@
+let us recreate the Monitoring page inside the Main Category.
+
+
+this involved the Subscriber Profile
+and OLT Mangement OLT Devices
+
+first create monitoring table, will be directly connected to the subscriber profile
+
+monitorings
+----------------------------------------------------------------------------------------------------------------------------
+id | subscriber_id | status | subscriber_ont_serial | olt | pon | port | onu_serial | onu statu | onu rx | olt rx | action |
+----------------------------------------------------------------------------------------------------------------------------
+
+1.) monitoring will be fields with active subscribers, not suspended or disabled subscribers
+2.) fetch OLT Devices inside the OLT Management
+in the OLT Device Information there are credentials type and what protocol to be used. and number of board and ports.
+
+first loop through OLT Device
+this is only example loop to fetch olt devices
+
+
+for($starting_olt_fetch_index = 0; $starting_olt_fetch_index < $olt_devices; $starting_olt_fetch_index++)
+{
+	//execute cli command using the olt credentials provided.
+	//sample telnet command for vsol
+	//telnet <olt_management_ip>
+	//login using provided login credentials
+	//<username> & <password>
+	//enable <password>
+	//config t
+
+	for($index_boards = 0; $index_boards < $number_of_olt_boards; $index_boards++)
+	{
+		for($index_port = 1; $index_port <= $number_of_olt_board_ports; $index_port++)
+		{
+			//interface gpon <$index_boards>/<$index_port>
+			//inteface gpon 0/1
+			//show onu state
+			//this will output a table
+
+OnuIndex    Admin State    OMCC State    Phase State    Serial Number
+---------------------------------------------------------------
+1:1         enable         enable        working        GZTZ42b2d240
+1:2         enable         enable        working        FHTT99d176d0
+total: 2 working: 2
+
+			//parse the content
+			// after parsing the content save it into the monitoring table
+			//Phase State is [dyinggasp = offline, working = online]
+			//mapped the content serial number to subscriber ont_serial
+			//explode the Onu Index [1:1] to 1 and 1, only get the second value or [1:2] to 1 and 2 and get the 2. it is the onu index
+			
+			monitoring table
+			
+----------------------------------------------------------------------------------------------------------------------------
+id | subscriber_id | status | subscriber_ont_serial | olt | pon | port | onu_serial | onu status | onu rx | olt rx | action |
+----------------------------------------------------------------------------------------------------------------------------
+1 | 1000	| active | GZTZ42b2d240 | olt_device[device_code] | olt_device[index_boards] | olt_device[index_port] | parse_content[phase_state] 
+
+		//inteface gpon time-stamp
+		//this wil output a table 
+
+gpon-olt(config-pon-0/1)# show onu time-stamp
+
+onu id     last regist time        last deregist time      last deregist reason      alive time
+1/1        2026:08:09 07:26:18     2026:08:09 07:51:11      Power Off                00:24:53
+1/2        2026:08:09 07:26:39     N/A                      N/A                      00:31:12
+
+		//parse the content and used the onu id and onuIndex, first explode it from [1/1] to 1 and 1 or [1/2] to 1 and 2 and get only the second value in this case 1 and/or 2
+		// then map the it to the monitoring table
+		//used the onu index for this
+
+		}
+	}
+
+}

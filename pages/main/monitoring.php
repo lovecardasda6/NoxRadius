@@ -31,10 +31,11 @@ $olts = db_fetch_all(
 //  - the ONU serial / PON-ONU slot as the tiebreaker and fallback when no serial
 //    is stored.
 // The correlated subquery picks the one polled row for the subscriber's serial —
-// preferring the row at the mapped PON/ONU slot (the ONU's current slot) and
-// otherwise the most recently seen one — so stale case-variant duplicate rows can
-// never produce duplicate subscriber rows. The mapped row carries the live state,
-// the optical info (ONU_Rx / OLT_Rx) and the Dying Gasp deregist reason.
+// preferring the row with the freshest last_seen (the ONU's current slot, which
+// the poller refreshes every poll) so a stale case-variant duplicate row can
+// never make an online ONU look offline, and can never produce duplicate
+// subscriber rows. The mapped row carries the live state, the optical info
+// (ONU_Rx / OLT_Rx) and the Dying Gasp deregist reason.
 $authorizedSubscribers = db_fetch_all(
     'SELECT s.id, s.first_name, s.middle_name, s.last_name, s.suffix,
             s.status, s.pppoe_username,
@@ -58,10 +59,7 @@ $authorizedSubscribers = db_fetch_all(
                  FROM onu_link_status ol2
                  WHERE ol2.ont_serial = so.ont_serial
                    AND ol2.olt_id = IFNULL(so.olt_id, ol2.olt_id)
-                 ORDER BY
-                        (ol2.olt_id = so.olt_id AND ol2.pon_port = so.pon_port AND ol2.onu_index = so.onu_index) DESC,
-                        ol2.last_seen DESC,
-                        ol2.id DESC
+                 ORDER BY ol2.last_seen DESC, ol2.id DESC
                  LIMIT 1
              ))
             OR (so.ont_serial IS NULL AND so.olt_id IS NOT NULL

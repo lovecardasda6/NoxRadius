@@ -215,10 +215,43 @@ $activePage = 'los-subscribers';
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
     <style>
         #losMap {
-            height: 520px;
+            height: 100%;
             width: 100%;
             z-index: 1;
-            border-radius: 0.375rem;
+        }
+        #losMapModal .modal-dialog {
+            width: 50vw;
+            max-width: 50vw;
+            height: 50vh;
+            max-height: 50vh;
+            margin: auto;
+        }
+        #losMapModal .modal-content {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        #losMapModal .modal-body {
+            flex: 1 1 auto;
+            padding: 0;
+            overflow: hidden;
+            position: relative;
+        }
+        #losMapModal #losMap {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            left: 0;
+        }
+        @media (max-width: 767.98px) {
+            #losMapModal .modal-dialog {
+                width: 100vw;
+                max-width: 100vw;
+                height: 100vh;
+                max-height: 100vh;
+                margin: 0;
+            }
         }
         .leaflet-popup-content {
             font-family: 'Inter', sans-serif;
@@ -248,27 +281,34 @@ $activePage = 'los-subscribers';
     <div class="page-content">
         <div class="d-flex align-items-center justify-content-between mb-3">
             <span class="text-muted-c small">Subscribers with an active LOS alarm (fiber cut / no optical signal), grouped by zone</span>
-            <button class="btn btn-sm btn-outline-primary" id="refreshBtn">
-                <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-            </button>
+            <div class="d-flex gap-2">
+                <?php if (count($losMapPoints) > 0 || count($losNaps) > 0): ?>
+                    <button type="button" class="btn btn-sm btn-primary" id="openMapBtn">
+                        <i class="bi bi-map me-1"></i> Open in Map
+                    </button>
+                <?php endif; ?>
+                <button class="btn btn-sm btn-outline-primary" id="refreshBtn">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                </button>
+            </div>
         </div>
 
-        <div class="card mb-3">
+        <div class="card mb-3" id="napSummaryCard">
             <div class="card-header d-flex align-items-center justify-content-between">
-                <span><i class="bi bi-map me-1"></i> LOS Map by NAP (Network Access Point)</span>
+                <span><i class="bi bi-map me-1"></i> LOS by NAP</span>
                 <?php if (count($napLosSummary) > 0): ?>
                     <span class="badge bg-danger ms-1"><?= count($napLosSummary) ?> NAP<?= count($napLosSummary) !== 1 ? 's' : '' ?> impacted</span>
                 <?php endif; ?>
             </div>
-            <div class="card-body p-4">
-                <?php if (count($losMapPoints) === 0 && count($losNaps) === 0): ?>
+            <div class="card-body p-2">
+                <?php if (count($napLosSummary) === 0): ?>
                     <p class="text-muted-c mb-0">No NAPs mapped and no LOS subscribers located.</p>
                 <?php else: ?>
-                    <?php if (count($napLosSummary) > 0): ?>
-                        <div class="row g-2 mb-3">
-                            <?php foreach ($napLosSummary as $nap): ?>
-                                <div class="col-6 col-md-4 col-xl-3">
-                                    <div class="border rounded-3 p-2 d-flex align-items-center justify-content-between">
+                    <div class="row g-2">
+                        <?php foreach ($napLosSummary as $nap): ?>
+                            <div class="col-6 col-md-4 col-xl-3">
+                                <div class="border rounded-3 p-2 h-100">
+                                    <div class="d-flex align-items-center justify-content-between">
                                         <div>
                                             <div class="fw-semibold small"><?= htmlspecialchars($nap['nap_name']) ?></div>
                                             <div class="text-muted-c small"><?= $nap['count'] ?> LOS subscriber<?= $nap['count'] !== 1 ? 's' : '' ?></div>
@@ -279,11 +319,18 @@ $activePage = 'los-subscribers';
                                             <span class="badge text-bg-light border">Single</span>
                                         <?php endif; ?>
                                     </div>
+                                    <?php if ($nap['latitude'] !== null && $nap['longitude'] !== null): ?>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary w-100 mt-2 btn-view-nap"
+                                                data-nap-id="<?= (int) $nap['nap_id'] ?>"
+                                                title="Open the map at this NAP">
+                                            <i class="bi bi-geo-alt-fill me-1"></i> View in Map
+                                        </button>
+                                    <?php endif; ?>
                                 </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                    <div id="losMap"></div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
                 <?php endif; ?>
             </div>
         </div>
@@ -499,6 +546,20 @@ $activePage = 'los-subscribers';
     </div>
 </div>
 
+<div class="modal fade" id="losMapModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title"><i class="bi bi-map me-1"></i> LOS Map by NAP</span>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="losMap"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -565,6 +626,39 @@ $activePage = 'los-subscribers';
             } else {
                 nxToast("error", "Map is not ready. Please refresh the page.");
             }
+        });
+
+        var losMapModal = null;
+        var pendingNapFocus = null;
+        var losMapFirstOpen = true;
+
+        function openLosMap(napId) {
+            pendingNapFocus = napId || null;
+            if (losMapModal === null) {
+                losMapModal = new bootstrap.Modal(document.getElementById("losMapModal"));
+            }
+            losMapModal.show();
+        }
+
+        $("#openMapBtn").on("click", function () {
+            openLosMap();
+        });
+
+        $("#losMapModal").on("shown.bs.modal", function () {
+            if (window.NXLosMap && typeof window.NXLosMap.resize === "function") {
+                window.NXLosMap.resize(losMapFirstOpen);
+            }
+            losMapFirstOpen = false;
+            setTimeout(function () {
+                if (pendingNapFocus && window.NXLosMap && typeof window.NXLosMap.focusNap === "function") {
+                    window.NXLosMap.focusNap(pendingNapFocus);
+                }
+                pendingNapFocus = null;
+            }, 350);
+        });
+
+        $(document).on("click", ".btn-view-nap", function () {
+            openLosMap(String($(this).data("nap-id")));
         });
 
         function nxToast(icon, title) {
