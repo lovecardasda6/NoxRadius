@@ -311,100 +311,29 @@ $activePage = 'los-subscribers';
                     <div class="row g-2">
                         <?php foreach ($napLosSummary as $nap): ?>
                             <div class="col-6 col-md-4 col-xl-3">
-                                <div class="border rounded-3 p-2 h-100">
-                                    <div class="d-flex align-items-center justify-content-between">
-                                        <div>
-                                            <div class="fw-semibold small"><?= htmlspecialchars($nap['nap_name']) ?></div>
-                                            <div class="text-muted-c small"><?= $nap['count'] ?> LOS subscriber<?= $nap['count'] !== 1 ? 's' : '' ?></div>
-                                        </div>
-                                        <?php if ($nap['count'] >= 2): ?>
-                                            <span class="badge text-bg-danger" title="Multiple LOS subscribers in this NAP - possible wide-area outage">Wide Area</span>
-                                        <?php else: ?>
-                                            <span class="badge text-bg-light border">Single</span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <?php if ($nap['latitude'] !== null && $nap['longitude'] !== null): ?>
-                                        <button type="button"
-                                                class="btn btn-sm btn-outline-primary w-100 mt-2 btn-view-nap"
-                                                data-nap-id="<?= (int) $nap['nap_id'] ?>"
-                                                title="Open the map at this NAP">
-                                            <i class="bi bi-geo-alt-fill me-1"></i> View in Map
-                                        </button>
-                                    <?php endif; ?>
-                                    <?php if ($canCreateTicket): ?>
-                                        <?php $napDesc = 'Repair - LOS in NAP ' . $nap['nap_name'] . ' (' . $nap['count'] . ' subscriber' . ($nap['count'] !== 1 ? 's' : '') . ')'; ?>
-                                        <a class="btn btn-sm btn-danger w-100 mt-2"
-                                           href="<?= BASE_URL ?>/pages/tickets/new.php?affected=<?= implode(',', $nap['subscriber_ids']) ?>&desc=<?= rawurlencode($napDesc) ?>"
-                                           title="Create a repair ticket for all LOS subscribers in this NAP">
-                                            <i class="bi bi-tools me-1"></i> Create Ticket
-                                        </a>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
-            </div>
-        </div>
-
-        <div class="card mb-3">
-            <div class="card-header">
-                <span><i class="bi bi-signal-slash me-1"></i> LOS by Zone</span>
-                <?php if (count($losByZone) > 0): ?>
-                    <span class="badge bg-danger ms-1"><?= count($losByZone) ?> zone<?= count($losByZone) !== 1 ? 's' : '' ?></span>
-                <?php endif; ?>
-            </div>
-            <div class="card-body p-4">
-                <?php if (count($losByZone) === 0): ?>
-                    <p class="text-muted-c mb-0">No LOS alarms mapped to subscribers.</p>
-                <?php else: ?>
-                    <div class="row g-3">
-                        <?php foreach ($losByZone as $zoneKey => $zone): ?>
-                            <?php $totalRecipients = count($zone['recipients']); ?>
-                            <?php $lastBlast = $zoneBlastInfo[$zoneKey] ?? null; ?>
-                            <?php $lastBlastJson = $lastBlast !== null ? json_encode([
-                                'sent_at' => (string) $lastBlast['sent_at'],
-                                'sent_by' => $lastBlast['sent_by_name'] !== null ? (string) $lastBlast['sent_by_name'] : null,
-                            ], JSON_UNESCAPED_UNICODE) : null; ?>
-                            <?php $zoneSubIds = array_map(fn($zs) => (int) $zs['subscriber_id'], $zone['subscribers']); ?>
-                            <?php $zoneDesc = 'Repair - LOS in Zone ' . $zone['zone_code'] . ' (' . count($zone['subscribers']) . ' subscriber' . (count($zone['subscribers']) !== 1 ? 's' : '') . ')'; ?>
-                            <div class="col-12 col-md-6 col-xl-4">
                                 <div class="border rounded-3 p-3 h-100">
                                     <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <span class="fw-semibold"><i class="bi bi-geo-alt me-1"></i><?= htmlspecialchars($zone['zone_code']) ?></span>
-                                        <span class="badge text-bg-danger"><?= count($zone['subscribers']) ?> subscriber<?= count($zone['subscribers']) !== 1 ? 's' : '' ?></span>
+                                        <span class="fw-semibold small text-truncate me-2"><?= htmlspecialchars($nap['nap_name']) ?></span>
+                                        <span class="text-muted-c small"><?= $nap['count'] ?></span>
                                     </div>
-                                    <div class="mb-2">
-                                        <?php foreach ($zone['subscribers'] as $sub): ?>
-                                            <a class="d-block text-truncate" href="<?= BASE_URL ?>/pages/subscribers/view.php?id=<?= (int) $sub['subscriber_id'] ?>"><?= htmlspecialchars($sub['name']) ?></a>
-                                        <?php endforeach; ?>
+                                    <div class="d-flex gap-2">
+                                        <?php if ($nap['latitude'] !== null && $nap['longitude'] !== null): ?>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-secondary flex-fill btn-view-nap"
+                                                    data-nap-id="<?= (int) $nap['nap_id'] ?>"
+                                                    title="Open the map at this NAP">
+                                                <i class="bi bi-geo-alt"></i>
+                                            </button>
+                                        <?php endif; ?>
+                                        <?php if ($canCreateTicket): ?>
+                                            <?php $napDesc = 'Repair - LOS in NAP ' . $nap['nap_name'] . ' (' . $nap['count'] . ' subscriber' . ($nap['count'] !== 1 ? 's' : '') . ')'; ?>
+                                            <a class="btn btn-sm btn-outline-danger flex-fill"
+                                               href="<?= BASE_URL ?>/pages/tickets/new.php?affected=<?= implode(',', $nap['subscriber_ids']) ?>&desc=<?= rawurlencode($napDesc) ?>"
+                                               title="Create a repair ticket for all LOS subscribers in this NAP">
+                                                <i class="bi bi-tools"></i>
+                                            </a>
+                                        <?php endif; ?>
                                     </div>
-                                    <div class="d-flex align-items-center justify-content-between">
-                                        <span class="text-muted-c small"><?= $totalRecipients ?> phone<?= $totalRecipients !== 1 ? 's' : '' ?></span>
-                                        <button type="button"
-                                                class="btn btn-sm btn-danger los-blast"
-                                                data-zone="<?= htmlspecialchars($zone['zone_code']) ?>"
-                                                data-zone-id="<?= $zone['zone_id'] !== null ? (int) $zone['zone_id'] : '' ?>"
-                                                data-recipients="<?= htmlspecialchars(json_encode($zone['recipients'])) ?>"
-                                                <?= $lastBlastJson !== null ? 'data-last-blast="' . htmlspecialchars($lastBlastJson, ENT_QUOTES) . '"' : '' ?>
-                                                <?= !$canSms || $totalRecipients === 0 || !$smsGatewayConfigured ? 'disabled' : '' ?>
-                                                title="<?= !$canSms ? 'No SMS permission' : ($totalRecipients === 0 ? 'No valid phone numbers' : (!$smsGatewayConfigured ? 'SMS gateway not configured' : 'Blast SMS to this zone')) ?>">
-                                            <i class="bi bi-chat-dots me-1"></i> Blast SMS
-                                        </button>
-                                    </div>
-                                    <?php if ($canCreateTicket): ?>
-                                        <a class="btn btn-sm btn-danger w-100 mt-2"
-                                           href="<?= BASE_URL ?>/pages/tickets/new.php?affected=<?= implode(',', $zoneSubIds) ?>&desc=<?= rawurlencode($zoneDesc) ?>"
-                                           title="Create a repair ticket for all LOS subscribers in this zone">
-                                            <i class="bi bi-tools me-1"></i> Create Ticket
-                                        </a>
-                                    <?php endif; ?>
-                                    <?php if ($lastBlast !== null): ?>
-                                        <div class="mt-2 small text-success d-flex align-items-center gap-1">
-                                            <i class="bi bi-check2-circle"></i> Blast sent
-                                            <span class="text-muted-c"><?= htmlspecialchars(date('M j, H:i', strtotime((string) $lastBlast['sent_at']))) ?></span>
-                                        </div>
-                                    <?php endif; ?>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -413,35 +342,63 @@ $activePage = 'los-subscribers';
             </div>
         </div>
 
-        <div class="card mb-3">
-            <div class="card-header">
-                <span><i class="bi bi-collection me-1"></i> Zones</span>
-            </div>
-            <div class="card-body p-3">
-                <div class="row g-2">
-                    <div class="col-6 col-md-3 col-xl-2">
-                        <div class="stat-tile monitor-tile zone-tile active" data-zone="">
-                            <div class="stat-body">
-                                <div class="stat-value"><?= count($losSubscribers) ?></div>
-                                <div class="stat-label">All Zones</div>
-                            </div>
-                        </div>
+        <div class="row g-3">
+            <div class="col-lg-2 col-md-3">
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <span><i class="bi bi-collection me-1"></i> Zones</span>
                     </div>
-                    <?php foreach ($losByZone as $zone): ?>
-                        <div class="col-6 col-md-3 col-xl-2">
-                            <div class="stat-tile monitor-tile zone-tile" data-zone="<?= htmlspecialchars($zone['zone_code']) ?>">
+                    <div class="card-body p-3">
+                        <div class="d-flex flex-column gap-2">
+                            <div class="stat-tile monitor-tile zone-tile active" data-zone="">
                                 <div class="stat-body">
-                                    <div class="stat-value"><?= count($zone['subscribers']) ?></div>
-                                    <div class="stat-label"><?= htmlspecialchars($zone['zone_code']) ?></div>
+                                    <div class="stat-value"><?= count($losSubscribers) ?></div>
+                                    <div class="stat-label">All Zones</div>
                                 </div>
                             </div>
+                            <?php foreach ($losByZone as $zoneKey => $zone): ?>
+                                <?php
+                                    $totalRecipients = count($zone['recipients']);
+                                    $lastBlast = $zoneBlastInfo[$zoneKey] ?? null;
+                                    $lastBlastJson = $lastBlast !== null ? json_encode([
+                                        'sent_at' => (string) $lastBlast['sent_at'],
+                                        'sent_by' => $lastBlast['sent_by_name'] !== null ? (string) $lastBlast['sent_by_name'] : null,
+                                    ], JSON_UNESCAPED_UNICODE) : null;
+                                    $zoneSubIds = array_map(fn($zs) => (int) $zs['subscriber_id'], $zone['subscribers']);
+                                    $zoneDesc = 'Repair - LOS in Zone ' . $zone['zone_code'] . ' (' . count($zone['subscribers']) . ' subscriber' . (count($zone['subscribers']) !== 1 ? 's' : '') . ')';
+                                ?>
+                                <div class="stat-tile monitor-tile zone-tile" data-zone="<?= htmlspecialchars($zone['zone_code']) ?>">
+                                    <div class="stat-body">
+                                        <div class="stat-value"><?= count($zone['subscribers']) ?></div>
+                                        <div class="stat-label"><?= htmlspecialchars($zone['zone_code']) ?></div>
+                                        <div class="d-flex gap-1 align-items-center justify-content-between mt-2 pt-2 border-top">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-secondary py-0 px-2 los-blast"
+                                                    data-zone="<?= htmlspecialchars($zone['zone_code']) ?>"
+                                                    data-zone-id="<?= $zone['zone_id'] !== null ? (int) $zone['zone_id'] : '' ?>"
+                                                    data-recipients="<?= htmlspecialchars(json_encode($zone['recipients'])) ?>"
+                                                    <?= $lastBlastJson !== null ? 'data-last-blast="' . htmlspecialchars($lastBlastJson, ENT_QUOTES) . '"' : '' ?>
+                                                    <?= !$canSms || $totalRecipients === 0 || !$smsGatewayConfigured ? 'disabled' : '' ?>
+                                                    title="<?= !$canSms ? 'No SMS permission' : ($totalRecipients === 0 ? 'No valid phone numbers' : (!$smsGatewayConfigured ? 'SMS gateway not configured' : 'Blast SMS to this zone')) ?>">
+                                                <i class="bi bi-chat-dots"></i>
+                                            </button>
+                                            <?php if ($canCreateTicket): ?>
+                                                <a class="btn btn-sm btn-outline-danger py-0 px-2"
+                                                   href="<?= BASE_URL ?>/pages/tickets/new.php?affected=<?= implode(',', $zoneSubIds) ?>&desc=<?= rawurlencode($zoneDesc) ?>"
+                                                   title="Create a repair ticket for all LOS subscribers in this zone">
+                                                    <i class="bi bi-tools"></i>
+                                                </a>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
                         </div>
-                    <?php endforeach; ?>
+                    </div>
                 </div>
             </div>
-        </div>
-
-        <div class="card">
+            <div class="col-lg-10 col-md-9">
+                <div class="card">
             <div class="card-header">
                 <span><i class="bi bi-exclamation-triangle me-1"></i> LOS Subscribers</span>
                 <?php if (count($losSubscribers) > 0): ?>
@@ -535,6 +492,8 @@ $activePage = 'los-subscribers';
                         </tbody>
                     </table>
                 </div>
+            </div>
+        </div>
             </div>
         </div>
     </div>
