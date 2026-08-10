@@ -87,7 +87,7 @@ check('soft delete preserves row', $row4 !== null);
 // --- pages exist ---
 check('tickets index page exists', is_file('C:/laragon/www/NoxRadius/pages/tickets/index.php'));
 check('tickets new page exists', is_file('C:/laragon/www/NoxRadius/pages/tickets/new.php'));
-check('tickets internal page exists', is_file('C:/laragon/www/NoxRadius/pages/tickets/internal.php'));
+check('tickets internal page removed', !is_file('C:/laragon/www/NoxRadius/pages/tickets/internal.php'));
 check('tickets escalated page exists', is_file('C:/laragon/www/NoxRadius/pages/tickets/escalated.php'));
 
 // --- pages not placeholder ---

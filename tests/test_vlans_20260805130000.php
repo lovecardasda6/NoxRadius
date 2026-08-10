@@ -58,9 +58,8 @@ check('vlan_delete soft deletes', strpos($delete, "soft_delete('vlans'") !== fal
 check('vlan_delete audits', strpos($delete, "audit_log('vlans'") !== false);
 
 $sidebar = file_get_contents('C:/laragon/www/NoxRadius/templates/partials/sidebar.php');
-check('sidebar has VLANs', strpos($sidebar, "'label' => 'VLANs'") !== false);
-check('sidebar links vlans.php', strpos($sidebar, 'vlans.php') !== false);
-check('sidebar gates by permission', strpos($sidebar, "'page' => 'vlans'") !== false && strpos($sidebar, "'permission' => 'networks.view'") !== false);
+check('sidebar hides VLANs', strpos($sidebar, "'label' => 'VLANs'") === false);
+check('sidebar does not link vlans.php', strpos($sidebar, 'vlans.php') === false);
 
 // Functional: create, duplicate, range, delete via the real endpoints (subprocess,
 // since json_response() calls exit()).

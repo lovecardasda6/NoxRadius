@@ -101,9 +101,11 @@ foreach ($losRows as $row) {
                 'count' => 0,
                 'latitude' => $napLat,
                 'longitude' => $napLng,
+                'subscriber_ids' => [],
             ];
         }
         $napLosSummary[$napKey]['count']++;
+        $napLosSummary[$napKey]['subscriber_ids'][] = (int) $row['subscriber_id'];
     }
 }
 
@@ -168,6 +170,8 @@ foreach ($losByZone as $zoneKey => $zone) {
 
 $canSms = auth_can('sms_gateway.manage');
 $smsGatewayConfigured = sms_gateway_config() !== null;
+
+$canCreateTicket = auth_can('tickets.create');
 
 $smsTemplates = array_values(array_filter(sms_templates_list(), function ($t) {
     return (int) $t['is_active'] === 1;
@@ -327,6 +331,14 @@ $activePage = 'los-subscribers';
                                             <i class="bi bi-geo-alt-fill me-1"></i> View in Map
                                         </button>
                                     <?php endif; ?>
+                                    <?php if ($canCreateTicket): ?>
+                                        <?php $napDesc = 'Repair - LOS in NAP ' . $nap['nap_name'] . ' (' . $nap['count'] . ' subscriber' . ($nap['count'] !== 1 ? 's' : '') . ')'; ?>
+                                        <a class="btn btn-sm btn-danger w-100 mt-2"
+                                           href="<?= BASE_URL ?>/pages/tickets/new.php?affected=<?= implode(',', $nap['subscriber_ids']) ?>&desc=<?= rawurlencode($napDesc) ?>"
+                                           title="Create a repair ticket for all LOS subscribers in this NAP">
+                                            <i class="bi bi-tools me-1"></i> Create Ticket
+                                        </a>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -354,6 +366,8 @@ $activePage = 'los-subscribers';
                                 'sent_at' => (string) $lastBlast['sent_at'],
                                 'sent_by' => $lastBlast['sent_by_name'] !== null ? (string) $lastBlast['sent_by_name'] : null,
                             ], JSON_UNESCAPED_UNICODE) : null; ?>
+                            <?php $zoneSubIds = array_map(fn($zs) => (int) $zs['subscriber_id'], $zone['subscribers']); ?>
+                            <?php $zoneDesc = 'Repair - LOS in Zone ' . $zone['zone_code'] . ' (' . count($zone['subscribers']) . ' subscriber' . (count($zone['subscribers']) !== 1 ? 's' : '') . ')'; ?>
                             <div class="col-12 col-md-6 col-xl-4">
                                 <div class="border rounded-3 p-3 h-100">
                                     <div class="d-flex align-items-center justify-content-between mb-2">
@@ -378,6 +392,13 @@ $activePage = 'los-subscribers';
                                             <i class="bi bi-chat-dots me-1"></i> Blast SMS
                                         </button>
                                     </div>
+                                    <?php if ($canCreateTicket): ?>
+                                        <a class="btn btn-sm btn-danger w-100 mt-2"
+                                           href="<?= BASE_URL ?>/pages/tickets/new.php?affected=<?= implode(',', $zoneSubIds) ?>&desc=<?= rawurlencode($zoneDesc) ?>"
+                                           title="Create a repair ticket for all LOS subscribers in this zone">
+                                            <i class="bi bi-tools me-1"></i> Create Ticket
+                                        </a>
+                                    <?php endif; ?>
                                     <?php if ($lastBlast !== null): ?>
                                         <div class="mt-2 small text-success d-flex align-items-center gap-1">
                                             <i class="bi bi-check2-circle"></i> Blast sent
@@ -441,6 +462,9 @@ $activePage = 'los-subscribers';
                                 <th>Reason</th>
                                 <th>Last Change</th>
                                 <th>SMS</th>
+                                <?php if ($canCreateTicket): ?>
+                                    <th style="width: 100px;">Ticket</th>
+                                <?php endif; ?>
                                 <th style="width: 110px;">Locate</th>
                             </tr>
                         </thead>
@@ -478,6 +502,16 @@ $activePage = 'los-subscribers';
                                             <span class="badge text-bg-light border text-muted-c">No SMS</span>
                                         <?php endif; ?>
                                     </td>
+                                    <?php if ($canCreateTicket): ?>
+                                        <td>
+                                            <?php $subDesc = 'Repair - LOS for ' . $sub['name'] . ' (ONT ' . $sub['ont_serial'] . ', PON ' . $sub['pon_port'] . '/' . $sub['onu_index'] . ')'; ?>
+                                            <a class="btn btn-sm btn-outline-danger btn-sm d-inline-flex align-items-center gap-1"
+                                               href="<?= BASE_URL ?>/pages/tickets/new.php?affected=<?= (int) $sub['subscriber_id'] ?>&desc=<?= rawurlencode($subDesc) ?>"
+                                               title="Create a repair ticket for this subscriber">
+                                                <i class="bi bi-tools"></i> Ticket
+                                            </a>
+                                        </td>
+                                    <?php endif; ?>
                                     <td>
                                         <?php if ($sub['latitude'] !== null && $sub['longitude'] !== null): ?>
                                             <button type="button"
@@ -496,7 +530,7 @@ $activePage = 'los-subscribers';
                                 </tr>
                             <?php endforeach; ?>
                             <?php if (count($losSubscribers) === 0): ?>
-                                <tr><td colspan="10" class="text-center text-muted-c py-4">No LOS alarms mapped to subscribers.</td></tr>
+                                <tr><td colspan="<?= $canCreateTicket ? 11 : 10 ?>" class="text-center text-muted-c py-4">No LOS alarms mapped to subscribers.</td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>

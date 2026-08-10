@@ -108,7 +108,7 @@ check('new page has contact_person', strpos($newContent, 'contact_person') !== f
 check('new page has contact_number', strpos($newContent, 'contact_number') !== false);
 check('new page has address field', strpos($newContent, 'name="address"') !== false);
 check('new page has branch select', strpos($newContent, 'branch_id') !== false);
-check('new page has plan/ subscription', strpos($newContent, 'plan_id') !== false);
+check('new page no longer has subscription select', strpos($newContent, 'repair_plan_id') === false);
 check('new page embeds employee branch data', strpos($newContent, 'TICKET_EMPLOYEES') !== false && strpos($newContent, 'branch_id') !== false);
 check('new page filters personnel by branch', strpos($newContent, '$("#branch_id").on("change"') !== false);
 
@@ -119,7 +119,7 @@ check('save stores scheduled_at', strpos($saveContent, "'scheduled_at'") !== fal
 check('save stores contact_person', strpos($saveContent, "'contact_person'") !== false);
 check('save stores address', strpos($saveContent, "'address'") !== false);
 check('save stores branch_id', strpos($saveContent, "'branch_id'") !== false);
-check('save stores plan_id', strpos($saveContent, "'plan_id'") !== false);
+check('save no longer stores plan_id', strpos($saveContent, "'plan_id'") === false);
 
 // --- crud.js handles tabs ---
 $crudContent = file_get_contents('C:/laragon/www/NoxRadius/assets/js/crud.js');

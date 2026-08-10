@@ -33,12 +33,9 @@ $sidebarNav = [
         ['page' => 'live-maps', 'label' => 'Live Maps', 'href' => BASE_URL . '/pages/live-maps/index.php', 'icon' => 'bi bi-geo-alt'],
     ]],
     ['section' => 'Networks', 'icon' => 'bi bi-hdd-network-fill', 'items' => [
-        ['page' => 'ip-pool', 'label' => 'IP Pool', 'href' => BASE_URL . '/pages/networks/ip-pool.php', 'icon' => 'bi bi-hdd'],
         ['page' => 'nas', 'label' => 'NAS', 'href' => BASE_URL . '/pages/networks/nas.php', 'icon' => 'bi bi-router', 'permission' => 'networks.view'],
         ['page' => 'olt-management', 'label' => 'OLT Management', 'href' => BASE_URL . '/pages/networks/olt-management.php', 'icon' => 'bi bi-hdd-stack-fill', 'permission' => 'networks.view'],
         ['page' => 'zones', 'label' => 'Zones', 'href' => BASE_URL . '/pages/networks/zones.php', 'icon' => 'bi bi-geo-alt', 'permission' => 'networks.view'],
-        ['page' => 'vlans', 'label' => 'VLANs', 'href' => BASE_URL . '/pages/networks/vlans.php', 'icon' => 'bi bi-ethernet', 'permission' => 'networks.view'],
-        ['page' => 'waiting-auth', 'label' => 'Waiting Auth', 'href' => BASE_URL . '/pages/networks/waiting-auth.php', 'icon' => 'bi bi-shield-exclamation', 'permission' => 'networks.view'],
         ['page' => 'nodes', 'label' => 'Nodes', 'href' => BASE_URL . '/pages/networks/nodes.php', 'icon' => 'bi bi-diagram-3', 'permission' => 'networks.view'],
         ['page' => 'topology-tree', 'label' => 'Topology Tree', 'href' => BASE_URL . '/pages/networks/topology-tree.php', 'icon' => 'bi bi-bezier2'],
         ['page' => 'live-map', 'label' => 'Live Map', 'href' => BASE_URL . '/pages/networks/live-map.php', 'icon' => 'bi bi-map', 'permission' => 'networks.view'],
@@ -49,7 +46,6 @@ $sidebarNav = [
     ['section' => 'Ticket', 'icon' => 'bi bi-life-preserver', 'items' => [
         ['page' => 'ticket-new', 'label' => 'New', 'href' => BASE_URL . '/pages/tickets/new.php', 'icon' => 'bi bi-plus-circle', 'permission' => 'tickets.create'],
         ['page' => 'ticket-list', 'label' => 'List', 'href' => BASE_URL . '/pages/tickets/index.php', 'icon' => 'bi bi-list-ul', 'permission' => 'tickets.view'],
-        ['page' => 'ticket-internal', 'label' => 'Internal', 'href' => BASE_URL . '/pages/tickets/internal.php', 'icon' => 'bi bi-people', 'permission' => 'tickets.view'],
         ['page' => 'ticket-escalated', 'label' => 'Escalated', 'href' => BASE_URL . '/pages/tickets/escalated.php', 'icon' => 'bi bi-arrow-up-circle', 'permission' => 'tickets.view'],
     ]],
     ['section' => 'System', 'icon' => 'bi bi-gear-fill', 'items' => [

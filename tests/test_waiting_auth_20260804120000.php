@@ -40,9 +40,8 @@ check('uses olt_state_label', strpos($page, 'olt_state_label') !== false);
 check('defines BASE_URL in js', strpos($page, 'window.BASE_URL = ') !== false);
 
 $sidebar = file_get_contents('C:/laragon/www/NoxRadius/templates/partials/sidebar.php');
-check('sidebar has Waiting Auth', strpos($sidebar, "'label' => 'Waiting Auth'") !== false);
-check('sidebar links waiting-auth.php', strpos($sidebar, 'waiting-auth.php') !== false);
-check('sidebar gates by permission', strpos($sidebar, "'page' => 'waiting-auth'") !== false && strpos($sidebar, "'permission' => 'networks.view'") !== false);
+check('sidebar hides Waiting Auth', strpos($sidebar, "'label' => 'Waiting Auth'") === false);
+check('sidebar does not link waiting-auth.php', strpos($sidebar, 'waiting-auth.php') === false);
 
 $monitor = file_get_contents('C:/laragon/www/NoxRadius/pages/main/monitoring.php');
 check('monitoring links to waiting-auth', strpos($monitor, 'waiting-auth.php') !== false);

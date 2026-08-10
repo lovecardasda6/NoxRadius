@@ -14,9 +14,13 @@ auth_require_permission('tickets.view');
 $canManage = auth_can('tickets.manage');
 
 $tickets = db_fetch_all(
-    'SELECT t.*, CONCAT(s.first_name, " ", s.last_name) AS subscriber_name
+    'SELECT t.*, CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
+            CONCAT(e.first_name, " ", e.last_name) AS assigned_name,
+            (SELECT COUNT(*) FROM ticket_subscribers ts
+             WHERE ts.ticket_id = t.id AND ts.deleted_at IS NULL) AS affected_count
      FROM tickets t
      LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
+     LEFT JOIN employees e ON e.id = t.assigned_to AND e.deleted_at IS NULL
      WHERE t.deleted_at IS NULL AND t.priority = "urgent"
      ORDER BY t.created_at DESC'
 );
@@ -65,7 +69,6 @@ $activePage = 'ticket-escalated';
                                 <th>Subject</th>
                                 <th>Subscriber</th>
                                 <th>Status</th>
-                                <th>Category</th>
                                 <th>Assigned To</th>
                                 <th>Created</th>
                                 <?php if ($canManage): ?><th style="width: 100px;">Actions</th><?php endif; ?>
@@ -77,7 +80,10 @@ $activePage = 'ticket-escalated';
                                     <td></td>
                                     <td class="fw-semibold"><?= htmlspecialchars($t['subject']) ?></td>
                                     <td>
-                                        <?php if ($t['subscriber_id'] !== null): ?>
+                                        <?php if ((int) $t['affected_count'] > 1): ?>
+                                            <span class="badge bg-primary"><i class="bi bi-people me-1"></i>Group Repair</span>
+                                            <div class="text-muted-c small mt-1"><?= (int) $t['affected_count'] ?> affected subscribers</div>
+                                        <?php elseif ($t['subscriber_id'] !== null): ?>
                                             <a href="<?= BASE_URL ?>/pages/subscribers/view.php?id=<?= (int) $t['subscriber_id'] ?>"><?= htmlspecialchars($t['subscriber_name']) ?></a>
                                         <?php else: ?>
                                             <span class="text-muted-c">—</span>
@@ -87,13 +93,12 @@ $activePage = 'ticket-escalated';
                                         <?php $statusBadge = match ($t['status']) { 'open' => 'primary', 'in_progress' => 'warning', 'resolved' => 'success', 'closed' => 'secondary', default => 'secondary' }; ?>
                                         <span class="badge bg-<?= $statusBadge ?>"><?= htmlspecialchars(str_replace('_', ' ', $t['status'])) ?></span>
                                     </td>
-                                    <td><?= htmlspecialchars($t['category']) ?></td>
-                                    <td><?= $t['assigned_to'] !== null ? htmlspecialchars($t['assigned_to']) : '<span class="text-muted-c">Unassigned</span>' ?></td>
+                                    <td><?= $t['assigned_to'] !== null ? htmlspecialchars($t['assigned_name']) : '<span class="text-muted-c">Unassigned</span>' ?></td>
                                     <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $t['created_at']))) ?></td>
                                     <?php if ($canManage): ?>
                                         <td>
                                             <div class="d-flex gap-1">
-                                                <button class="icon-btn btn-edit" data-id="<?= (int) $t['id'] ?>" data-subscriber-id="<?= (int) ($t['subscriber_id'] ?? 0) ?>" data-subject="<?= htmlspecialchars($t['subject']) ?>" data-description="<?= htmlspecialchars((string) $t['description']) ?>" data-status="<?= htmlspecialchars($t['status']) ?>" data-priority="<?= htmlspecialchars($t['priority']) ?>" data-category="<?= htmlspecialchars($t['category']) ?>" data-assigned-to="<?= (int) ($t['assigned_to'] ?? 0) ?>" title="Edit"><i class="bi bi-pencil"></i></button>
+                                                <button class="icon-btn btn-edit" data-id="<?= (int) $t['id'] ?>" data-subscriber-id="<?= (int) ($t['subscriber_id'] ?? 0) ?>" data-subject="<?= htmlspecialchars($t['subject']) ?>" data-description="<?= htmlspecialchars((string) $t['description']) ?>" data-status="<?= htmlspecialchars($t['status']) ?>" data-priority="<?= htmlspecialchars($t['priority']) ?>" data-assigned-to="<?= (int) ($t['assigned_to'] ?? 0) ?>" title="Edit"><i class="bi bi-pencil"></i></button>
                                                 <button class="icon-btn text-danger btn-delete" data-id="<?= (int) $t['id'] ?>" data-subject="<?= htmlspecialchars($t['subject']) ?>" title="Delete"><i class="bi bi-trash"></i></button>
                                             </div>
                                         </td>
@@ -136,7 +141,7 @@ $activePage = 'ticket-escalated';
                         <label for="description" class="form-label">Description</label>
                         <textarea class="form-control" id="description" name="description" rows="3"></textarea>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <label for="status" class="form-label">Status</label>
                         <select class="form-select" id="status" name="status">
                             <option value="open">Open</option>
@@ -145,7 +150,7 @@ $activePage = 'ticket-escalated';
                             <option value="closed">Closed</option>
                         </select>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <label for="priority" class="form-label">Priority</label>
                         <select class="form-select" id="priority" name="priority">
                             <option value="low">Low</option>
@@ -154,17 +159,7 @@ $activePage = 'ticket-escalated';
                             <option value="urgent">Urgent</option>
                         </select>
                     </div>
-                    <div class="col-md-4">
-                        <label for="category" class="form-label">Category</label>
-                        <select class="form-select" id="category" name="category">
-                            <option value="billing">Billing</option>
-                            <option value="technical">Technical</option>
-                            <option value="installation">Installation</option>
-                            <option value="internal">Internal</option>
-                            <option value="other">Other</option>
-                        </select>
-                    </div>
-                    <div class="col-12">
+                    <div class="col-md-6">
                         <label for="assigned_to" class="form-label">Assigned To</label>
                         <select class="form-select" id="assigned_to" name="assigned_to">
                             <option value="">— Unassigned —</option>

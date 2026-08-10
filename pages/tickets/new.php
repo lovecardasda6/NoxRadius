@@ -12,15 +12,36 @@ require_once __DIR__ . '/../../helpers/csrf.php';
 auth_require_permission('tickets.create');
 
 $subscribers = db_fetch_all(
-    'SELECT s.id, s.first_name, s.middle_name, s.last_name, s.suffix, s.plan_id, p.name AS plan_name
+    'SELECT s.id, s.first_name, s.middle_name, s.last_name, s.suffix, s.plan_id, p.name AS plan_name,
+            s.branch_id, b.name AS branch_name
      FROM subscribers s
      LEFT JOIN internet_plans p ON p.id = s.plan_id
+     LEFT JOIN branches b ON b.id = s.branch_id
      WHERE s.deleted_at IS NULL
      ORDER BY s.first_name'
 );
+
+// Optional deep-link from pages like LOS Subscribers: new.php?affected=1,2,3
+// pre-selects those subscribers and &desc= pre-fills the repair description.
+$preselectedIds = [];
+if (isset($_GET['affected']) && trim((string) $_GET['affected']) !== '') {
+    foreach (explode(',', (string) $_GET['affected']) as $part) {
+        $sid = (int) $part;
+        if ($sid > 0) {
+            $preselectedIds[] = $sid;
+        }
+    }
+    $preselectedIds = array_values(array_unique($preselectedIds));
+    if ($preselectedIds !== []) {
+        $in = implode(',', $preselectedIds);
+        $found = db_fetch_all('SELECT id FROM subscribers WHERE id IN (' . $in . ') AND deleted_at IS NULL');
+        $foundIds = array_map('intval', array_column($found, 'id'));
+        $preselectedIds = array_values(array_intersect($preselectedIds, $foundIds));
+    }
+}
+$preselectedDescription = trim((string) ($_GET['desc'] ?? ''));
 $employees = db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name, branch_id FROM employees WHERE deleted_at IS NULL ORDER BY first_name');
 $branches = db_fetch_all('SELECT id, name FROM branches WHERE deleted_at IS NULL ORDER BY name');
-$plans = db_fetch_all('SELECT id, name FROM internet_plans WHERE is_active = 1 AND deleted_at IS NULL ORDER BY name');
 
 $pageTitle = 'New Ticket';
 $activePage = 'ticket-new';
@@ -72,28 +93,37 @@ $activePage = 'ticket-new';
                     <!-- REPAIR TAB -->
                     <div id="tabRepair" class="service-tab">
                         <div class="row g-3">
-                            <div class="col-md-6">
-                                <label for="subscriberSearch" class="form-label">Subscriber or Account ID</label>
+                            <div class="col-12">
+                                <label for="subscriberSearch" class="form-label">Affected Subscribers <span class="text-muted-c small">(search by name or account ID)</span></label>
                                 <div class="position-relative">
-                                    <input type="text" class="form-control" id="subscriberSearch" placeholder="Type name or account ID (ACCT-xxxxx)..." autocomplete="off">
+                                    <input type="text" class="form-control" id="subscriberSearch" placeholder="Type name or account ID (ACCT-xxxxx) to add a subscriber..." autocomplete="off">
                                     <input type="hidden" name="subscriber_id" id="subscriber_id" value="">
                                     <ul class="list-group position-absolute w-100 d-none" id="subscriberList" style="z-index:1050;max-height:220px;overflow-y:auto;"></ul>
                                 </div>
-                                <div class="form-text" id="subscriberCurrent">No subscriber selected.</div>
+                                <div id="affectedSubscriberChips" class="d-flex flex-wrap gap-2 mt-2"></div>
+                                <div class="form-text" id="subscriberCurrent">No affected subscribers added yet. Add every subscriber hit by this issue — the technician can verify they are back online after the repair.</div>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-12">
                                 <label for="scheduled_at" class="form-label">Date &amp; Time of Repair</label>
                                 <input type="datetime-local" class="form-control" id="scheduled_at" name="scheduled_at">
                             </div>
                             <div class="col-md-6">
-                                <label for="repair_plan_id" class="form-label">Subscription</label>
-                                <select class="form-select" id="repair_plan_id" name="repair_plan_id">
-                                    <option value="">— Select subscription —</option>
-                                    <?php foreach ($plans as $pl): ?>
-                                        <option value="<?= (int) $pl['id'] ?>"><?= htmlspecialchars($pl['name']) ?></option>
+                                <label for="repair_branch_id" class="form-label">Assigned Branch</label>
+                                <select class="form-select" id="repair_branch_id" name="repair_branch_id">
+                                    <option value="">— Select branch —</option>
+                                    <?php foreach ($branches as $b): ?>
+                                        <option value="<?= (int) $b['id'] ?>"><?= htmlspecialchars($b['name']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
-                                <div class="form-text">Auto-filled from the subscriber's current plan.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="repair_assigned_to" class="form-label">Assigned Technician</label>
+                                <select class="form-select" id="repair_assigned_to" name="repair_assigned_to">
+                                    <option value="">— Unassigned —</option>
+                                    <?php foreach ($employees as $emp): ?>
+                                        <option value="<?= (int) $emp['id'] ?>"><?= htmlspecialchars($emp['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
                             </div>
                             <div class="col-12">
                                 <label for="repair_description" class="form-label">Description</label>
@@ -151,7 +181,7 @@ $activePage = 'ticket-new';
                     </div>
 
                     <div class="row g-3 mt-1">
-                        <div class="col-md-4" id="statusFieldCol">
+                        <div class="col-md-6" id="statusFieldCol">
                             <label for="status" class="form-label">Status</label>
                             <select class="form-select" id="status" name="status">
                                 <option value="open" selected>Open</option>
@@ -160,23 +190,13 @@ $activePage = 'ticket-new';
                                 <option value="closed">Closed</option>
                             </select>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <label for="priority" class="form-label">Priority</label>
                             <select class="form-select" id="priority" name="priority">
                                 <option value="low">Low</option>
                                 <option value="medium" selected>Medium</option>
                                 <option value="high">High</option>
                                 <option value="urgent">Urgent</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4" id="categoryFieldCol">
-                            <label for="category" class="form-label">Category</label>
-                            <select class="form-select" id="category" name="category">
-                                <option value="billing">Billing</option>
-                                <option value="technical" selected>Technical</option>
-                                <option value="installation">Installation</option>
-                                <option value="internal">Internal</option>
-                                <option value="other">Other</option>
                             </select>
                         </div>
                     </div>
@@ -200,6 +220,8 @@ $activePage = 'ticket-new';
 <script src="../../assets/js/crud.js"></script>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
+    var TICKET_PRESELECTED = <?= json_encode($preselectedIds) ?>;
+    var TICKET_PRESELECTED_DESC = <?= json_encode($preselectedDescription) ?>;
     var TICKET_SUBSCRIBERS = <?= json_encode(array_map(function ($s) {
         return [
             'id' => (int) $s['id'],
@@ -207,6 +229,8 @@ $activePage = 'ticket-new';
             'name' => trim($s['first_name'] . ' ' . $s['middle_name'] . ' ' . $s['last_name'] . ($s['suffix'] !== '' ? ' ' . $s['suffix'] : '')),
             'plan_id' => (int) ($s['plan_id'] ?? 0),
             'plan_name' => $s['plan_name'] ?? '',
+            'branch_id' => (int) ($s['branch_id'] ?? 0),
+            'branch_name' => $s['branch_name'] ?? '',
         ];
     }, $subscribers)) ?>;
     var TICKET_EMPLOYEES = <?= json_encode(array_map(function ($e) {
@@ -244,11 +268,68 @@ $activePage = 'ticket-new';
             }).slice(0, 20));
         }
 
+        var selectedAffected = [];
+
+        function autoAssignRepairTeam(sub) {
+            if (!sub || sub.branch_id <= 0) return;
+            $("#repair_branch_id").val(String(sub.branch_id));
+            filterAssignedByBranch($("#repair_branch_id"), $("#repair_assigned_to"));
+            var first = $("#repair_assigned_to option").not('[value=""]').first();
+            if (first.length) {
+                $("#repair_assigned_to").val(first.val());
+            }
+        }
+
+        function prefillAffectedFromQuery() {
+            $.each(TICKET_PRESELECTED || [], function (i, id) {
+                var sub = $.grep(TICKET_SUBSCRIBERS, function (s) { return String(s.id) === String(id); })[0];
+                if (!sub) return;
+                if (selectedAffected.length === 0) {
+                    autoAssignRepairTeam(sub);
+                }
+                selectedAffected.push(sub);
+            });
+            if (TICKET_PRESELECTED_DESC) {
+                $("#repair_description").val(TICKET_PRESELECTED_DESC);
+            }
+            if (selectedAffected.length > 0) {
+                renderAffectedChips();
+            }
+        }
+
+        function renderAffectedChips() {
+            var $wrap = $("#affectedSubscriberChips").empty();
+            $.each(selectedAffected, function (i, item) {
+                $("<span>").addClass("badge bg-secondary-subtle text-secondary border d-inline-flex align-items-center gap-2 py-2 px-3")
+                    .append(
+                        $("<span>").html('<span class="fw-semibold text-dark">' + item.name + '</span> <span class="small">ACCT-' + item.account_id + "</span>"),
+                        $("<button>").addClass("btn-close btn-sm ms-1").attr("type", "button")
+                            .attr("aria-label", "Remove " + item.name)
+                            .attr("data-id", String(item.id))
+                    )
+                    .appendTo($wrap);
+            });
+            if (selectedAffected.length > 0) {
+                $("#subscriber_id").val(selectedAffected[0].id);
+                $("#subscriberCurrent").text(selectedAffected.length + " subscriber" + (selectedAffected.length > 1 ? "s" : "") + " selected for monitoring.");
+            } else {
+                $("#subscriber_id").val("");
+                $("#subscriberCurrent").text("No affected subscribers added yet. Add every subscriber hit by this issue — the technician can verify they are back online after the repair.");
+            }
+            // When more than one subscriber is selected, suggest a "Group Repair"
+            // subject unless the user already typed one. Type select is untouched.
+            var subject = $("#subject").val().trim();
+            if (selectedAffected.length > 1 && subject === "") {
+                $("#subject").val("Group Repair - " + selectedAffected.length + " subscribers");
+            }
+            $.each(selectedAffected, function (i, item) {
+                $("<input>").attr({ type: "hidden", name: "affected_subscribers[]", value: item.id }).appendTo($wrap);
+            });
+        }
+
         var subTimer = null;
         $("#subscriberSearch").on("input", function () {
             var term = $(this).val().trim();
-            $("#subscriber_id").val("");
-            $("#subscriberCurrent").text("No subscriber selected.");
             clearTimeout(subTimer);
             if (term === "") {
                 $("#subscriberList").addClass("d-none");
@@ -273,14 +354,28 @@ $activePage = 'ticket-new';
         $("#subscriberList").on("mousedown", ".subscriber-option", function (e) {
             e.preventDefault();
             var id = String($(this).data("id"));
-            $("#subscriber_id").val(id);
-            $("#subscriberSearch").val($(this).find(".fw-semibold").text());
-            $("#subscriberCurrent").text("Selected: " + $(this).text());
-            $("#subscriberList").addClass("d-none");
-            var sub = $.grep(TICKET_SUBSCRIBERS, function (s) { return String(s.id) === id; })[0];
-            if (sub && sub.plan_id) {
-                $("#repair_plan_id").val(String(sub.plan_id));
+            if ($.grep(selectedAffected, function (s) { return String(s.id) === id; }).length > 0) {
+                $("#subscriberSearch").val("");
+                $("#subscriberList").addClass("d-none");
+                return;
             }
+            var sub = $.grep(TICKET_SUBSCRIBERS, function (s) { return String(s.id) === id; })[0];
+            if (!sub) {
+                return;
+            }
+            if (selectedAffected.length === 0) {
+                autoAssignRepairTeam(sub);
+            }
+            selectedAffected.push(sub);
+            $("#subscriberSearch").val("");
+            $("#subscriberList").addClass("d-none");
+            renderAffectedChips();
+        });
+
+        $("#affectedSubscriberChips").on("click", ".btn-close", function () {
+            var id = String($(this).data("id"));
+            selectedAffected = $.grep(selectedAffected, function (s) { return String(s.id) !== id; });
+            renderAffectedChips();
         });
 
         $(document).on("mousedown", function (e) {
@@ -293,22 +388,31 @@ $activePage = 'ticket-new';
             var isInstall = $(this).val() === "install";
             $("#tabInstall").toggleClass("d-none", !isInstall);
             $("#tabRepair").toggleClass("d-none", isInstall);
-            $("#categoryFieldCol").toggleClass("d-none", isInstall);
             $("#statusFieldCol").toggleClass("d-none", isInstall);
             if (isInstall && $("#subject").val() === "") {
                 $("#subject").focus();
             }
         });
 
-        $("#branch_id").on("change", function () {
-            var branchId = $(this).val() || "";
-            var $sel = $("#assigned_to").html('<option value="">— Unassigned —</option>');
+        function filterAssignedByBranch($branchSel, $empSel) {
+            var branchId = $branchSel.val() || "";
+            var $sel = $empSel.html('<option value="">— Unassigned —</option>');
             $.each(TICKET_EMPLOYEES, function (i, emp) {
                 if (branchId === "" || String(emp.branch_id) === String(branchId)) {
                     $("<option>").attr("value", emp.id).text(emp.name).appendTo($sel);
                 }
             });
+        }
+
+        $("#branch_id").on("change", function () {
+            filterAssignedByBranch($(this), $("#assigned_to"));
         });
+
+        $("#repair_branch_id").on("change", function () {
+            filterAssignedByBranch($(this), $("#repair_assigned_to"));
+        });
+
+        prefillAffectedFromQuery();
 
         CRUD.initNewTicket();
     });

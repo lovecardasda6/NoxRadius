@@ -29,23 +29,99 @@ if ($subscriberId > 0 && db_fetch_one('SELECT id FROM subscribers WHERE id = :id
     json_response(false, 'Selected subscriber does not exist.');
 }
 
+// Affected subscribers (multiple) captured on the Repair tab. Every ID must be a
+// real subscriber. An empty / missing list means "no affected subscribers".
+$syncAffected = is_array($input['affected_subscribers'] ?? null);
+$affected = [];
+if ($syncAffected) {
+    foreach ($input['affected_subscribers'] as $val) {
+        $sid = (int) $val;
+        if ($sid > 0) {
+            $affected[] = $sid;
+        }
+    }
+    $affected = array_values(array_unique($affected));
+    if ($affected !== []) {
+        $in = implode(',', $affected);
+        $found = db_fetch_all('SELECT id FROM subscribers WHERE id IN (' . $in . ') AND deleted_at IS NULL');
+        $foundIds = array_map('intval', array_column($found, 'id'));
+        foreach ($affected as $sid) {
+            if (!in_array($sid, $foundIds, true)) {
+                json_response(false, 'One of the affected subscribers does not exist.');
+            }
+        }
+    }
+}
+
+/**
+ * Sync the ticket's affected-subscriber list (soft-delete removed rows, restore
+ * or insert added ones). Snapshots are preserved when a subscriber is re-added.
+ */
+function ticket_sync_affected_subscribers(int $ticketId, array $subscriberIds): void
+{
+    $subscriberIds = array_values(array_unique(array_filter(array_map('intval', $subscriberIds), fn($v) => $v > 0)));
+    $userId = auth_user_id();
+    $now = date('Y-m-d H:i:s');
+
+    $active = db_fetch_all(
+        'SELECT id, subscriber_id FROM ticket_subscribers WHERE ticket_id = :ticket AND deleted_at IS NULL',
+        ['ticket' => $ticketId]
+    );
+    $activeBySub = [];
+    foreach ($active as $row) {
+        $activeBySub[(int) $row['subscriber_id']] = (int) $row['id'];
+    }
+
+    foreach ($activeBySub as $subId => $rowId) {
+        if (!in_array($subId, $subscriberIds, true)) {
+            db_update('ticket_subscribers', [
+                'updated_by' => $userId,
+                'deleted_at' => $now,
+                'deleted_by' => $userId,
+                'deleted_remarks' => null,
+            ], 'id = :id', ['id' => $rowId]);
+        }
+    }
+
+    foreach ($subscriberIds as $subId) {
+        if (isset($activeBySub[$subId])) {
+            continue;
+        }
+        $soft = db_fetch_one(
+            'SELECT id FROM ticket_subscribers
+             WHERE ticket_id = :ticket AND subscriber_id = :sub AND deleted_at IS NOT NULL
+             ORDER BY id DESC LIMIT 1',
+            ['ticket' => $ticketId, 'sub' => $subId]
+        );
+        if ($soft !== null) {
+            db_update('ticket_subscribers', [
+                'updated_by' => $userId,
+                'deleted_at' => null,
+                'deleted_by' => null,
+                'deleted_remarks' => null,
+            ], 'id = :id', ['id' => (int) $soft['id']]);
+        } else {
+            db_insert('ticket_subscribers', [
+                'ticket_id' => $ticketId,
+                'subscriber_id' => $subId,
+                'created_by' => $userId,
+            ]);
+        }
+    }
+}
+
 $validStatuses = ['open', 'in_progress', 'resolved', 'closed'];
 $status = in_array($input['status'] ?? '', $validStatuses, true) ? $input['status'] : 'open';
 
 $validPriorities = ['low', 'medium', 'high', 'urgent'];
 $priority = in_array($input['priority'] ?? '', $validPriorities, true) ? $input['priority'] : 'medium';
 
-$validCategories = ['billing', 'technical', 'installation', 'internal', 'other'];
-$category = in_array($input['category'] ?? '', $validCategories, true) ? $input['category'] : 'other';
-
 $validTypes = ['repair', 'install'];
 $type = in_array($input['type'] ?? '', $validTypes, true) ? $input['type'] : 'repair';
 
-// Install tickets have no Status / Category fields in the UI: they default to
-// Open and are stored under the Installation category.
+// Install tickets have no Status field in the UI: they default to Open.
 if ($type === 'install') {
     $status = 'open';
-    $category = 'installation';
 }
 
 $assignedTo = (int) ($input['assigned_to'] ?? 0);
@@ -58,7 +134,6 @@ if ($scheduledAt !== '') {
 }
 
 $branchId = (int) ($input['branch_id'] ?? 0);
-$planId = (int) ($input['plan_id'] ?? 0);
 
 $subject = trim((string) ($input['subject'] ?? ''));
 if ($type === 'install') {
@@ -79,14 +154,12 @@ $data = [
     'description' => $input['description'] ?? '',
     'status' => $status,
     'priority' => $priority,
-    'category' => $category,
     'type' => $type,
     'scheduled_at' => $scheduledAt,
     'contact_person' => $type === 'install' ? trim((string) ($input['contact_person'] ?? '')) : null,
     'contact_number' => $type === 'install' ? trim((string) ($input['contact_number'] ?? '')) : null,
     'address' => $type === 'install' ? trim((string) ($input['address'] ?? '')) : null,
-    'branch_id' => $type === 'install' && $branchId > 0 ? $branchId : null,
-    'plan_id' => $planId > 0 ? $planId : null,
+    'branch_id' => $branchId > 0 ? $branchId : null,
     'agent_name' => $type === 'install' ? trim((string) ($input['agent_name'] ?? '')) : null,
     'remarks' => $type === 'install' ? trim((string) ($input['remarks'] ?? '')) : null,
     'assigned_to' => $assignedTo > 0 ? $assignedTo : null,
@@ -101,6 +174,9 @@ try {
         }
 
         db_update('tickets', audit_update_columns($data), 'id = :id', ['id' => $id]);
+        if ($syncAffected) {
+            ticket_sync_affected_subscribers($id, $affected);
+        }
         $new = db_fetch_one('SELECT * FROM tickets WHERE id = :id', ['id' => $id]);
         audit_log('tickets', 'update', 'Updated ticket #' . $id . ': ' . $data['subject'], audit_encode($existing), audit_encode($new));
 
@@ -108,6 +184,9 @@ try {
     }
 
     $newId = db_insert('tickets', audit_add_columns($data));
+    if ($syncAffected) {
+        ticket_sync_affected_subscribers($newId, $affected);
+    }
     $new = db_fetch_one('SELECT * FROM tickets WHERE id = :id', ['id' => $newId]);
     audit_log('tickets', 'add', 'Created ticket #' . $newId . ': ' . $data['subject'], null, audit_encode($new));
 

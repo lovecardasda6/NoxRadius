@@ -1231,7 +1231,6 @@
       $("#description").val($btn.data("description"));
       $("#status").val($btn.data("status"));
       $("#priority").val($btn.data("priority"));
-      $("#category").val($btn.data("category"));
       $("#assigned_to").val($btn.data("assigned-to") || "");
       $("#ticketModal").modal("show");
     });
@@ -1331,14 +1330,15 @@
         csrf_token: window.NX_CSRF || "",
         type: type,
         status: type === "install" ? "open" : $("#status").val(),
-        priority: $("#priority").val(),
-        category: type === "install" ? "installation" : $("#category").val()
+        priority: $("#priority").val()
       };
 
       if (type === "repair") {
         data.subscriber_id = $("#subscriber_id").val();
+        data.affected_subscribers = $.map($("input[name='affected_subscribers[]']"), function (el) { return $(el).val(); });
         data.scheduled_at = $("#scheduled_at").val();
-        data.plan_id = $("#repair_plan_id").val();
+        data.branch_id = $("#repair_branch_id").val();
+        data.assigned_to = $("#repair_assigned_to").val();
         data.description = $("#repair_description").val();
       } else {
         data.subject = $("#subject").val();

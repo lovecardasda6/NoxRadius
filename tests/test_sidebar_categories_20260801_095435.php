@@ -45,7 +45,7 @@ check('sidebar has Supplier', strpos($side, "'label' => 'Supplier'") !== false);
 check('sidebar has Supplier before Items', strpos($side, "'label' => 'Supplier'") < strpos($side, "'label' => 'Items and Services'"));
 check('sidebar has Finance', strpos($side, 'Finance & Transactions') !== false);
 check('sidebar has Inventory', strpos($side, 'Inventory') !== false);
-check('sidebar has IP Pool', strpos($side, 'IP Pool') !== false);
+check('sidebar hides IP Pool', strpos($side, 'IP Pool') === false);
 check('sidebar has NAS', strpos($side, "'NAS'") !== false);
 check('sidebar has OLT Management', strpos($side, 'OLT Management') !== false);
 check('sidebar has OLT after NAS', strpos($side, "'label' => 'NAS'") < strpos($side, "'label' => 'OLT Management'"));
@@ -103,7 +103,6 @@ foreach ($builtPages as $file => $pageKey) {
 $ticketsFiles = [
     'pages/tickets/new.php',
     'pages/tickets/index.php',
-    'pages/tickets/internal.php',
     'pages/tickets/escalated.php',
 ];
 foreach ($ticketsFiles as $file) {

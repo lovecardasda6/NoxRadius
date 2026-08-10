@@ -15,9 +15,11 @@ $id = (int) ($_GET['id'] ?? 0);
 
 $ticket = db_fetch_one(
     'SELECT t.*, CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
-            CONCAT(e.first_name, " ", e.last_name) AS assigned_name
+            CONCAT(e.first_name, " ", e.last_name) AS assigned_name,
+            s.latitude, s.longitude, n.latitude AS node_latitude, n.longitude AS node_longitude
      FROM tickets t
      LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
+     LEFT JOIN nodes n ON n.id = s.node_id AND n.deleted_at IS NULL
      LEFT JOIN employees e ON e.id = t.assigned_to AND e.deleted_at IS NULL
      WHERE t.id = :id AND t.deleted_at IS NULL',
     ['id' => $id]
@@ -30,6 +32,55 @@ if ($ticket === null) {
 
 $employees = db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name FROM employees WHERE deleted_at IS NULL ORDER BY first_name');
 $subscribers = db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name FROM subscribers WHERE deleted_at IS NULL ORDER BY first_name');
+
+require_once __DIR__ . '/../../helpers/olt.php';
+require_once __DIR__ . '/../../helpers/subscribers.php';
+
+// Affected subscribers + their post-repair health: live ONU state from the OLT
+// poller (read every page load) alongside the last technician snapshot.
+$affectedRows = db_fetch_all(
+    'SELECT ts.id AS ts_id, ts.subscriber_id, s.first_name, s.middle_name, s.last_name, s.suffix,
+            s.pppoe_username, s.status AS subscriber_status,
+            s.latitude, s.longitude, n.latitude AS node_latitude, n.longitude AS node_longitude,
+            ts.link_state AS snap_state, ts.link_last_seen AS snap_last_seen,
+            ts.link_checked_at AS snap_checked_at, ts.checked_by,
+            u.full_name AS checked_by_name
+     FROM ticket_subscribers ts
+     JOIN subscribers s ON s.id = ts.subscriber_id AND s.deleted_at IS NULL
+     LEFT JOIN nodes n ON n.id = s.node_id AND n.deleted_at IS NULL
+     LEFT JOIN users u ON u.id = ts.checked_by
+     WHERE ts.ticket_id = :ticket AND ts.deleted_at IS NULL
+     ORDER BY ts.id',
+    ['ticket' => $id]
+);
+
+$affectedIds = array_map('intval', array_column($affectedRows, 'subscriber_id'));
+$liveHealth = subscriber_link_health_by_ids($affectedIds);
+
+$healthCounts = ['online' => 0, 'offline' => 0, 'no_data' => 0];
+foreach ($affectedRows as &$ar) {
+    $ar['subscriber_name'] = subscriber_full_name($ar);
+    $ar['account_id'] = subscriber_account_id((int) $ar['subscriber_id']);
+    $live = $liveHealth[(int) $ar['subscriber_id']] ?? null;
+    $ar['live_state'] = $live !== null && ($live['link_state'] ?? '') !== '' ? (string) $live['link_state'] : '';
+    $ar['live_last_seen'] = $live !== null ? (string) ($live['link_last_seen'] ?? '') : '';
+    $ar['live_regist'] = $live !== null ? (string) ($live['last_regist_at'] ?? '') : '';
+    $ar['live_deregist_reason'] = $live !== null ? (string) ($live['last_deregist_reason'] ?? '') : '';
+    $ar['live_serial'] = $live !== null ? (string) (($live['mapped_serial'] ?? '') !== '' ? $live['mapped_serial'] : ($live['live_serial'] ?? '')) : '';
+    if ($ar['live_state'] === '') {
+        $healthCounts['no_data']++;
+    } elseif ($ar['live_state'] === 'online') {
+        $healthCounts['online']++;
+    } else {
+        $healthCounts['offline']++;
+    }
+}
+unset($ar);
+
+// A ticket is a "group repair" when it lists more than one affected subscriber.
+// Such tickets show "Group Repair" instead of a single subscriber's name.
+$isGroupRepair = count($affectedRows) > 1;
+$affectedNames = array_map(fn ($r) => (string) $r['subscriber_name'], $affectedRows);
 
 // "Type" of view: technicians (no tickets.create) get the process-only view; admins get
 // the full management view (delete + create shortcut alongside processing).
@@ -58,6 +109,28 @@ $h = function (mixed $value): string {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 };
 
+// Compact GPS display (e.g. "14.5995124, 120.9842224") using the same trimming
+// convention as the subscriber view page. Falls back to the subscriber's linked
+// NAP/Access Point node coordinates when the subscriber has no GPS of its own.
+$gpsText = function (?string $lat, ?string $lng, ?string $nodeLat = null, ?string $nodeLng = null): string {
+    if (($lat === null || $lat === '') && ($nodeLat === null || $nodeLat === '')) {
+        return '';
+    }
+    if (($lng === null || $lng === '') && ($nodeLng === null || $nodeLng === '')) {
+        return '';
+    }
+    $lat = ($lat === null || $lat === '') ? $nodeLat : $lat;
+    $lng = ($lng === null || $lng === '') ? $nodeLng : $lng;
+    return rtrim(rtrim((string) $lat, '0'), '.') . ', ' . rtrim(rtrim((string) $lng, '0'), '.');
+};
+
+// Returns [lat, lng] preferring the subscriber's own GPS over its node.
+$gpsPair = function (?string $lat, ?string $lng, ?string $nodeLat = null, ?string $nodeLng = null): array {
+    $lat = ($lat === null || $lat === '') ? $nodeLat : $lat;
+    $lng = ($lng === null || $lng === '') ? $nodeLng : $lng;
+    return [$lat, $lng];
+};
+
 $pageTitle = 'Ticket #' . $id;
 $activePage = 'ticket-list';
 ?>
@@ -71,6 +144,7 @@ $activePage = 'ticket-list';
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
 </head>
 <body>
@@ -110,16 +184,36 @@ $activePage = 'ticket-list';
             </div>
             <div class="card-body p-4">
                 <dl class="row mb-0">
-                    <dt class="col-sm-3">Subscriber</dt>
+                    <dt class="col-sm-3"><?= $isGroupRepair ? 'Affected Group' : 'Subscriber' ?></dt>
                     <dd class="col-sm-9">
-                        <?php if ($ticket['subscriber_id'] !== null): ?>
+                        <?php if ($isGroupRepair): ?>
+                            <span class="badge bg-primary"><i class="bi bi-people me-1"></i>Group Repair</span>
+                            <span class="text-muted-c small ms-2"><?= (int) count($affectedRows) ?> affected subscribers</span>
+                            <div class="text-muted-c small mt-1">
+                                <?= $h(implode(', ', $affectedNames)) ?>
+                            </div>
+                        <?php elseif ($ticket['subscriber_id'] !== null): ?>
                             <a href="<?= BASE_URL ?>/pages/subscribers/view.php?id=<?= (int) $ticket['subscriber_id'] ?>"><?= $h($ticket['subscriber_name']) ?></a>
                         <?php else: ?>
                             <span class="text-muted-c">—</span>
                         <?php endif; ?>
                     </dd>
-                    <dt class="col-sm-3">Category</dt>
-                    <dd class="col-sm-9"><?= $h($ticket['category']) ?></dd>
+                    <?php
+                        [$gpsLat, $gpsLng] = $gpsPair(
+                            $ticket['latitude'] === null ? null : (string) $ticket['latitude'],
+                            $ticket['longitude'] === null ? null : (string) $ticket['longitude'],
+                            $ticket['node_latitude'] === null ? null : (string) $ticket['node_latitude'],
+                            $ticket['node_longitude'] === null ? null : (string) $ticket['node_longitude']
+                        );
+                    ?>
+                    <?php if (!$isGroupRepair && $ticket['subscriber_id'] !== null && $gpsLat !== null && $gpsLng !== null): ?>
+                        <dt class="col-sm-3">GPS Coordinates</dt>
+                        <dd class="col-sm-9">
+                            <a href="<?= BASE_URL ?>/pages/live-maps/index.php?focus_lat=<?= rawurlencode((string) $gpsLat) ?>&amp;focus_lng=<?= rawurlencode((string) $gpsLng) ?>&amp;focus_name=<?= rawurlencode((string) $ticket['subscriber_name']) ?>" target="_blank">
+                                <i class="bi bi-geo-alt me-1"></i><?= $h($gpsText($gpsLat, $gpsLng)) ?>
+                            </a>
+                        </dd>
+                    <?php endif; ?>
                     <dt class="col-sm-3">Type</dt>
                     <dd class="col-sm-9">
                         <span class="badge bg-<?= ($ticket['type'] ?? 'repair') === 'install' ? 'info' : 'secondary' ?>">
@@ -150,6 +244,112 @@ $activePage = 'ticket-list';
                     <dt class="col-sm-3">Description</dt>
                     <dd class="col-sm-9"><p class="mb-0 text-pre-wrap"><?= nl2br($h((string) $ticket['description'])) ?></p></dd>
                 </dl>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <span>
+                    <i class="bi bi-people me-1"></i> Affected Subscribers &amp; Post-Repair Health
+                    <span class="badge text-bg-secondary ms-1"><?= (int) count($affectedRows) ?></span>
+                </span>
+                <span class="d-flex align-items-center gap-2">
+                    <span class="text-muted-c small">
+                        <span class="badge bg-success"><?= (int) $healthCounts['online'] ?> online</span>
+                        <span class="badge bg-warning text-dark"><?= (int) $healthCounts['offline'] ?> offline</span>
+                        <span class="badge bg-secondary"><?= (int) $healthCounts['no_data'] ?> no data</span>
+                    </span>
+                    <?php if ($canProcess && count($affectedRows) > 0): ?>
+                        <button class="btn btn-sm btn-primary" id="checkHealthBtn">
+                            <i class="bi bi-activity me-1"></i> Check Health
+                        </button>
+                    <?php endif; ?>
+                </span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table id="affectedSubscribersTable" class="table table-hover align-middle mb-0 w-100">
+                        <thead>
+                            <tr>
+                                <th style="width: 50px;">#</th>
+                                <th>Subscriber</th>
+                                <th>Current Status</th>
+                                <th>Last Seen</th>
+                                <th>Last Health Check</th>
+                                <th>Checked By</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (count($affectedRows) === 0): ?>
+                                <tr class="no-rows">
+                                    <td colspan="6" class="text-center text-muted-c py-3">No affected subscribers added to this ticket.</td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($affectedRows as $ar): ?>
+                                    <tr>
+                                        <td></td>
+                                        <td class="fw-semibold">
+                                            <a href="<?= BASE_URL ?>/pages/subscribers/view.php?id=<?= (int) $ar['subscriber_id'] ?>"><?= $h($ar['subscriber_name']) ?></a>
+                                            <div class="text-muted-c small"><?= $h($ar['account_id']) ?> <?= $ar['pppoe_username'] !== '' && $ar['pppoe_username'] !== null ? '&middot; ' . $h((string) $ar['pppoe_username']) : '' ?></div>
+                                            <?php
+                                                [$subGpsLat, $subGpsLng] = $gpsPair(
+                                                    $ar['latitude'] === null ? null : (string) $ar['latitude'],
+                                                    $ar['longitude'] === null ? null : (string) $ar['longitude'],
+                                                    $ar['node_latitude'] === null ? null : (string) $ar['node_latitude'],
+                                                    $ar['node_longitude'] === null ? null : (string) $ar['node_longitude']
+                                                );
+                                            ?>
+                                            <?php if ($subGpsLat !== null && $subGpsLng !== null): ?>
+                                                <div class="text-muted-c small">
+                                                    <a href="<?= BASE_URL ?>/pages/live-maps/index.php?focus_lat=<?= rawurlencode((string) $subGpsLat) ?>&amp;focus_lng=<?= rawurlencode((string) $subGpsLng) ?>&amp;focus_name=<?= rawurlencode((string) $ar['subscriber_name']) ?>" target="_blank" class="text-decoration-none">
+                                                        <i class="bi bi-geo-alt me-1"></i><?= $h($gpsText($subGpsLat, $subGpsLng)) ?>
+                                                    </a>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if (trim((string) $ar['live_serial']) !== ''): ?>
+                                                <div class="text-muted-c small"><code><?= $h((string) $ar['live_serial']) ?></code></div>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if ($ar['live_state'] === ''): ?>
+                                                <span class="badge bg-secondary" title="No polled link status for this subscriber's ONU yet. Poll the OLT from Monitoring to refresh.">No data</span>
+                                            <?php else: ?>
+                                                <span class="badge" style="background-color: <?= olt_state_color($ar['live_state']) ?>;" title="<?= $h(olt_state_label($ar['live_state'])) ?>"><?= $h(olt_state_label($ar['live_state'])) ?></span>
+                                                <?php if ($ar['live_state'] !== 'online' && $ar['live_deregist_reason'] !== ''): ?>
+                                                    <div class="small mt-1"><?= olt_deregist_badge($ar['live_deregist_reason']) ?></div>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?= $ar['live_last_seen'] !== '' ? $h(date('d/m/Y H:i', strtotime($ar['live_last_seen']))) : '<span class="text-muted-c">—</span>' ?>
+                                        </td>
+                                        <td>
+                                            <?php if ($ar['snap_checked_at'] !== null): ?>
+                                                <div><?= $h(date('d/m/Y H:i', strtotime((string) $ar['snap_checked_at']))) ?></div>
+                                                <?php if ($ar['snap_state'] !== null && $ar['snap_state'] !== ''): ?>
+                                                    <span class="badge" style="background-color: <?= olt_state_color((string) $ar['snap_state']) ?>;"><?= $h(olt_state_label((string) $ar['snap_state'])) ?></span>
+                                                <?php else: ?>
+                                                    <span class="badge bg-secondary">No data</span>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <span class="text-muted-c">Not checked yet</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?= $ar['checked_by_name'] !== null && $ar['checked_by_name'] !== '' ? $h((string) $ar['checked_by_name']) : '<span class="text-muted-c">—</span>' ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-body py-2 border-top">
+                    <div class="text-muted-c small">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Live status comes from the OLT poller. "Check Health" records the current status of every affected subscriber so the technician can verify the accounts hit by the outage are back online after the repair.
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -210,6 +410,8 @@ $activePage = 'ticket-list';
 <div id="nxToast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="../../assets/js/dashboard.js"></script>
@@ -218,6 +420,56 @@ $activePage = 'ticket-list';
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     window.NX_TICKET = <?= json_encode(['id' => (int) $ticket['id'], 'isAdminType' => $isAdminType]) ?>;
     initCrud('ticket');
+</script>
+<script>
+    $(function () {
+        $("#affectedSubscribersTable").each(function () {
+            var table = $(this);
+            if ($.fn.DataTable && table.find("tbody tr.no-rows").length === 0) {
+                table.DataTable({
+                    pageLength: 10,
+                    lengthChange: false,
+                    order: [[1, "asc"]],
+                    columnDefs: [{ orderable: false, targets: [0, 2, 3, 4, 5] }],
+                    language: {
+                        info: "Showing _START_ to _END_ of _TOTAL_ affected subscribers",
+                        infoEmpty: "Showing 0 to 0 of 0 affected subscribers",
+                        infoFiltered: "(filtered from _MAX_ total affected subscribers)"
+                    },
+                    drawCallback: function () {
+                        var api = this.api();
+                        api.column(0, { order: "applied" }).nodes().each(function (cell, i) {
+                            cell.innerHTML = api.page.info().start + i + 1;
+                        });
+                    }
+                });
+            }
+        });
+
+        $("#checkHealthBtn").on("click", function () {
+            var btn = $(this);
+            btn.prop("disabled", true);
+            $.ajax({
+                url: "../../ajax/tickets/subscriber_health.php",
+                method: "POST",
+                data: { csrf_token: window.NX_CSRF, id: window.NX_TICKET.id },
+                dataType: "json"
+            })
+                .done(function (res) {
+                    if (res && res.success) {
+                        CRUD.toast("success", res.message || "Health check recorded.");
+                        setTimeout(function () { location.reload(); }, 800);
+                    } else {
+                        CRUD.toast("error", (res && res.message) || "Failed to run health check.");
+                        btn.prop("disabled", false);
+                    }
+                })
+                .fail(function () {
+                    CRUD.toast("error", "Failed to run health check.");
+                    btn.prop("disabled", false);
+                });
+        });
+    });
 </script>
 </body>
 </html>
