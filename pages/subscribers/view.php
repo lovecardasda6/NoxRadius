@@ -80,6 +80,34 @@ $napNodes = db_fetch_all(
      ORDER BY name'
 );
 
+$nasList = db_fetch_all(
+    'SELECT id, nasname, shortname FROM nas
+     WHERE deleted_at IS NULL
+     ORDER BY nasname'
+);
+
+$deviceProfiles = [];
+$selectedNasId = (int) ($s['device_nas_id'] ?? 0);
+$savedProfileId = (int) ($s['ppp_profile_id'] ?? 0);
+$defaultProfileId = 0;
+if ($selectedNasId > 0) {
+    $deviceProfiles = db_fetch_all(
+        'SELECT id, name FROM nas_ppp_profiles
+         WHERE nas_id = :id AND deleted_at IS NULL
+         ORDER BY name',
+        ['id' => $selectedNasId]
+    );
+    if ($savedProfileId === 0) {
+        $defaultProfile = db_fetch_one(
+            'SELECT id FROM nas_ppp_profiles
+             WHERE nas_id = :id AND name = "default" AND deleted_at IS NULL
+             LIMIT 1',
+            ['id' => $selectedNasId]
+        );
+        $defaultProfileId = $defaultProfile !== null ? (int) $defaultProfile['id'] : 0;
+    }
+}
+
 require_once __DIR__ . '/../../helpers/olt.php';
 
 $onu = db_fetch_one(
@@ -353,7 +381,7 @@ $row = function (string $label, string $value): string {
                                 <div class="list-group-item">
                                     <div class="d-flex justify-content-between align-items-start">
                                         <div class="flex-grow-1">
-                                            <div class="fw-semibold small"><?= htmlspecialchars($ticket['subject']) ?></div>
+                                            <div class="fw-semibold small"><a href="<?= BASE_URL ?>/pages/tickets/view.php?id=<?= (int) $ticket['id'] ?>"><?= htmlspecialchars($ticket['subject']) ?></a></div>
                                             <div class="d-flex gap-1 mt-1 flex-wrap">
                                                 <?php $sb = match ($ticket['status']) { 'open' => 'primary', 'in_progress' => 'warning', 'resolved' => 'success', 'closed' => 'secondary', default => 'secondary' }; ?>
                                                 <span class="badge bg-<?= $sb ?>"><?= htmlspecialchars(str_replace('_', ' ', $ticket['status'])) ?></span>
@@ -591,24 +619,65 @@ $row = function (string $label, string $value): string {
                             </div>
                             <div class="row g-3 mt-1" id="ntw_pppoe_fields">
                                 <div class="col-md-5">
-                                    <label for="ntw_pppoe_username" class="form-label">PPPoE/Hotspot Username <span class="text-danger">*</span></label>
-                                    <div class="input-group">
-                                        <input type="text" class="form-control" id="ntw_pppoe_username" name="pppoe_username" value="<?= $h($s['pppoe_username']) ?>" autocomplete="off"<?= $ro ?> required>
-                                        <?php if ($canManage): ?>
-                                            <button type="button" class="btn btn-outline-secondary" id="btnRegenUsername" title="Regenerate username"><i class="bi bi-arrow-repeat"></i></button>
-                                        <?php endif; ?>
-                                    </div>
-                                    <div class="form-text">Used for PPPoE / Hotspot authentication.</div>
+                                    <label for="ntw_auth_field" class="form-label">Authentication Field <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="ntw_auth_field" name="auth_field"<?= $dis ?>>
+                                        <option value="radius"<?= (($s['auth_field'] ?? 'radius') === 'radius') ? ' selected' : '' ?>>Radius Server</option>
+                                        <option value="device"<?= (($s['auth_field'] ?? 'radius') === 'device') ? ' selected' : '' ?>>In-Device Secret</option>
+                                    </select>
+                                    <div class="form-text">Radius Server authenticates against RADIUS. In-Device Secret injects the PPP secret directly into the NAS device.</div>
                                 </div>
-                                <div class="col-md-5">
-                                    <label for="ntw_radius_password" class="form-label">Radius Password <span class="text-danger">*</span></label>
-                                    <div class="input-group">
-                                        <input type="text" class="form-control" id="ntw_radius_password" name="radius_password" value="<?= $h($s['radius_password']) ?>" autocomplete="off"<?= $ro ?> required>
-                                        <?php if ($canManage): ?>
-                                            <button type="button" class="btn btn-outline-secondary" id="btnRegenPin" title="Regenerate password"><i class="bi bi-arrow-repeat"></i></button>
-                                        <?php endif; ?>
+                                <div class="col-md-7<?= (($s['auth_field'] ?? 'radius') === 'device') ? '' : ' d-none' ?>" id="ntw_device_nas_field">
+                                    <label for="ntw_device_nas_id" class="form-label">Select NAS <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="ntw_device_nas_id" name="device_nas_id"<?= $dis ?>>
+                                        <option value="">— Select NAS —</option>
+                                        <?php foreach ($nasList as $nas): ?>
+                                            <option value="<?= (int) $nas['id'] ?>"<?= ((int) ($s['device_nas_id'] ?? 0) === (int) $nas['id']) ? ' selected' : '' ?>>
+                                                <?= htmlspecialchars($nas['nasname']) ?><?= $nas['shortname'] !== null && $nas['shortname'] !== '' ? ' (' . htmlspecialchars($nas['shortname']) . ')' : '' ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <div class="form-text">Target NAS device for direct PPP secret injection (requires login credentials set on the NAS).</div>
+                                    <div class="mt-3<?= $selectedNasId > 0 ? '' : ' d-none' ?>" id="ntw_device_profile_field">
+                                        <label for="ntw_device_profile_id" class="form-label">Select Profile</label>
+                                        <select class="form-select" id="ntw_device_profile_id" name="ppp_profile_id"<?= $dis ?>>
+                                            <option value="">— Select Profile —</option>
+                                            <?php foreach ($deviceProfiles as $p): ?>
+                                                <option value="<?= (int) $p['id'] ?>" data-name="<?= htmlspecialchars($p['name']) ?>"<?= (((int) ($s['ppp_profile_id'] ?? 0) === (int) $p['id']) || ($defaultProfileId !== 0 && (int) $p['id'] === $defaultProfileId)) ? ' selected' : '' ?>>
+                                                    <?= htmlspecialchars($p['name']) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <div class="form-text">PPP profile on the selected NAS to use when injecting the secret.</div>
                                     </div>
-                                    <div class="form-text">RADIUS password / 10-digit PIN.</div>
+                                    <div class="mt-3">
+                                        <label for="ntw_device_command" class="form-label">Command to Execute</label>
+                                        <input type="text" class="form-control font-monospace text-danger" id="ntw_device_command" readonly placeholder="Auto-generated RouterOS command">
+                                        <div class="form-text">Read-only preview of the command pushed to the NAS when this subscriber is saved.</div>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <label for="ntw_pppoe_username" class="form-label">PPPoE/Hotspot Username <span class="text-danger">*</span></label>
+                                            <div class="input-group">
+                                                <input type="text" class="form-control" id="ntw_pppoe_username" name="pppoe_username" value="<?= $h($s['pppoe_username']) ?>" autocomplete="off"<?= $ro ?> required>
+                                                <?php if ($canManage): ?>
+                                                    <button type="button" class="btn btn-outline-secondary" id="btnRegenUsername" title="Regenerate username"><i class="bi bi-arrow-repeat"></i></button>
+                                                <?php endif; ?>
+                                            </div>
+                                            <div class="form-text">Used for PPPoE / Hotspot authentication.</div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="ntw_radius_password" class="form-label">Radius Password <span class="text-danger">*</span></label>
+                                            <div class="input-group">
+                                                <input type="text" class="form-control" id="ntw_radius_password" name="radius_password" value="<?= $h($s['radius_password']) ?>" autocomplete="off"<?= $ro ?> required>
+                                                <?php if ($canManage): ?>
+                                                    <button type="button" class="btn btn-outline-secondary" id="btnRegenPin" title="Regenerate password"><i class="bi bi-arrow-repeat"></i></button>
+                                                <?php endif; ?>
+                                            </div>
+                                            <div class="form-text">RADIUS password / 10-digit PIN.</div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="row g-3 mt-1 d-none" id="ntw_ipoe_fields">
@@ -1035,6 +1104,8 @@ $row = function (string $label, string $value): string {
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="../../assets/js/dashboard.js"></script>
 <script>
+    window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
+
     $(function () {
         var subData = {
             expiration: <?= json_encode($s['expiration_date'] ?? null) ?>,
@@ -1210,6 +1281,68 @@ $row = function (string $label, string $value): string {
             $("#ntw_radius_password").val(genPin(10));
         });
 
+        function syncAuthField() {
+            var isDevice = $("#ntw_auth_field").val() === "device";
+            $("#ntw_device_nas_field").toggleClass("d-none", !isDevice);
+            $("#ntw_device_nas_id").prop("required", isDevice);
+            if (!isDevice || !$("#ntw_device_nas_id").val()) {
+                $("#ntw_device_profile_field").addClass("d-none");
+            }
+        }
+        $("#ntw_auth_field").on("change", syncAuthField);
+
+        function loadNasProfiles(nasId, selectedId) {
+            var profileField = $("#ntw_device_profile_field");
+            var sel = $("#ntw_device_profile_id");
+            if (!nasId) {
+                sel.html('<option value="">— Select Profile —</option>');
+                profileField.addClass("d-none");
+                return;
+            }
+            $.ajax({
+                url: "../../ajax/subscribers/nas_profiles.php",
+                method: "POST",
+                data: { nas_id: nasId, csrf_token: window.NX_CSRF },
+                dataType: "json"
+            })
+                .done(function (res) {
+                    var opts = '<option value="">— Select Profile —</option>';
+                    if (res && res.success && res.profiles) {
+                        $.each(res.profiles, function (i, p) {
+                            var picked = "";
+                            if (selectedId !== null && selectedId !== undefined && String(selectedId) === String(p.id)) {
+                                picked = " selected";
+                            } else if ((selectedId === null || selectedId === undefined) && String(p.name).toLowerCase() === "default") {
+                                picked = " selected";
+                            }
+                            opts += '<option value="' + p.id + '" data-name="' + esc(p.name) + '"' + picked + '>' + esc(p.name) + '</option>';
+                        });
+                    }
+                    sel.html(opts);
+                    profileField.removeClass("d-none");
+                    updateDeviceCommand();
+                })
+                .fail(function () {
+                    sel.html('<option value="">— Select Profile —</option>');
+                    profileField.addClass("d-none");
+                });
+        }
+        $("#ntw_device_nas_id").on("change", function () {
+            loadNasProfiles($(this).val(), null);
+        });
+
+        function updateDeviceCommand() {
+            var profileId = $("#ntw_device_profile_id").val();
+            var profileName = profileId ? ($("#ntw_device_profile_id option:selected").data("name") || "") : "";
+            var user = $("#ntw_pppoe_username").val().trim();
+            var pass = $("#ntw_radius_password").val().trim();
+            var cmd = "/ppp/secret/add name=" + (user || "<username>") + " password=" + (pass || "<password>") + " profile=" + (profileName || "default");
+            $("#ntw_device_command").val(cmd);
+        }
+        $("#ntw_pppoe_username, #ntw_radius_password, #ntw_device_profile_id").on("change input keyup", updateDeviceCommand);
+        $("#btnRegenUsername, #btnRegenPin").on("click", updateDeviceCommand);
+        updateDeviceCommand();
+
         function syncAuthFields() {
             var isIpoe = $("#ntw_auth_type").val() === "ipoe";
             $("#ntw_pppoe_fields").toggleClass("d-none", isIpoe);
@@ -1217,9 +1350,13 @@ $row = function (string $label, string $value): string {
             if (isIpoe) {
                 $("#ntw_pppoe_username").prop("required", false);
                 $("#ntw_radius_password").prop("required", false);
+                $("#ntw_auth_field").prop("required", false);
+                $("#ntw_device_nas_id").prop("required", false);
             } else {
                 $("#ntw_pppoe_username").prop("required", true);
                 $("#ntw_radius_password").prop("required", true);
+                $("#ntw_auth_field").prop("required", true);
+                syncAuthField();
             }
         }
         $("#ntw_auth_type").on("change", syncAuthFields);
@@ -1521,7 +1658,11 @@ $row = function (string $label, string $value): string {
                         })
                             .done(function (res2) {
                                 if (res2 && res2.success) {
-                                    Swal.fire({ icon: "success", title: res2.message || "Network details saved and RADIUS configuration pushed!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                                    var title2 = res2.message || "Network details saved and RADIUS configuration pushed!";
+                                    if (res2.device_command) {
+                                        title2 = (res2.device_command.indexOf("profile=default") !== -1 ? "RADIUS pushed, PPP secret sent to NAS (default profile)." : "RADIUS pushed, PPP secret sent to NAS.");
+                                    }
+                                    Swal.fire({ icon: "success", title: title2, toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
                                     setTimeout(reloadWithTab, 700);
                                 } else {
                                     Swal.fire({ icon: "error", title: (res2 && res2.message) || "Saved but failed to push RADIUS configuration.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });

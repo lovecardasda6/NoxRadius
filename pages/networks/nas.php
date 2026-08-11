@@ -14,13 +14,15 @@ auth_require_permission('networks.view');
 $canManage = auth_can('networks.manage');
 
 $nasList = db_fetch_all(
-    'SELECT id, nasname, shortname, type, ports, secret, server, community, description
+    'SELECT id, nasname, shortname, type, ports, secret, server, community, login_protocol, login_username, login_password, description
      FROM nas
      WHERE deleted_at IS NULL
      ORDER BY nasname'
 );
 
 $nasTypes = ['other', 'cisco', 'mikrotik', 'juniper', 'ruckus', 'ubiquiti', 'zte', 'huawei', 'alcatel'];
+
+$loginProtocols = ['snmp', 'ssh', 'telnet', 'api'];
 
 $pageTitle = 'NAS';
 $activePage = 'nas';
@@ -71,6 +73,9 @@ $activePage = 'nas';
                                 <th>Ports</th>
                                 <th>Secret</th>
                                 <th>Server</th>
+                                <th>Login Protocol</th>
+                                <th>Login Username</th>
+                                <th>Login Password</th>
                                 <th>Description</th>
                                 <?php if ($canManage): ?><th style="width: 120px;">Actions</th><?php endif; ?>
                             </tr>
@@ -85,6 +90,9 @@ $activePage = 'nas';
                                     data-secret="<?= htmlspecialchars($nas['secret']) ?>"
                                     data-server="<?= htmlspecialchars($nas['server'] ?? '') ?>"
                                     data-community="<?= htmlspecialchars($nas['community'] ?? '') ?>"
+                                    data-login-protocol="<?= htmlspecialchars($nas['login_protocol'] ?? '') ?>"
+                                    data-login-username="<?= htmlspecialchars($nas['login_username'] ?? '') ?>"
+                                    data-login-password="<?= htmlspecialchars($nas['login_password'] ?? '') ?>"
                                     data-description="<?= htmlspecialchars($nas['description'] ?? '') ?>">
                                     <td></td>
                                     <td class="fw-semibold"><?= htmlspecialchars($nas['nasname']) ?></td>
@@ -93,10 +101,16 @@ $activePage = 'nas';
                                     <td><?= $nas['ports'] !== null ? (int) $nas['ports'] : '<span class="text-muted-c">—</span>' ?></td>
                                     <td><code><?= htmlspecialchars($nas['secret']) ?></code></td>
                                     <td><?= $nas['server'] !== null && $nas['server'] !== '' ? htmlspecialchars($nas['server']) : '<span class="text-muted-c">—</span>' ?></td>
+                                    <td><?= $nas['login_protocol'] !== null && $nas['login_protocol'] !== '' ? htmlspecialchars($nas['login_protocol']) : '<span class="text-muted-c">—</span>' ?></td>
+                                    <td><?= $nas['login_username'] !== null && $nas['login_username'] !== '' ? htmlspecialchars($nas['login_username']) : '<span class="text-muted-c">—</span>' ?></td>
+                                    <td><?= $nas['login_password'] !== null && $nas['login_password'] !== '' ? '<code>••••••</code>' : '<span class="text-muted-c">—</span>' ?></td>
                                     <td><?= $nas['description'] !== null && $nas['description'] !== '' ? htmlspecialchars($nas['description']) : '<span class="text-muted-c">—</span>' ?></td>
                                     <?php if ($canManage): ?>
                                         <td>
                                             <div class="d-flex gap-1">
+                                                <a class="icon-btn btn-view" href="nas-view.php?id=<?= (int) $nas['id'] ?>" target="_blank" title="View details">
+                                                    <i class="bi bi-eye"></i>
+                                                </a>
                                                 <button class="icon-btn btn-edit" data-id="<?= (int) $nas['id'] ?>" title="Edit">
                                                     <i class="bi bi-pencil"></i>
                                                 </button>
@@ -164,6 +178,32 @@ $activePage = 'nas';
                         <label for="community" class="form-label">Community</label>
                         <input type="text" class="form-control" id="community" name="community" placeholder="Optional SNMP community">
                     </div>
+                    <div class="col-12">
+                        <hr class="my-2">
+                        <div class="text-muted-c small fw-semibold mb-2">Login Credentials <span class="fw-normal">(optional — direct device access)</span></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="login_protocol" class="form-label">Protocol</label>
+                        <select class="form-select" id="login_protocol" name="login_protocol">
+                            <option value="">— None —</option>
+                            <?php foreach ($loginProtocols as $lp): ?>
+                                <option value="<?= htmlspecialchars($lp) ?>"><?= htmlspecialchars($lp) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="login_username" class="form-label">Username</label>
+                        <input type="text" class="form-control" id="login_username" name="login_username" placeholder="Optional login username">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="login_password" class="form-label">Password</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="login_password" name="login_password" placeholder="Optional login password">
+                            <button class="btn btn-outline-secondary" type="button" id="toggleLoginPassword" title="Toggle visibility">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
                     <div class="col-md-6">
                         <label for="description" class="form-label">Description</label>
                         <input type="text" class="form-control" id="description" name="description" placeholder="e.g. Core router">
@@ -190,6 +230,16 @@ $activePage = 'nas';
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     initCrud('nas');
+
+    $(function () {
+        var editId = new URLSearchParams(window.location.search).get("edit");
+        if (editId) {
+            var row = $("#nasTable tr[data-id='" + parseInt(editId, 10) + "']");
+            if (row.length) {
+                row.find(".btn-edit").trigger("click");
+            }
+        }
+    });
 </script>
 </body>
 </html>

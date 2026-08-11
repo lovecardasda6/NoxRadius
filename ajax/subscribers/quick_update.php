@@ -63,6 +63,48 @@ switch ($field) {
         $before['mac_address'] = $subscriber['mac_address'];
         $after['auth_type'] = $authType;
 
+        $before['auth_field'] = $subscriber['auth_field'] ?? 'radius';
+        $before['device_nas_id'] = $subscriber['device_nas_id'] ?? null;
+        $before['ppp_profile_id'] = $subscriber['ppp_profile_id'] ?? null;
+
+        if ($authType === 'ipoe') {
+            $after['auth_field'] = 'radius';
+            $after['device_nas_id'] = null;
+            $after['ppp_profile_id'] = null;
+        } else {
+            $authField = trim((string) ($input['auth_field'] ?? 'radius'));
+            if ($authField === '') {
+                $authField = 'radius';
+            }
+            if (!in_array($authField, ['radius', 'device'], true)) {
+                json_response(false, 'Invalid authentication field.');
+            }
+            $after['auth_field'] = $authField;
+
+            $deviceNasId = ($input['device_nas_id'] ?? '') === '' ? null : (int) $input['device_nas_id'];
+            $profileId = ($input['ppp_profile_id'] ?? '') === '' ? null : (int) $input['ppp_profile_id'];
+            if ($authField === 'device') {
+                if ($deviceNasId === null) {
+                    json_response(false, 'Select a NAS device for In-Device Secret authentication.');
+                }
+                $nas = db_fetch_one('SELECT id FROM nas WHERE id = :id AND deleted_at IS NULL', ['id' => $deviceNasId]);
+                if ($nas === null) {
+                    json_response(false, 'Invalid NAS device.');
+                }
+                if ($profileId !== null) {
+                    $profile = db_fetch_one(
+                        'SELECT id FROM nas_ppp_profiles WHERE id = :id AND nas_id = :nas_id AND deleted_at IS NULL',
+                        ['id' => $profileId, 'nas_id' => $deviceNasId]
+                    );
+                    if ($profile === null) {
+                        json_response(false, 'Selected PPP profile does not belong to the selected NAS.');
+                    }
+                }
+            }
+            $after['device_nas_id'] = $deviceNasId;
+            $after['ppp_profile_id'] = $authField === 'device' ? $profileId : null;
+        }
+
         $mac = trim((string) ($input['mac_address'] ?? ''));
         if ($authType === 'ipoe') {
             if ($mac === '') {

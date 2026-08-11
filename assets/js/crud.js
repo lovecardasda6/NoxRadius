@@ -545,6 +545,18 @@
       }
     });
 
+    $("#toggleLoginPassword").off("click").on("click", function () {
+      var input = $("#login_password");
+      var icon = $(this).find("i");
+      if (input.attr("type") === "password") {
+        input.attr("type", "text");
+        icon.removeClass("bi-eye").addClass("bi-eye-slash");
+      } else {
+        input.attr("type", "password");
+        icon.removeClass("bi-eye-slash").addClass("bi-eye");
+      }
+    });
+
     $(".btn-edit").off("click").on("click", function () {
       var row = $(this).closest("tr");
 
@@ -557,6 +569,9 @@
       $("#secret").val(row.data("secret"));
       $("#server").val(row.data("server"));
       $("#community").val(row.data("community"));
+      $("#login_protocol").val(row.data("login-protocol") || "");
+      $("#login_username").val(row.data("login-username"));
+      $("#login_password").val(row.data("login-password"));
       $("#description").val(row.data("description"));
       $("#nasModal").modal("show");
     });
@@ -580,6 +595,41 @@
       CRUD.confirmDelete("Delete NAS \"" + name + "\"?", function (ok, remarks) {
         if (!ok) return;
         crudPost("../../ajax/networks/delete_nas.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "NAS deleted!", "Failed to delete NAS.");
+      });
+    });
+  };
+
+  CRUD.initNasProfiles = function () {
+    CRUD.initTable("#nasPppProfilesTable");
+
+    $("#addPppProfileBtn").off("click").on("click", function () {
+      $("#pppProfileModalTitle").text("Add PPP Profile");
+      $("#pppProfileForm")[0].reset();
+      $("#pppProfileId").val("");
+      $("#pppProfileModal").modal("show");
+    });
+
+    $(".btn-edit").off("click").on("click", function () {
+      var row = $(this).closest("tr");
+
+      $("#pppProfileModalTitle").text("Edit PPP Profile");
+      $("#pppProfileId").val(row.data("id"));
+      $("#ppp_name").val(row.data("name"));
+      $("#pppProfileModal").modal("show");
+    });
+
+    $("#pppProfileForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var data = $(this).serialize();
+      crudPost("../../ajax/networks/ppp_profile_save.php", data, "PPP profile saved!", "Failed to save PPP profile.");
+    });
+
+    $(".btn-delete").off("click").on("click", function () {
+      var id = $(this).data("id");
+      var name = $(this).data("name");
+      CRUD.confirmDelete("Delete PPP profile \"" + name + "\"?", function (ok, remarks) {
+        if (!ok) return;
+        crudPost("../../ajax/networks/ppp_profile_delete.php", { id: id, remarks: remarks, csrf_token: global.NX_CSRF }, "PPP profile deleted!", "Failed to delete PPP profile.");
       });
     });
   };

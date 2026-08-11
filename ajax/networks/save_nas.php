@@ -33,6 +33,12 @@ if ($type === '') {
 
 $ports = ($input['ports'] ?? '') === '' ? null : (int) $input['ports'];
 
+$loginProtocol = trim((string) ($input['login_protocol'] ?? ''));
+$allowedProtocols = ['snmp', 'ssh', 'telnet', 'api'];
+if ($loginProtocol !== '' && !in_array($loginProtocol, $allowedProtocols, true)) {
+    $loginProtocol = '';
+}
+
 $data = [
     'nasname' => $input['nasname'],
     'shortname' => $input['shortname'] ?? '',
@@ -41,6 +47,9 @@ $data = [
     'secret' => $secret,
     'server' => $input['server'] ?? '',
     'community' => $input['community'] ?? '',
+    'login_protocol' => $loginProtocol !== '' ? $loginProtocol : null,
+    'login_username' => ($input['login_username'] ?? '') !== '' ? $input['login_username'] : null,
+    'login_password' => ($input['login_password'] ?? '') !== '' ? $input['login_password'] : null,
     'description' => $input['description'] ?? '',
 ];
 
