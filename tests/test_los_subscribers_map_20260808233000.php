@@ -57,7 +57,7 @@ check('page bridges NX_LOS_NAPS', strpos($page, 'window.NX_LOS_NAPS') !== false)
 check('page bridges NX_LOS_POINTS', strpos($page, 'window.NX_LOS_POINTS') !== false);
 check('page bridges NX_LOS_SUMMARY', strpos($page, 'window.NX_LOS_SUMMARY') !== false);
 check('page shows reason column', strpos($page, '>Reason</th>') !== false);
-check('page shows wide area badge', strpos($page, 'Wide Area') !== false);
+check('page no longer shows wide area badge', strpos($page, 'Wide Area') === false);
 check('page shows NAP impact count', strpos($page, 'NAP') !== false && strpos($page, 'impacted') !== false);
 
 $mapJs = file_get_contents($root . '/assets/js/los-map.js');

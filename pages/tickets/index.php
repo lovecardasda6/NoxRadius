@@ -77,6 +77,7 @@ $activePage = 'ticket-list';
                                 <th>Subscriber</th>
                                 <th>Status</th>
                                 <th>Priority</th>
+                                <th>Category</th>
                                 <th>Assigned To</th>
                                 <th>Created</th>
                                 <th style="width: 110px;">Actions</th>
@@ -126,6 +127,7 @@ $activePage = 'ticket-list';
                                         ?>
                                         <span class="badge bg-<?= $priBadge ?>"><?= htmlspecialchars($t['priority']) ?></span>
                                     </td>
+                                    <td><?= htmlspecialchars($t['category']) ?></td>
                                     <td><?= $t['assigned_to'] !== null ? htmlspecialchars($t['assigned_name']) : '<span class="text-muted-c">Unassigned</span>' ?></td>
                                     <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $t['created_at']))) ?></td>
                                         <td>
@@ -134,7 +136,7 @@ $activePage = 'ticket-list';
                                                     <i class="bi bi-eye"></i>
                                                 </a>
                                                 <?php if ($canManage): ?>
-                                                <button class="icon-btn btn-edit" data-id="<?= (int) $t['id'] ?>" data-subscriber-id="<?= (int) ($t['subscriber_id'] ?? 0) ?>" data-subject="<?= htmlspecialchars($t['subject']) ?>" data-description="<?= htmlspecialchars((string) $t['description']) ?>" data-status="<?= htmlspecialchars($t['status']) ?>" data-priority="<?= htmlspecialchars($t['priority']) ?>" data-assigned-to="<?= (int) ($t['assigned_to'] ?? 0) ?>" title="Edit">
+                                                <button class="icon-btn btn-edit" data-id="<?= (int) $t['id'] ?>" data-subscriber-id="<?= (int) ($t['subscriber_id'] ?? 0) ?>" data-subject="<?= htmlspecialchars($t['subject']) ?>" data-description="<?= htmlspecialchars((string) $t['description']) ?>" data-status="<?= htmlspecialchars($t['status']) ?>" data-priority="<?= htmlspecialchars($t['priority']) ?>" data-category="<?= htmlspecialchars($t['category']) ?>" data-assigned-to="<?= (int) ($t['assigned_to'] ?? 0) ?>" title="Edit">
                                                     <i class="bi bi-pencil"></i>
                                                 </button>
                                                 <button class="icon-btn text-danger btn-delete" data-id="<?= (int) $t['id'] ?>" data-subject="<?= htmlspecialchars($t['subject']) ?>" title="Delete">
@@ -181,7 +183,7 @@ $activePage = 'ticket-list';
                         <label for="description" class="form-label">Description</label>
                         <textarea class="form-control" id="description" name="description" rows="3"></textarea>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label for="status" class="form-label">Status</label>
                         <select class="form-select" id="status" name="status">
                             <option value="open">Open</option>
@@ -190,7 +192,7 @@ $activePage = 'ticket-list';
                             <option value="closed">Closed</option>
                         </select>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label for="priority" class="form-label">Priority</label>
                         <select class="form-select" id="priority" name="priority">
                             <option value="low">Low</option>
@@ -199,7 +201,17 @@ $activePage = 'ticket-list';
                             <option value="urgent">Urgent</option>
                         </select>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
+                        <label for="category" class="form-label">Category</label>
+                        <select class="form-select" id="category" name="category">
+                            <option value="billing">Billing</option>
+                            <option value="technical">Technical</option>
+                            <option value="installation">Installation</option>
+                            <option value="internal">Internal</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
                         <label for="assigned_to" class="form-label">Assigned To</label>
                         <select class="form-select" id="assigned_to" name="assigned_to">
                             <option value="">— Unassigned —</option>

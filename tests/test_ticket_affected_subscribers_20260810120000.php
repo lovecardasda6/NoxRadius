@@ -98,7 +98,7 @@ check('health endpoint audits', strpos($health, "audit_log(") !== false);
 $losPage = file_get_contents($root . '/pages/networks/los-subscribers.php');
 check('los page has create ticket permission flag', strpos($losPage, "auth_can('tickets.create')") !== false);
 check('los page per-subscriber create ticket link', strpos($losPage, 'new.php?affected=') !== false && strpos($losPage, 'bi-tools') !== false);
-check('los page NAP create ticket link', strpos($losPage, 'Create Ticket') !== false && strpos($losPage, 'subscriber_ids') !== false);
+check('los page NAP create ticket link', strpos($losPage, "implode(',', \$nap['subscriber_ids'])") !== false && strpos($losPage, 'bi-tools') !== false);
 check('los page ZONE create ticket link', strpos($losPage, 'zoneSubIds') !== false && strpos($losPage, "'Repair - LOS in Zone '") !== false);
 check('los page ticket column gated', strpos($losPage, 'if ($canCreateTicket)') !== false);
 

@@ -236,7 +236,16 @@ $activePage = 'ticket-new';
                     </div>
 
                     <div class="row g-3 mt-1">
-                        <div class="col-md-6" id="statusFieldCol">
+                        <div class="col-md-4" id="categoryFieldCol">
+                            <label for="category" class="form-label">Category</label>
+                            <select class="form-select" id="category" name="category">
+                                <option value="billing">Billing</option>
+                                <option value="technical" selected>Technical</option>
+                                <option value="installation">Installation</option>
+                                <option value="internal">Internal</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4" id="statusFieldCol">
                             <label for="status" class="form-label">Status</label>
                             <select class="form-select" id="status" name="status">
                                 <option value="open" selected>Open</option>
@@ -245,7 +254,7 @@ $activePage = 'ticket-new';
                                 <option value="closed">Closed</option>
                             </select>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <label for="priority" class="form-label">Priority</label>
                             <select class="form-select" id="priority" name="priority">
                                 <option value="low">Low</option>
@@ -472,6 +481,7 @@ $activePage = 'ticket-new';
             var isInstall = $(this).val() === "install";
             $("#tabInstall").toggleClass("d-none", !isInstall);
             $("#tabRepair").toggleClass("d-none", isInstall);
+            $("#categoryFieldCol").toggleClass("d-none", isInstall);
             $("#statusFieldCol").toggleClass("d-none", isInstall);
             if (isInstall && $("#subject").val() === "") {
                 $("#subject").focus();

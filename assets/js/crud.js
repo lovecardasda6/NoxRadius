@@ -1231,6 +1231,7 @@
       $("#description").val($btn.data("description"));
       $("#status").val($btn.data("status"));
       $("#priority").val($btn.data("priority"));
+      $("#category").val($btn.data("category"));
       $("#assigned_to").val($btn.data("assigned-to") || "");
       $("#ticketModal").modal("show");
     });
@@ -1330,7 +1331,8 @@
         csrf_token: window.NX_CSRF || "",
         type: type,
         status: type === "install" ? "open" : $("#status").val(),
-        priority: $("#priority").val()
+        priority: $("#priority").val(),
+        category: type === "install" ? "installation" : $("#category").val()
       };
 
       if (type === "repair") {

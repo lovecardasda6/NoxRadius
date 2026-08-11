@@ -214,6 +214,8 @@ $activePage = 'ticket-list';
                             </a>
                         </dd>
                     <?php endif; ?>
+                    <dt class="col-sm-3">Category</dt>
+                    <dd class="col-sm-9"><?= $h($ticket['category']) ?></dd>
                     <dt class="col-sm-3">Type</dt>
                     <dd class="col-sm-9">
                         <span class="badge bg-<?= ($ticket['type'] ?? 'repair') === 'install' ? 'info' : 'secondary' ?>">

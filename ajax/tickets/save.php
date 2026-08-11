@@ -116,12 +116,17 @@ $status = in_array($input['status'] ?? '', $validStatuses, true) ? $input['statu
 $validPriorities = ['low', 'medium', 'high', 'urgent'];
 $priority = in_array($input['priority'] ?? '', $validPriorities, true) ? $input['priority'] : 'medium';
 
+$validCategories = ['billing', 'technical', 'installation', 'internal', 'other'];
+$category = in_array($input['category'] ?? '', $validCategories, true) ? $input['category'] : 'other';
+
 $validTypes = ['repair', 'install'];
 $type = in_array($input['type'] ?? '', $validTypes, true) ? $input['type'] : 'repair';
 
-// Install tickets have no Status field in the UI: they default to Open.
+// Install tickets have no Status / Category fields in the UI: they default to
+// Open and are stored under the Installation category.
 if ($type === 'install') {
     $status = 'open';
+    $category = 'installation';
 }
 
 $assignedTo = (int) ($input['assigned_to'] ?? 0);
@@ -154,6 +159,7 @@ $data = [
     'description' => $input['description'] ?? '',
     'status' => $status,
     'priority' => $priority,
+    'category' => $category,
     'type' => $type,
     'scheduled_at' => $scheduledAt,
     'contact_person' => $type === 'install' ? trim((string) ($input['contact_person'] ?? '')) : null,
