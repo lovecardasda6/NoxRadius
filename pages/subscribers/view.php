@@ -814,6 +814,9 @@ $row = function (string $label, string $value): string {
 
                     <?php if ($canManage): ?>
                         <div class="d-flex justify-content-end gap-2 mb-4">
+                            <button type="button" class="btn btn-warning<?= (($s['auth_type'] ?? 'pppoe') === 'pppoe' && ($s['auth_field'] ?? 'radius') === 'device') ? '' : ' d-none' ?>" id="btnExecutePppCommand" title="Execute the PPP secret command directly on the selected NAS device">
+                                <i class="bi bi-terminal me-1"></i> Execute PPP Command
+                            </button>
                             <button type="button" class="btn btn-primary" id="networkSavePushBtn">
                                 <i class="bi bi-upload"></i> Save Network Details &amp; Push
                             </button>
@@ -1099,6 +1102,33 @@ $row = function (string $label, string $value): string {
     </div>
 </div>
 
+<div class="modal fade" id="executePppModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content bg-dark text-white border-secondary">
+            <div class="modal-header border-secondary bg-black text-white py-2">
+                <h5 class="modal-title font-monospace fs-6 d-flex align-items-center">
+                    <i class="bi bi-terminal-fill text-warning me-2"></i> RouterOS CLI Terminal — PPP Execution
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3 font-monospace" id="pppTerminalBody" style="min-height: 280px; max-height: 480px; overflow-y: auto; color: #00ff66; font-size: 0.85rem; line-height: 1.5; background-color: #0b0f19 !important;">
+                <div id="pppTerminalOutput"></div>
+            </div>
+            <div class="modal-footer border-secondary bg-black py-2 d-flex justify-content-between">
+                <div id="pppTerminalStatus" class="badge text-bg-secondary font-monospace">
+                    <i class="bi bi-hourglass-split me-1"></i> Ready
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-warning" id="btnReExecutePpp">
+                        <i class="bi bi-arrow-repeat me-1"></i> Re-Run Command
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-light" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -1282,12 +1312,14 @@ $row = function (string $label, string $value): string {
         });
 
         function syncAuthField() {
-            var isDevice = $("#ntw_auth_field").val() === "device";
+            var isPppoe = $("#ntw_auth_type").val() === "pppoe";
+            var isDevice = isPppoe && $("#ntw_auth_field").val() === "device";
             $("#ntw_device_nas_field").toggleClass("d-none", !isDevice);
             $("#ntw_device_nas_id").prop("required", isDevice);
             if (!isDevice || !$("#ntw_device_nas_id").val()) {
                 $("#ntw_device_profile_field").addClass("d-none");
             }
+            $("#btnExecutePppCommand").toggleClass("d-none", !isDevice);
         }
         $("#ntw_auth_field").on("change", syncAuthField);
 
@@ -1352,6 +1384,7 @@ $row = function (string $label, string $value): string {
                 $("#ntw_radius_password").prop("required", false);
                 $("#ntw_auth_field").prop("required", false);
                 $("#ntw_device_nas_id").prop("required", false);
+                $("#btnExecutePppCommand").addClass("d-none");
             } else {
                 $("#ntw_pppoe_username").prop("required", true);
                 $("#ntw_radius_password").prop("required", true);
@@ -1632,6 +1665,104 @@ $row = function (string $label, string $value): string {
                         btn.prop("disabled", false);
                     }
                 });
+        });
+
+        function appendTerminalLine(html) {
+            var out = $("#pppTerminalOutput");
+            out.append(html);
+            var body = $("#pppTerminalBody");
+            if (body.length && body[0]) {
+                body.scrollTop(body[0].scrollHeight);
+            }
+        }
+
+        function runPppCommandExecution() {
+            var nasId = $("#ntw_device_nas_id").val();
+            var nasName = $("#ntw_device_nas_id option:selected").text().trim();
+            var cmd = $("#ntw_device_command").val();
+
+            if (!nasId) {
+                Swal.fire({ icon: "warning", title: "Please select a NAS device first.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false });
+                return;
+            }
+
+            var modalEl = document.getElementById("executePppModal");
+            var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+
+            $("#pppTerminalOutput").empty();
+            $("#pppTerminalStatus").attr("class", "badge text-bg-info font-monospace").html('<i class="bi bi-spinner spin me-1"></i> Executing...');
+            $("#btnReExecutePpp").prop("disabled", true);
+
+            var ts = new Date().toLocaleTimeString();
+            appendTerminalLine('<div class="text-secondary mb-1">[' + ts + '] [SYSTEM] Initializing RouterOS CLI session...</div>');
+            appendTerminalLine('<div class="text-info mb-1">[' + ts + '] [TARGET] NAS Device: <span class="text-white">' + esc(nasName) + '</span></div>');
+            appendTerminalLine('<div class="text-secondary mb-2">[' + ts + '] [SAVE] Persisting subscriber network details...</div>');
+
+            var data = $("#networkForm").serialize();
+
+            $.ajax({
+                url: "../../ajax/subscribers/quick_update.php",
+                method: "POST",
+                data: data,
+                dataType: "json"
+            })
+                .done(function (res) {
+                    var ts2 = new Date().toLocaleTimeString();
+                    if (res && res.success) {
+                        appendTerminalLine('<div class="text-success mb-2">[' + ts2 + '] [SAVE] Subscriber network profile saved successfully.</div>');
+                        appendTerminalLine('<div class="text-warning mb-1">[' + ts2 + '] [COMMAND] <span class="text-white font-monospace fw-bold">' + esc(cmd) + '</span></div>');
+                        appendTerminalLine('<div class="text-info mb-2">[' + ts2 + '] [CONNECTING] Dispatching CLI command over login protocol...</div>');
+
+                        $.ajax({
+                            url: "../../ajax/subscribers/execute_ppp.php",
+                            method: "POST",
+                            data: data,
+                            dataType: "json"
+                        })
+                            .done(function (res2) {
+                                var ts3 = new Date().toLocaleTimeString();
+                                if (res2 && res2.success) {
+                                    appendTerminalLine('<div class="text-success fw-bold mt-2">[' + ts3 + '] <i class="bi bi-check-circle-fill me-1"></i> [SUCCESS] ' + esc(res2.message || "Command executed on NAS successfully!") + '</div>');
+                                    if (res2.output) {
+                                        appendTerminalLine('<div class="p-2 my-2 border-start border-success border-3 text-light bg-dark font-monospace"><pre class="m-0" style="color: #00ff66; white-space: pre-wrap;">' + esc(res2.output) + '</pre></div>');
+                                    } else {
+                                        appendTerminalLine('<div class="ps-3 text-muted-c my-1 small">Return status: 0 (Secret created / profile associated).</div>');
+                                    }
+                                    $("#pppTerminalStatus").attr("class", "badge text-bg-success font-monospace").html('<i class="bi bi-check-circle me-1"></i> Execution Successful');
+                                } else {
+                                    var err = (res2 && res2.message) || "Failed to execute PPP command on NAS.";
+                                    appendTerminalLine('<div class="text-danger fw-bold mt-2">[' + ts3 + '] <i class="bi bi-x-circle-fill me-1"></i> [ERROR] ' + esc(err) + '</div>');
+                                    if (res2 && res2.output) {
+                                        appendTerminalLine('<div class="p-2 my-2 border-start border-danger border-3 text-warning bg-dark font-monospace"><pre class="m-0 text-warning" style="white-space: pre-wrap;">' + esc(res2.output) + '</pre></div>');
+                                    }
+                                    $("#pppTerminalStatus").attr("class", "badge text-bg-danger font-monospace").html('<i class="bi bi-exclamation-triangle me-1"></i> Execution Failed');
+                                }
+                            })
+                            .fail(function () {
+                                var ts3 = new Date().toLocaleTimeString();
+                                appendTerminalLine('<div class="text-danger fw-bold mt-2">[' + ts3 + '] <i class="bi bi-x-circle-fill me-1"></i> [ERROR] Network request failed while connecting to backend.</div>');
+                                $("#pppTerminalStatus").attr("class", "badge text-bg-danger font-monospace").html('<i class="bi bi-exclamation-triangle me-1"></i> Request Error');
+                            })
+                            .always(function () {
+                                $("#btnReExecutePpp").prop("disabled", false);
+                            });
+                    } else {
+                        appendTerminalLine('<div class="text-danger fw-bold mt-2">[' + ts2 + '] <i class="bi bi-x-circle-fill me-1"></i> [ERROR] Failed to save subscriber network details: ' + esc((res && res.message) || "Validation failed") + '</div>');
+                        $("#pppTerminalStatus").attr("class", "badge text-bg-danger font-monospace").html('<i class="bi bi-exclamation-triangle me-1"></i> Save Failed');
+                        $("#btnReExecutePpp").prop("disabled", false);
+                    }
+                })
+                .fail(function () {
+                    var ts2 = new Date().toLocaleTimeString();
+                    appendTerminalLine('<div class="text-danger fw-bold mt-2">[' + ts2 + '] <i class="bi bi-x-circle-fill me-1"></i> [ERROR] Network request failed while saving details.</div>');
+                    $("#pppTerminalStatus").attr("class", "badge text-bg-danger font-monospace").html('<i class="bi bi-exclamation-triangle me-1"></i> Save Error');
+                    $("#btnReExecutePpp").prop("disabled", false);
+                });
+        }
+
+        $("#btnExecutePppCommand, #btnReExecutePpp").on("click", function () {
+            runPppCommandExecution();
         });
 
         $("#networkSavePushBtn").on("click", function () {
