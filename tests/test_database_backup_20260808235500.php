@@ -72,8 +72,8 @@ check('permissions_catalog has backups module', isset($catalog['backups']));
 check('backups catalog includes view + manage', in_array('backups.view', $catalog['backups'], true) && in_array('backups.manage', $catalog['backups'], true));
 
 $sidebar = file_get_contents($root . '/templates/partials/sidebar.php');
-check('sidebar has Database Backup menu', strpos($sidebar, 'database-backup') !== false && strpos($sidebar, 'Database Backup') !== false);
-check('sidebar gates menu with backups.view', strpos($sidebar, "'permission' => 'backups.view'") !== false);
+check('sidebar no longer has Database Backup menu', strpos($sidebar, 'database-backup') === false && strpos($sidebar, 'Database Backup') === false);
+check('sidebar no longer gates backups.view', strpos($sidebar, "'permission' => 'backups.view'") === false);
 
 $crudJs = file_get_contents($root . '/assets/js/crud.js');
 check('crud.js has initDbBackup', strpos($crudJs, 'CRUD.initDbBackup') !== false);

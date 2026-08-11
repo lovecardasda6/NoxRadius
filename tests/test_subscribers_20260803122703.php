@@ -324,7 +324,7 @@ check('delete soft deletes', strpos($delete, "soft_delete('subscribers'") !== fa
 check('delete logs audit', strpos($delete, "audit_log('subscribers'") !== false);
 
 $sidebar = file_get_contents('C:/laragon/www/NoxRadius/templates/partials/sidebar.php');
-check('sidebar gates subscribers by permission', strpos($sidebar, "'page' => 'subscribers'") !== false && strpos($sidebar, "'permission' => 'subscribers.view'") !== false);
+check('sidebar no longer gates subscribers by permission', strpos($sidebar, "'page' => 'subscribers'") === false && strpos($sidebar, "'permission' => 'subscribers.view'") === false);
 
 $auth = file_get_contents('C:/laragon/www/NoxRadius/helpers/auth.php');
 check('auth map has subscribers for staff', strpos($auth, "'subscribers.view', 'subscribers.manage'") !== false);

@@ -123,7 +123,7 @@ check('employee save logs audit', strpos($empSave, 'audit_log(') !== false);
 $side = file_get_contents($root . '/templates/partials/sidebar.php');
 check('sidebar filters by permission', strpos($side, 'auth_can(') !== false);
 check('sidebar has grouped nav', strpos($side, 'nav-group') !== false);
-check('sidebar has System section', strpos($side, 'System') !== false);
+check('sidebar no longer has System section', strpos($side, "'section' => 'System'") === false);
 
 $guidelines = file_get_contents($root . '/project-init/_appendable_guidelines.md');
 check('guidelines has audit section', strpos($guidelines, '## 15. Audit Log Rules') !== false);

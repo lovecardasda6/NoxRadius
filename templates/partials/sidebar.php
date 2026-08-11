@@ -2,35 +2,31 @@
 
 $activePage = $activePage ?? '';
 
-$losBadgeCount = 0;
-if (auth_can('networks.view')) {
-    $losCountRow = db_fetch_one(
-        'SELECT COUNT(DISTINCT s.id) AS c
-         FROM onu_link_status ol
-         JOIN subscriber_onu so
-                ON (ol.ont_serial IS NOT NULL AND so.ont_serial = ol.ont_serial)
-                OR (ol.ont_serial IS NULL AND so.olt_id = ol.olt_id AND so.pon_port = ol.pon_port AND so.onu_index = ol.onu_index)
-         JOIN subscribers s ON s.id = so.subscriber_id AND s.deleted_at IS NULL
-         WHERE ol.state IN ("offline_los", "offline_po", "offline_unknown")
-           AND (ol.state = "offline_los" OR LOWER(COALESCE(ol.last_deregist_reason, "")) LIKE "%los%")'
-    );
-    $losBadgeCount = (int) ($losCountRow['c'] ?? 0);
+// Technicians see the technician dashboard as their primary Dashboard;
+// everyone else sees the general dashboard.
+if (auth_user_role() === 'technician') {
+    $primaryDashboard = [
+        'page' => 'technician-dashboard',
+        'label' => 'Dashboard',
+        'href' => BASE_URL . '/pages/teams/technician-dashboard.php',
+        'icon' => 'bi bi-grid-1x2-fill',
+        'permission' => null,
+    ];
+} else {
+    $primaryDashboard = [
+        'page' => 'dashboard',
+        'label' => 'Dashboard',
+        'href' => BASE_URL . '/dashboard.php',
+        'icon' => 'bi bi-grid-1x2-fill',
+        'permission' => null,
+    ];
 }
 
 $sidebarNav = [
-    ['page' => 'dashboard', 'label' => 'Dashboard', 'href' => BASE_URL . '/dashboard.php', 'icon' => 'bi bi-grid-1x2-fill', 'permission' => null],
+    $primaryDashboard,
     ['section' => 'Main', 'icon' => 'bi bi-house-fill', 'items' => [
         ['page' => 'internal', 'label' => 'Internal', 'href' => BASE_URL . '/pages/main/internal.php', 'icon' => 'bi bi-diagram-2', 'permission' => 'internal.view'],
         ['page' => 'monitoring', 'label' => 'Monitoring', 'href' => BASE_URL . '/pages/main/monitoring.php', 'icon' => 'bi bi-activity', 'permission' => 'networks.view'],
-    ]],
-    ['section' => 'Masterfile', 'icon' => 'bi bi-collection-fill', 'items' => [
-        ['page' => 'supplier', 'label' => 'Supplier', 'href' => BASE_URL . '/pages/suppliers/index.php', 'icon' => 'bi bi-truck'],
-        ['page' => 'items-services', 'label' => 'Items and Services', 'href' => BASE_URL . '/pages/items/index.php', 'icon' => 'bi bi-box-seam'],
-    ]],
-    ['section' => 'CRM', 'icon' => 'bi bi-people-fill', 'items' => [
-        ['page' => 'subscribers', 'label' => 'Subscribers', 'href' => BASE_URL . '/pages/subscribers/index.php', 'icon' => 'bi bi-person-badge', 'permission' => 'subscribers.view'],
-        ['page' => 'los-subscribers', 'label' => 'LOS Subscribers', 'href' => BASE_URL . '/pages/networks/los-subscribers.php', 'icon' => 'bi bi-wifi-off', 'permission' => 'networks.view'],
-        ['page' => 'live-maps', 'label' => 'Live Maps', 'href' => BASE_URL . '/pages/live-maps/index.php', 'icon' => 'bi bi-geo-alt'],
     ]],
     ['section' => 'Networks', 'icon' => 'bi bi-hdd-network-fill', 'items' => [
         ['page' => 'nas', 'label' => 'NAS', 'href' => BASE_URL . '/pages/networks/nas.php', 'icon' => 'bi bi-router', 'permission' => 'networks.view'],
@@ -41,24 +37,14 @@ $sidebarNav = [
         ['page' => 'live-map', 'label' => 'Live Map', 'href' => BASE_URL . '/pages/networks/live-map.php', 'icon' => 'bi bi-map', 'permission' => 'networks.view'],
         ['page' => 'health-monitoring', 'label' => 'Health Monitoring', 'href' => BASE_URL . '/pages/networks/health-monitoring.php', 'icon' => 'bi bi-heart-pulse'],
     ]],
-    ['page' => 'finance', 'label' => 'Finance & Transactions', 'href' => BASE_URL . '/pages/finance/index.php', 'icon' => 'bi bi-cash-stack', 'permission' => null],
     ['page' => 'inventory', 'label' => 'Inventory', 'href' => BASE_URL . '/pages/inventory/index.php', 'icon' => 'bi bi-box-seam', 'permission' => null],
     ['section' => 'Ticket', 'icon' => 'bi bi-life-preserver', 'items' => [
         ['page' => 'ticket-new', 'label' => 'New', 'href' => BASE_URL . '/pages/tickets/new.php', 'icon' => 'bi bi-plus-circle', 'permission' => 'tickets.create'],
         ['page' => 'ticket-list', 'label' => 'List', 'href' => BASE_URL . '/pages/tickets/index.php', 'icon' => 'bi bi-list-ul', 'permission' => 'tickets.view'],
         ['page' => 'ticket-escalated', 'label' => 'Escalated', 'href' => BASE_URL . '/pages/tickets/escalated.php', 'icon' => 'bi bi-arrow-up-circle', 'permission' => 'tickets.view'],
     ]],
-    ['section' => 'System', 'icon' => 'bi bi-gear-fill', 'items' => [
-        ['page' => 'sms-gateway', 'label' => 'SMS Gateway', 'href' => BASE_URL . '/pages/sms-gateway/index.php', 'icon' => 'bi bi-chat-dots', 'permission' => 'sms_gateway.view'],
-        ['page' => 'cron-jobs', 'label' => 'CRON Job', 'href' => BASE_URL . '/pages/cron-jobs/index.php', 'icon' => 'bi bi-clock', 'permission' => 'cron_jobs.view'],
-        ['page' => 'database-backup', 'label' => 'Database Backup', 'href' => BASE_URL . '/pages/database-backup/index.php', 'icon' => 'bi bi-database-down', 'permission' => 'backups.view'],
-        ['page' => 'branches', 'label' => 'Branch', 'href' => BASE_URL . '/pages/branches/index.php', 'icon' => 'bi bi-building', 'permission' => 'branches.view'],
-        ['page' => 'departments', 'label' => 'Department', 'href' => BASE_URL . '/pages/departments/index.php', 'icon' => 'bi bi-diagram-3', 'permission' => null],
-        ['page' => 'employees', 'label' => 'Employee', 'href' => BASE_URL . '/pages/employees/index.php', 'icon' => 'bi bi-person-badge', 'permission' => 'employees.view'],
-        ['page' => 'users', 'label' => 'Users', 'href' => BASE_URL . '/pages/users/index.php', 'icon' => 'bi bi-people', 'permission' => 'users.view'],
-        ['page' => 'roles', 'label' => 'Roles', 'href' => BASE_URL . '/pages/roles/index.php', 'icon' => 'bi bi-shield-lock', 'permission' => 'roles.view'],
-        ['page' => 'reports', 'label' => 'Report Manager', 'href' => BASE_URL . '/pages/reports/index.php', 'icon' => 'bi bi-file-earmark-bar-graph', 'permission' => null],
-        ['page' => 'audit', 'label' => 'Audit Log', 'href' => BASE_URL . '/pages/audit/index.php', 'icon' => 'bi bi-clock-history', 'permission' => 'audit.view'],
+    ['section' => 'Team', 'icon' => 'bi bi-people-fill', 'items' => [
+        ['page' => 'team-leader', 'label' => 'Team Leader', 'href' => BASE_URL . '/pages/teams/leader-dashboard.php', 'icon' => 'bi bi-diagram-2-fill', 'permission' => 'teams.view'],
     ]],
 ];
 ?>
@@ -96,9 +82,6 @@ $sidebarNav = [
                             <a class="nav-link<?= $activePage === $child['page'] ? ' active' : '' ?>" href="<?= htmlspecialchars($child['href']) ?>">
                                 <i class="<?= htmlspecialchars($child['icon']) ?>"></i>
                                 <span><?= htmlspecialchars($child['label']) ?></span>
-                                <?php if ($child['page'] === 'los-subscribers' && $losBadgeCount > 0): ?>
-                                    <span class="nav-item-badge"><?= $losBadgeCount ?></span>
-                                <?php endif; ?>
                             </a>
                         <?php endforeach; ?>
                     </div>

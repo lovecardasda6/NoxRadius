@@ -98,8 +98,8 @@ check('run audits', strpos($runAjax, 'audit_log(') !== false && strpos($runAjax,
 check('run logs run', strpos($runAjax, 'cron_job_log(') !== false);
 
 $sidebar = file_get_contents($root . '/templates/partials/sidebar.php');
-check('sidebar has CRON Job under System', strpos($sidebar, "'label' => 'CRON Job'") !== false);
-check('sidebar gates CRON Job by permission', strpos($sidebar, "'permission' => 'cron_jobs.view'") !== false);
+check('sidebar no longer has CRON Job under System', strpos($sidebar, "'label' => 'CRON Job'") === false);
+check('sidebar no longer gates CRON Job by permission', strpos($sidebar, "'permission' => 'cron_jobs.view'") === false);
 
 $permsHelper = file_get_contents($root . '/helpers/permissions.php');
 check('permissions catalog has cron_jobs', strpos($permsHelper, "'cron_jobs' => ['cron_jobs.view', 'cron_jobs.manage']") !== false);

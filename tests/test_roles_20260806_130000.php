@@ -96,7 +96,7 @@ check('roles delete blocks system', strpos($del, 'System roles cannot be deleted
 check('roles delete blocks in-use', strpos($del, 'assigned to users') !== false);
 check('roles delete soft deletes', strpos($del, 'soft_delete(') !== false);
 
-check('sidebar has Roles', strpos(file_get_contents($root . '/templates/partials/sidebar.php'), "'roles.view'") !== false);
+check('sidebar no longer has Roles', strpos(file_get_contents($root . '/templates/partials/sidebar.php'), "'roles.view'") === false);
 check('crud.js has initRoles', strpos(file_get_contents($root . '/assets/js/crud.js'), 'CRUD.initRoles') !== false);
 check('users page role select from db', strpos(file_get_contents($root . '/pages/users/index.php'), 'FROM roles') !== false);
 

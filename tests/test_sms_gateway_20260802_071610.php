@@ -212,8 +212,8 @@ check('crud.js posts to config_save', strpos($crud, 'config_save.php') !== false
 check('crud.js posts to send.php', strpos($crud, 'sms-gateway/send.php') !== false);
 
 $sidebar = file_get_contents($root . '/templates/partials/sidebar.php');
-check('sidebar has SMS Gateway under System', strpos($sidebar, "'page' => 'sms-gateway'") !== false && strpos($sidebar, "'label' => 'SMS Gateway'") !== false);
-check('sidebar gates SMS Gateway by permission', strpos($sidebar, "'permission' => 'sms_gateway.view'") !== false);
+check('sidebar no longer has SMS Gateway under System', strpos($sidebar, "'page' => 'sms-gateway'") === false && strpos($sidebar, "'label' => 'SMS Gateway'") === false);
+check('sidebar no longer gates SMS Gateway by permission', strpos($sidebar, "'permission' => 'sms_gateway.view'") === false);
 
 $auth = file_get_contents($root . '/helpers/auth.php');
 check('staff has sms_gateway.manage', strpos($auth, 'sms_gateway.manage') !== false);

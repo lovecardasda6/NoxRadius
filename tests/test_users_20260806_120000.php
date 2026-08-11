@@ -81,7 +81,7 @@ check('user delete blocks self delete', strpos($del, 'You cannot delete your own
 check('user delete soft deletes', strpos($del, 'soft_delete(') !== false);
 
 // ---- Sidebar ----
-check('sidebar has Users entry', strpos(file_get_contents($root . '/templates/partials/sidebar.php'), "'users.view'") !== false);
+check('sidebar no longer has Users entry', strpos(file_get_contents($root . '/templates/partials/sidebar.php'), "'users.view'") === false);
 
 // ---- crud.js ----
 $crud = file_get_contents($root . '/assets/js/crud.js');

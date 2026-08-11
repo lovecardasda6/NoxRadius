@@ -119,7 +119,7 @@ check('plan delete csrf', strpos($del, 'csrf_require()') !== false);
 check('plan delete soft deletes', strpos($del, 'soft_delete(') !== false);
 check('plan delete audits', strpos($del, "audit_log('internet_plans'") !== false);
 
-check('sidebar links to items', strpos(file_get_contents($root . '/templates/partials/sidebar.php'), '/pages/items/index.php') !== false);
+check('sidebar no longer links to items', strpos(file_get_contents($root . '/templates/partials/sidebar.php'), '/pages/items/index.php') === false);
 $js = file_get_contents($root . '/assets/js/crud.js');
 check('crud.js has initItems', strpos($js, 'CRUD.initItems') !== false);
 check('crud.js has initPlanForm', strpos($js, 'CRUD.initPlanForm') !== false);

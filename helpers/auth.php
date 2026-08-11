@@ -46,6 +46,7 @@ function auth_role_permissions(string $role): array
             'subscribers.view', 'subscribers.manage',
             'items.view', 'items.manage',
             'tickets.view', 'tickets.process',
+            'teams.view', 'teams.manage',
             'users.view',
             'roles.view',
         ],
@@ -68,6 +69,8 @@ function auth_role_permissions(string $role): array
     // field_leader is field technician personnel: it executes assigned tickets
     // (tickets.process) but does not create / manage them, same as staff.
     $map['field_leader'] = $map['staff'];
+    // technician carries the same capabilities as staff (the DB grants mirror staff).
+    $map['technician'] = $map['staff'];
 
     return $map[$role] ?? [];
 }

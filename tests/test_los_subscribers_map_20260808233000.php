@@ -68,9 +68,9 @@ check('los-map links LOS to NAP', strpos($mapJs, 'L.polyline(') !== false);
 check('los-map flags wide area', strpos($mapJs, 'wide-area') !== false);
 
 $sidebar = file_get_contents($root . '/templates/partials/sidebar.php');
-check('sidebar computes LOS badge count', strpos($sidebar, 'losBadgeCount') !== false);
-check('sidebar badge markup present', strpos($sidebar, 'nav-item-badge') !== false);
-check('sidebar badge only on LOS menu', strpos($sidebar, "\$child['page'] === 'los-subscribers'") !== false);
+check('sidebar no longer computes LOS badge count', strpos($sidebar, 'losBadgeCount') === false);
+check('sidebar no longer has badge markup', strpos($sidebar, 'nav-item-badge') === false);
+check('sidebar no longer badges LOS menu', strpos($sidebar, "\$child['page'] === 'los-subscribers'") === false);
 
 $css = file_get_contents($root . '/assets/css/dashboard.css');
 check('nav-item-badge styled', strpos($css, '.sidebar .nav-link .nav-item-badge') !== false);
@@ -184,14 +184,12 @@ check('offline_unknown no reason excluded', !in_array($s4, $ids, true));
 // NAP summary: NAP has 2 LOS subscribers in this test -> wide area
 check('NAP summary counts LOS per NAP', db_fetch_one('SELECT COUNT(*) AS c FROM onu_link_status') !== null);
 
-// sidebar badge reflects the current LOS count (baseline demo rows + our 2)
+// sidebar no longer renders a LOS badge (CRM/LOS menu removed)
 $sidebarHtml = '';
 ob_start();
 include $root . '/templates/partials/sidebar.php';
 $sidebarHtml = ob_get_clean();
-$badgeMatches = [];
-preg_match('/nav-item-badge[^>]*>([0-9]+)</', $sidebarHtml, $badgeMatches);
-check('sidebar badge shows LOS count', isset($badgeMatches[1]) && (int) $badgeMatches[1] === $after);
+check('sidebar renders no LOS badge', strpos($sidebarHtml, 'nav-item-badge') === false);
 
 db_query('ROLLBACK');
 
