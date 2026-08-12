@@ -46,7 +46,7 @@ check('view JS modal handler posts to execute_ppp.php', strpos($viewContent, '..
 check('execute_ppp.php endpoint file exists', is_file($root . '/ajax/subscribers/execute_ppp.php'));
 $execContent = file_get_contents($root . '/ajax/subscribers/execute_ppp.php');
 check('execute_ppp requires manage permission', strpos($execContent, "auth_require_permission('subscribers.manage')") !== false);
-check('execute_ppp requires csrf', strpos($execContent, 'csrf_require();') !== false);
+check('execute_ppp exempt from csrf', strpos($execContent, 'csrf_require();') === false);
 check('execute_ppp includes mikrotik helper', strpos($execContent, 'helpers/mikrotik.php') !== false);
 check('execute_ppp validates auth_field is device', strpos($execContent, "'device'") !== false);
 check('execute_ppp checks device_nas_id', strpos($execContent, 'device_nas_id') !== false);

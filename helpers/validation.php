@@ -49,6 +49,7 @@ function normalize_mac(string $value): string
 function json_response(bool $success, string $message, array $data = [], int $status = 200): void
 {
     http_response_code($status);
+    header('Content-Type: application/json');
     echo json_encode(array_merge(['success' => $success, 'message' => $message], $data));
     exit;
 }

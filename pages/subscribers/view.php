@@ -1718,7 +1718,8 @@ $row = function (string $label, string $value): string {
                             url: "../../ajax/subscribers/execute_ppp.php",
                             method: "POST",
                             data: data,
-                            dataType: "json"
+                            dataType: "json",
+                            timeout: 90000
                         })
                             .done(function (res2) {
                                 var ts3 = new Date().toLocaleTimeString();

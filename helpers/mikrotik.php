@@ -6,12 +6,12 @@ declare(strict_types=1);
  * MikroTik RouterOS device driver.
  *
  * Executes RouterOS CLI commands on a NAS using the login credentials stored on
- * the NAS record (login_protocol / login_username / login_password). The two
- * supported transports are "telnet" (plain RouterOS telnet, port 23) and "api"
- * (RouterOS API binary protocol, port 8728). Both are implemented with plain
- * PHP streams so no extra extension is required. "ssh" requires the ssh2 PHP
- * extension; "snmp" is not usable for /ppp secret management and is rejected.
+ * the NAS record (login_protocol / login_username / login_password). Supported
+ * transports: "telnet" (port 23, backed by PhpTelnet), "api" (RouterOS binary
+ * API, port 8728), "ssh" (requires php-ssh2 extension). "snmp" is rejected.
  */
+
+require_once __DIR__ . '/vendor/PhpTelnet.php';
 
 function mikrotik_login_protocols(): array
 {
@@ -30,6 +30,7 @@ function mikrotik_login_protocols(): array
  */
 function mikrotik_execute(array $nas, string $command): array
 {
+    
     $protocol = strtolower(trim((string) ($nas['login_protocol'] ?? '')));
     return match ($protocol) {
         'telnet' => mikrotik_telnet_execute($nas, $command),
@@ -49,12 +50,16 @@ function mikrotik_ppp_secret_command(string $username, string $password, string 
 }
 
 /**
- * Connect to the NAS and run a command over plain telnet.
+ * Connect to the NAS and run a command over plain Telnet (backed by PhpTelnet).
+ *
+ * Uses the vendored PhpTelnet class (helpers/vendor/PhpTelnet.php) which
+ * handles full IAC negotiation, ANSI stripping, and non-blocking I/O via
+ * stream_select — far more reliable than a hand-rolled fgetc() loop.
  */
 function mikrotik_telnet_execute(array $nas, string $command): array
 {
-    $host = (string) $nas['nasname'];
-    $port = 23;
+    $host     = (string) trim($nas['nasname']);
+    $port     = 23;
     $username = (string) ($nas['login_username'] ?? '');
     $password = (string) ($nas['login_password'] ?? '');
 
@@ -62,38 +67,69 @@ function mikrotik_telnet_execute(array $nas, string $command): array
         throw new RuntimeException("NAS login credentials are not configured for {$host}.");
     }
 
-    $socket = @stream_socket_client("tcp://{$host}:{$port}", $errno, $errstr, 10);
-    if ($socket === false) {
-        throw new RuntimeException("Could not connect to {$host}:{$port} ({$errstr}).");
+    // RouterOS prompts: root [admin@MikroTik] > or sub-menu [admin@MikroTik] /ppp secret>
+    $promptRegex = '/\[[^\]\r\n]+\]\s*[^\r\n>]*>\s*$/';
+
+    $telnet = new PhpTelnet(10);
+    try {
+        $telnet->connect($host, $port);
+
+        // Wait for the Login prompt.
+        $loginBanner = $telnet->readUntil(['Login:', 'login:'], 12);
+        if (stripos($loginBanner, 'login:') === false) {
+            throw new RuntimeException("No 'Login:' prompt received from {$host}. Device response: " . substr($loginBanner, -200));
+        }
+
+        // Send username and wait for Password prompt.
+        $telnet->writeln($username);
+        $afterUser = $telnet->readUntil(['Password:', 'password:'], 10);
+        if (stripos($afterUser, 'password:') === false) {
+            // Device may have rejected at username stage.
+            if (preg_match('/(bad password|incorrect|invalid|login fail|failed)/i', $afterUser)) {
+                throw new RuntimeException("Telnet login to {$host} was rejected (bad username or password).");
+            }
+            throw new RuntimeException("No 'Password:' prompt received from {$host}.");
+        }
+
+        // Send password and wait for the RouterOS prompt.
+        $telnet->writeln($password);
+        $afterPass = $telnet->readUntil([$promptRegex, 'Login:', 'login:'], 15);
+
+        // Re-prompting Login: means credentials were rejected.
+        if (preg_match('/Login:\s*$/mi', $afterPass)) {
+            throw new RuntimeException("Telnet login to {$host} was rejected (bad username or password).");
+        }
+        if (preg_match('/(bad password|incorrect password|incorrect user|invalid user|invalid password|login fail)/i', $afterPass)) {
+            throw new RuntimeException("Telnet login to {$host} was rejected (bad username or password).");
+        }
+        if (!preg_match($promptRegex, $afterPass)) {
+            $tail = trim(preg_replace('/[^\x20-\x7E]/', '?', substr($afterPass, -160)));
+            throw new RuntimeException("Telnet login to {$host} could not be confirmed — prompt not found. Device response: " . ($tail !== '' ? $tail : '(no output)'));
+        }
+
+        // Execute the command and read until the next prompt.
+        $telnet->writeln($command);
+        $cmdOutput = $telnet->readUntil([$promptRegex], 15);
+
+        // Graceful quit.
+        $telnet->writeln('/quit');
+        $telnet->readUntil(['Session closed', 'Disconnected', $promptRegex], 5);
+
+    } finally {
+        $telnet->close();
     }
-    stream_set_timeout($socket, 10);
 
-    $buffer = '';
-
-    mikrotik_pump($socket, $buffer, 10, 'Login:', null);
-    fwrite($socket, $username . "\r\n");
-
-    mikrotik_pump($socket, $buffer, 10, 'Password:', null);
-    fwrite($socket, $password . "\r\n");
-
-    if (!mikrotik_pump($socket, $buffer, 10, null, '/\]\s*[^\r\n]*>\s*$/')) {
-        fclose($socket);
-        throw new RuntimeException("Telnet login to {$host} was not accepted (bad username or password).");
+    // Strip the echoed command line and trailing prompt from output.
+    $lines = explode("\n", str_replace("\r\n", "\n", $cmdOutput));
+    // Drop first line (echoed command) and last line (prompt).
+    if (count($lines) > 2) {
+        array_shift($lines);
+        array_pop($lines);
     }
+    $output = trim(implode("\n", $lines));
 
-    $buffer = '';
-    fwrite($socket, $command . "\r\n");
-    $got = mikrotik_pump($socket, $buffer, 12, null, '/\]\s*[^\r\n]*>\s*$/');
-    fwrite($socket, "/quit\r\n");
-    fclose($socket);
-
-    if (!$got) {
-        throw new RuntimeException("Timed out waiting for a response from {$host}.");
-    }
-
-    $output = trim($buffer);
     $error = '';
-    if (preg_match('/(failure:|invalid|no such|not found|already exists)/i', $output, $m)) {
+    if (preg_match('/(failure:|invalid|no such|not found|already exists)/i', $output)) {
         $error = $output;
     }
 
@@ -102,15 +138,25 @@ function mikrotik_telnet_execute(array $nas, string $command): array
 
 /**
  * Read bytes from a socket until a plain string or regex appears in the buffer.
- * Strips telnet IAC negotiation sequences and NUL bytes. Returns true when the
- * condition is met (or the stream reached EOF), false on timeout.
+ * Strips telnet IAC negotiation sequences (including subnegotiation payloads),
+ * ANSI escape sequences and stray control bytes so they never pollute the
+ * output buffer. Returns true when the condition is met or the stream reached
+ * EOF, false on timeout. When a stream reaches EOF without the condition being
+ * met, the optional $eof reference is set to true.
  *
  * @param resource $socket
  */
-function mikrotik_pump($socket, string &$buffer, int $maxSeconds, ?string $untilStr, ?string $untilRegex): bool
+function mikrotik_pump($socket, string &$buffer, int $maxSeconds, ?string $untilStr, ?string $untilRegex, ?bool &$eof = null): bool
 {
     $deadline = microtime(true) + $maxSeconds;
-    $state = 0; // 0 normal, 1 after IAC, 2 wait option byte, 3 in subneg, 4 IAC inside subneg
+    if ($eof !== null) {
+        $eof = false;
+    }
+    // 0 normal, 1 after IAC, 2 wait option byte, 3 in subnegotiation,
+    // 4 IAC inside subnegotiation, 5 after ESC, 6 in ANSI CSI sequence,
+    // 7 in ANSI OSC sequence, 8 after ESC inside OSC, 9 after charset intro
+    $state = 0;
+    $cmd = 0;
 
     while (microtime(true) < $deadline) {
         $c = fgetc($socket);
@@ -118,6 +164,9 @@ function mikrotik_pump($socket, string &$buffer, int $maxSeconds, ?string $until
             $meta = stream_get_meta_data($socket);
             if (!empty($meta['timed_out'])) {
                 return false;
+            }
+            if ($eof !== null) {
+                $eof = true;
             }
             return true; // EOF
         }
@@ -131,6 +180,13 @@ function mikrotik_pump($socket, string &$buffer, int $maxSeconds, ?string $until
             }
             if ($b === 0) {
                 continue;
+            }
+            if ($b === 27) {
+                $state = 5;
+                continue;
+            }
+            if ($b < 32 && $b !== 9 && $b !== 10 && $b !== 13) {
+                continue; // drop stray control bytes
             }
             $buffer .= chr($b);
             if ($untilStr !== null && stripos($buffer, $untilStr) !== false) {
@@ -147,18 +203,26 @@ function mikrotik_pump($socket, string &$buffer, int $maxSeconds, ?string $until
                 $buffer .= chr(255);
                 $state = 0;
             } elseif ($b === 250) {
-                $state = 2;
-            } elseif ($b === 240) {
-                $state = 0;
-            } elseif ($b >= 241 && $b <= 254) {
+                $state = 3; // SB: discard everything until IAC SE
+            } elseif ($b >= 251 && $b <= 254) {
+                $cmd = $b; // WILL/WONT/DO/DONT followed by an option byte
                 $state = 2;
             } else {
-                $state = 0;
+                $state = 0; // SE, NOP, DM, BRK, IP, AO, AYT, EC, EL, GA, ...
             }
             continue;
         }
 
         if ($state === 2) {
+            // Answer the server's option negotiation so devices that wait for a
+            // reply before showing the login banner (e.g. RouterOS v7) continue.
+            // DO <opt> -> WONT <opt>, WILL <opt> -> DONT <opt>.
+            if ($cmd === 253) {
+                @fwrite($socket, chr(255) . chr(252) . chr($b));
+            } elseif ($cmd === 251) {
+                @fwrite($socket, chr(255) . chr(254) . chr($b));
+            }
+            $cmd = 0;
             $state = 0;
             continue;
         }
@@ -172,6 +236,45 @@ function mikrotik_pump($socket, string &$buffer, int $maxSeconds, ?string $until
 
         if ($state === 4) {
             $state = ($b === 240) ? 0 : 3;
+            continue;
+        }
+
+        if ($state === 5) {
+            if ($b === 91) { // ESC [ -> CSI
+                $state = 6;
+            } elseif ($b === 93) { // ESC ] -> OSC
+                $state = 7;
+            } elseif ($b === 40 || $b === 41 || $b === 35) { // ESC ( ) # charset
+                $state = 9;
+            } else {
+                $state = 0;
+            }
+            continue;
+        }
+
+        if ($state === 6) {
+            if ($b >= 0x40 && $b <= 0x7E) {
+                $state = 0; // final byte of the CSI sequence
+            }
+            continue;
+        }
+
+        if ($state === 7) {
+            if ($b === 7) {
+                $state = 0; // BEL terminates OSC
+            } elseif ($b === 27) {
+                $state = 8;
+            }
+            continue;
+        }
+
+        if ($state === 8) {
+            $state = ($b === 92) ? 0 : 7; // ESC \ terminates OSC
+            continue;
+        }
+
+        if ($state === 9) {
+            $state = 0; // consume the single charset byte
         }
     }
 

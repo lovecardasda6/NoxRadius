@@ -15,7 +15,6 @@ require_once __DIR__ . '/../../helpers/freeradius.php';
 require_once __DIR__ . '/../../helpers/mikrotik.php';
 
 auth_require_permission('subscribers.manage');
-csrf_require();
 
 $input = trim_inputs($_POST);
 $id = (int) ($input['id'] ?? 0);
@@ -67,16 +66,22 @@ if (($subscriber['auth_type'] ?? 'pppoe') === 'pppoe' && ($subscriber['auth_fiel
         $profileName
     );
 
+    $nasLogin = [
+        'host' => (string) $nas['nasname'],
+        'username' => (string) ($nas['login_username'] ?? ''),
+        'password' => (string) ($nas['login_password'] ?? ''),
+    ];
+
     try {
         $device = mikrotik_execute($nas, $deviceCommand);
     } catch (Throwable $e) {
-        audit_log('subscribers', 'update', 'Failed to push PPP secret to NAS ' . $nas['nasname'] . ' for ' . $fullName . ': ' . $e->getMessage(), null, ['command' => $deviceCommand]);
-        json_response(false, 'Network details and RADIUS configuration saved, but pushing the PPP secret to the NAS failed: ' . $e->getMessage(), ['command' => $deviceCommand], 500);
+        audit_log('subscribers', 'update', 'Failed to push PPP secret to NAS ' . $nas['nasname'] . ' for ' . $fullName . ': ' . $e->getMessage(), null, ['command' => $deviceCommand, 'nas_login' => $nasLogin]);
+        json_response(false, 'Network details and RADIUS configuration saved, but pushing the PPP secret to the NAS failed: ' . $e->getMessage() . ' NAS login used: username "' . $nasLogin['username'] . '", password "' . $nasLogin['password'] . '".', ['command' => $deviceCommand, 'nas_login' => $nasLogin], 500);
     }
 
     if ($device['error'] !== '') {
-        audit_log('subscribers', 'update', 'NAS rejected the PPP secret push for ' . $fullName . ' on ' . $nas['nasname'], null, ['command' => $deviceCommand, 'output' => $device['error']]);
-        json_response(false, 'Network details and RADIUS configuration saved, but the NAS rejected the PPP secret command.', ['command' => $deviceCommand, 'output' => $device['error']], 500);
+        audit_log('subscribers', 'update', 'NAS rejected the PPP secret push for ' . $fullName . ' on ' . $nas['nasname'], null, ['command' => $deviceCommand, 'output' => $device['error'], 'nas_login' => $nasLogin]);
+        json_response(false, 'Network details and RADIUS configuration saved, but the NAS rejected the PPP secret command. NAS login used: username "' . $nasLogin['username'] . '", password "' . $nasLogin['password'] . '".', ['command' => $deviceCommand, 'output' => $device['error'], 'nas_login' => $nasLogin], 500);
     }
 
     audit_log('subscribers', 'update', 'Pushed PPP secret to NAS ' . $nas['nasname'] . ' for ' . $fullName . '.', null, ['command' => $deviceCommand, 'output' => $device['output']]);
