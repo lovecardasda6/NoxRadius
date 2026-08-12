@@ -50,6 +50,40 @@ function mikrotik_ppp_secret_command(string $username, string $password, string 
 }
 
 /**
+ * Build an upsert-style RouterOS script for In-Device Secret injection.
+ *
+ * Works over any transport (telnet/ssh execute the line, the API driver sends
+ * the script as a single sentence word). The script:
+ *   1. When $previousUsername is given and differs from $username, renames the
+ *      existing secret (find by old name) to the new name and updates the
+ *      password/profile — no duplicate record is created.
+ *   2. Otherwise updates the secret when it already exists, or adds it when
+ *      it does not.
+ *
+ * RouterOS special characters are escaped for script string literals.
+ */
+function mikrotik_ppp_secret_upsert_command(string $username, string $password, string $profile = 'default', ?string $previousUsername = null): string
+{
+    $esc = function (string $v): string {
+        $v = str_replace('\\', '\\\\', $v);
+        $v = str_replace('"', '\\"', $v);
+        $v = str_replace('$', '\\$', $v);
+        return $v;
+    };
+
+    $u = $esc($username);
+    $p = $esc($password);
+    $d = $esc($profile);
+
+    if ($previousUsername !== null && $previousUsername !== '' && $previousUsername !== $username) {
+        $old = $esc($previousUsername);
+        return '/ppp/secret/set [find name="' . $old . '"] name="' . $u . '" password="' . $p . '" profile="' . $d . '"';
+    }
+
+    return ':if ([:len [/ppp/secret/find name="' . $u . '"]] > 0) do={/ppp/secret/set [find name="' . $u . '"] password="' . $p . '" profile="' . $d . '"} else={/ppp/secret/add name="' . $u . '" password="' . $p . '" profile="' . $d . '"}';
+}
+
+/**
  * Connect to the NAS and run a command over plain Telnet (backed by PhpTelnet).
  *
  * Uses the vendored PhpTelnet class (helpers/vendor/PhpTelnet.php) which
@@ -122,8 +156,10 @@ function mikrotik_telnet_execute(array $nas, string $command): array
     // Strip the echoed command line and trailing prompt from output.
     $lines = explode("\n", str_replace("\r\n", "\n", $cmdOutput));
     // Drop first line (echoed command) and last line (prompt).
-    if (count($lines) > 2) {
+    while (count($lines) > 0 && trim($lines[0]) === $command) {
         array_shift($lines);
+    }
+    while (count($lines) > 0 && preg_match($promptRegex, end($lines))) {
         array_pop($lines);
     }
     $output = trim(implode("\n", $lines));
@@ -134,151 +170,6 @@ function mikrotik_telnet_execute(array $nas, string $command): array
     }
 
     return ['output' => $output, 'error' => $error];
-}
-
-/**
- * Read bytes from a socket until a plain string or regex appears in the buffer.
- * Strips telnet IAC negotiation sequences (including subnegotiation payloads),
- * ANSI escape sequences and stray control bytes so they never pollute the
- * output buffer. Returns true when the condition is met or the stream reached
- * EOF, false on timeout. When a stream reaches EOF without the condition being
- * met, the optional $eof reference is set to true.
- *
- * @param resource $socket
- */
-function mikrotik_pump($socket, string &$buffer, int $maxSeconds, ?string $untilStr, ?string $untilRegex, ?bool &$eof = null): bool
-{
-    $deadline = microtime(true) + $maxSeconds;
-    if ($eof !== null) {
-        $eof = false;
-    }
-    // 0 normal, 1 after IAC, 2 wait option byte, 3 in subnegotiation,
-    // 4 IAC inside subnegotiation, 5 after ESC, 6 in ANSI CSI sequence,
-    // 7 in ANSI OSC sequence, 8 after ESC inside OSC, 9 after charset intro
-    $state = 0;
-    $cmd = 0;
-
-    while (microtime(true) < $deadline) {
-        $c = fgetc($socket);
-        if ($c === false) {
-            $meta = stream_get_meta_data($socket);
-            if (!empty($meta['timed_out'])) {
-                return false;
-            }
-            if ($eof !== null) {
-                $eof = true;
-            }
-            return true; // EOF
-        }
-
-        $b = ord($c);
-
-        if ($state === 0) {
-            if ($b === 255) {
-                $state = 1;
-                continue;
-            }
-            if ($b === 0) {
-                continue;
-            }
-            if ($b === 27) {
-                $state = 5;
-                continue;
-            }
-            if ($b < 32 && $b !== 9 && $b !== 10 && $b !== 13) {
-                continue; // drop stray control bytes
-            }
-            $buffer .= chr($b);
-            if ($untilStr !== null && stripos($buffer, $untilStr) !== false) {
-                return true;
-            }
-            if ($untilRegex !== null && preg_match($untilRegex, $buffer)) {
-                return true;
-            }
-            continue;
-        }
-
-        if ($state === 1) {
-            if ($b === 255) {
-                $buffer .= chr(255);
-                $state = 0;
-            } elseif ($b === 250) {
-                $state = 3; // SB: discard everything until IAC SE
-            } elseif ($b >= 251 && $b <= 254) {
-                $cmd = $b; // WILL/WONT/DO/DONT followed by an option byte
-                $state = 2;
-            } else {
-                $state = 0; // SE, NOP, DM, BRK, IP, AO, AYT, EC, EL, GA, ...
-            }
-            continue;
-        }
-
-        if ($state === 2) {
-            // Answer the server's option negotiation so devices that wait for a
-            // reply before showing the login banner (e.g. RouterOS v7) continue.
-            // DO <opt> -> WONT <opt>, WILL <opt> -> DONT <opt>.
-            if ($cmd === 253) {
-                @fwrite($socket, chr(255) . chr(252) . chr($b));
-            } elseif ($cmd === 251) {
-                @fwrite($socket, chr(255) . chr(254) . chr($b));
-            }
-            $cmd = 0;
-            $state = 0;
-            continue;
-        }
-
-        if ($state === 3) {
-            if ($b === 255) {
-                $state = 4;
-            }
-            continue;
-        }
-
-        if ($state === 4) {
-            $state = ($b === 240) ? 0 : 3;
-            continue;
-        }
-
-        if ($state === 5) {
-            if ($b === 91) { // ESC [ -> CSI
-                $state = 6;
-            } elseif ($b === 93) { // ESC ] -> OSC
-                $state = 7;
-            } elseif ($b === 40 || $b === 41 || $b === 35) { // ESC ( ) # charset
-                $state = 9;
-            } else {
-                $state = 0;
-            }
-            continue;
-        }
-
-        if ($state === 6) {
-            if ($b >= 0x40 && $b <= 0x7E) {
-                $state = 0; // final byte of the CSI sequence
-            }
-            continue;
-        }
-
-        if ($state === 7) {
-            if ($b === 7) {
-                $state = 0; // BEL terminates OSC
-            } elseif ($b === 27) {
-                $state = 8;
-            }
-            continue;
-        }
-
-        if ($state === 8) {
-            $state = ($b === 92) ? 0 : 7; // ESC \ terminates OSC
-            continue;
-        }
-
-        if ($state === 9) {
-            $state = 0; // consume the single charset byte
-        }
-    }
-
-    return false;
 }
 
 /**
@@ -319,7 +210,9 @@ function mikrotik_api_execute(array $nas, string $command): array
             }
         }
 
-        $words = mikrotik_parse_command($command);
+        // RouterOS script commands (start with ":") are sent as a single word;
+        // structured commands are split into command path + "=attr=value" words.
+        $words = str_starts_with($command, ':') ? [$command] : mikrotik_parse_command($command);
         mikrotik_api_write_sentence($socket, $words);
         $response = mikrotik_api_read_sentence($socket);
 

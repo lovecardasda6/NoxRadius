@@ -18,6 +18,7 @@ require_once __DIR__ . '/../../helpers/subscribers.php';
 require_once __DIR__ . '/../../helpers/mikrotik.php';
 
 auth_require_permission('subscribers.manage');
+csrf_require();
 
 $input = trim_inputs($_POST);
 $id = (int) ($input['id'] ?? 0);
@@ -56,29 +57,31 @@ if ((int) ($subscriber['ppp_profile_id'] ?? 0) > 0) {
     }
 }
 
-$deviceCommand = mikrotik_ppp_secret_command(
+$previousUsername = trim((string) ($input['previous_pppoe_username'] ?? ''));
+$deviceCommand = mikrotik_ppp_secret_upsert_command(
     (string) $subscriber['pppoe_username'],
     (string) $subscriber['radius_password'],
-    $profileName
+    $profileName,
+    $previousUsername === '' ? null : $previousUsername
 );
 
 $fullName = subscriber_full_name($subscriber);
 $nasLogin = [
     'host' => (string) $nas['nasname'],
     'username' => (string) ($nas['login_username'] ?? ''),
-    'password' => (string) ($nas['login_password'] ?? ''),
+    'password' => '***',
 ];
 
 try {
     $device = mikrotik_execute($nas, $deviceCommand);
 } catch (Throwable $e) {
     audit_log('subscribers', 'update', 'Failed to execute PPP command on NAS ' . $nas['nasname'] . ' for ' . $fullName . ': ' . $e->getMessage(), null, ['command' => $deviceCommand, 'nas_login' => $nasLogin]);
-    json_response(false, 'Executing PPP command on NAS failed: ' . $e->getMessage() . ' NAS login used: username "' . $nasLogin['username'] . '", password "' . $nasLogin['password'] . '".', ['command' => $deviceCommand, 'nas_login' => $nasLogin], 500);
+    json_response(false, 'Executing PPP command on NAS failed: ' . $e->getMessage(), ['command' => $deviceCommand, 'nas_login' => $nasLogin], 500);
 }
 
 if (($device['error'] ?? '') !== '') {
     audit_log('subscribers', 'update', 'NAS rejected the PPP command execution for ' . $fullName . ' on ' . $nas['nasname'], null, ['command' => $deviceCommand, 'output' => $device['error'], 'nas_login' => $nasLogin]);
-    json_response(false, 'The NAS rejected the PPP command. NAS login used: username "' . $nasLogin['username'] . '", password "' . $nasLogin['password'] . '".', ['command' => $deviceCommand, 'output' => $device['error'], 'nas_login' => $nasLogin], 500);
+    json_response(false, 'The NAS rejected the PPP command.', ['command' => $deviceCommand, 'output' => $device['error'], 'nas_login' => $nasLogin], 500);
 }
 
 audit_log('subscribers', 'update', 'Executed PPP command on NAS ' . $nas['nasname'] . ' for ' . $fullName . '.', null, ['command' => $deviceCommand, 'output' => $device['output'] ?? '']);

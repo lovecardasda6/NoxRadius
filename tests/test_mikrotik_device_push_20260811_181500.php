@@ -36,6 +36,14 @@ $cmd = mikrotik_ppp_secret_command('paul', 'secret123', 'default');
 check('command builder builds ppp secret', $cmd === '/ppp/secret/add name=paul password=secret123 profile=default');
 check('command builder defaults profile', mikrotik_ppp_secret_command('u', 'p') === '/ppp/secret/add name=u password=p profile=default');
 
+$upsert = mikrotik_ppp_secret_upsert_command('u', 'p', 'default');
+check('upsert updates existing secret', strpos($upsert, '/ppp/secret/set') !== false && strpos($upsert, '/ppp/secret/find name="u"') !== false);
+check('upsert falls back to add', strpos($upsert, '/ppp/secret/add name="u"') !== false);
+$upsertRename = mikrotik_ppp_secret_upsert_command('new', 'p', 'default', 'old');
+check('upsert renames previous record', strpos($upsertRename, 'find name="old"') !== false && strpos($upsertRename, 'name="new"') !== false);
+check('upsert quotes profile', strpos($upsertRename, 'profile="default"') !== false);
+check('upsert rename is short without if conditions', strpos($upsertRename, ':if') === false && strpos($upsertRename, 'else={') === false);
+
 $words = mikrotik_parse_command('/ppp/secret/add name=paul password=secret123 profile=default');
 check('api parser keeps command path', $words[0] === '/ppp/secret/add');
 check('api parser prefixes equals on attrs', in_array('=name=paul', $words, true) && in_array('=password=secret123', $words, true) && in_array('=profile=default', $words, true));
@@ -73,7 +81,7 @@ check('push includes mikrotik helper', strpos($push, 'helpers/mikrotik.php') !==
 check('push syncs radius', strpos($push, 'freeradius_sync_subscriber') !== false);
 check('push fetches nas with login credentials', strpos($push, 'login_protocol, login_username, login_password') !== false);
 check('push only runs for device auth', strpos($push, "['auth_field'] ?? 'radius') === 'device'") !== false);
-check('push builds ppp secret command', strpos($push, 'mikrotik_ppp_secret_command') !== false);
+check('push builds ppp secret upsert command', strpos($push, 'mikrotik_ppp_secret_upsert_command') !== false);
 check('push defaults profile', strpos($push, '$profileName = \'default\';') !== false);
 check('push executes on nas', strpos($push, 'mikrotik_execute($nas, $deviceCommand)') !== false);
 check('push audits device push', strpos($push, "audit_log('subscribers', 'update', 'Pushed PPP secret to NAS") !== false);

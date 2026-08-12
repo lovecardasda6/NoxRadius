@@ -30,6 +30,7 @@ $field = $input['field'] ?? '';
 $before = [];
 $after = [];
 $label = '';
+$previousPppoeUsername = '';
 
 switch ($field) {
     case 'expiration':
@@ -143,6 +144,7 @@ switch ($field) {
         $before['radius_password'] = $subscriber['radius_password'];
         $before['simultaneous_use'] = $subscriber['simultaneous_use'];
         $after['pppoe_username'] = $username;
+        $previousPppoeUsername = (string) ($subscriber['pppoe_username'] ?? '');
         $password = trim((string) ($input['radius_password'] ?? ''));
         $after['radius_password'] = $password === '' ? $subscriber['radius_password'] : $password;
         $after['simultaneous_use'] = $simultaneousUse;
@@ -351,4 +353,4 @@ switch ($field) {
 
 db_update('subscribers', audit_update_columns($after), 'id = :id', ['id' => $id]);
 audit_log('subscribers', 'update', "Updated {$label} for {$fullName}.", audit_encode($before), audit_encode($after));
-json_response(true, "{$label} updated.");
+json_response(true, "{$label} updated.", ['previous_pppoe_username' => $previousPppoeUsername]);
