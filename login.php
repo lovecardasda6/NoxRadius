@@ -113,6 +113,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </form>
 
         <div class="auth-footer">
+            <a href="<?= BASE_URL ?>/pages/technician/login.php">Field Leader Portal</a>
+            <span class="auth-sep">·</span>
             <a href="<?= BASE_URL ?>">Back to Home</a>
         </div>
     </div>

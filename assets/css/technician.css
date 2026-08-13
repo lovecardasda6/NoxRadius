@@ -1,0 +1,41 @@
+/* ===== Technician (Field Leader) Portal ===== */
+
+.tech-sidebar .sidebar-brand {
+  background: #0f172a;
+  color: #fff;
+}
+
+.tech-brand-icon {
+  background: #16a34a;
+  color: #fff;
+}
+
+.tech-auth-wrap {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.12), transparent 40%),
+    radial-gradient(circle at 80% 80%, rgba(22, 163, 74, 0.14), transparent 42%),
+    var(--nx-body-bg);
+}
+
+.tech-auth-card {
+  max-width: 400px;
+}
+
+.tech-auth-card .auth-brand {
+  margin-bottom: 0.25rem;
+}
+
+.tech-auth-card .auth-sub {
+  margin-bottom: 1.25rem;
+}
+
+/* Mobile-first comfort for field devices */
+@media (max-width: 575.98px) {
+  .tech-auth-wrap {
+    padding: 1rem;
+  }
+
+  .tech-auth-card {
+    width: 100%;
+  }
+}

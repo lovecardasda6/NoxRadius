@@ -160,6 +160,11 @@ $activePage = 'users';
                         <input type="password" class="form-control" id="password" name="password" autocomplete="new-password">
                         <div class="form-text" id="passwordHelp">Required when adding a user. Leave blank when editing to keep the current password. Minimum 8 characters.</div>
                     </div>
+                    <div class="col-12">
+                        <label for="pin" class="form-label">Portal PIN</label>
+                        <input type="password" class="form-control" id="pin" name="pin" autocomplete="new-password" inputmode="numeric">
+                        <div class="form-text">4 to 6 numeric digits used by the technician portal sign-in (field / technician roles). Leave blank to keep the current PIN or to not set one.</div>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">

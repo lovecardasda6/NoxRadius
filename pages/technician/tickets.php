@@ -1,0 +1,148 @@
+<?php
+
+declare(strict_types=1);
+
+session_start();
+
+require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../helpers/technician.php';
+
+tech_require();
+
+$tickets = db_fetch_all(
+    'SELECT t.*, CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
+            (SELECT COUNT(*) FROM ticket_subscribers ts
+             WHERE ts.ticket_id = t.id AND ts.deleted_at IS NULL) AS affected_count
+     FROM tickets t
+     LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
+     WHERE t.deleted_at IS NULL
+     ORDER BY t.created_at DESC'
+);
+
+$pageTitle = 'Tickets';
+$activePage = 'tech-tickets';
+?>
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Tickets - NoxRadius Field</title>
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="../../assets/pwa/manifest.json">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link href="../../assets/css/dashboard.css" rel="stylesheet">
+    <link href="../../assets/css/technician.css" rel="stylesheet">
+</head>
+<body>
+
+<?php include __DIR__ . '/_sidebar.php'; ?>
+
+<main class="main">
+    <?php include __DIR__ . '/_topbar.php'; ?>
+
+    <div class="page-content">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <span class="text-muted-c small">All support tickets</span>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-life-preserver me-1"></i> Tickets</span>
+            </div>
+            <div class="card-body p-4">
+                <div class="table-responsive">
+                    <table id="techTicketsTable" class="table table-hover align-middle mb-0 w-100">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Type</th>
+                                <th>Subject</th>
+                                <th>Subscriber</th>
+                                <th>Status</th>
+                                <th>Priority</th>
+                                <th>Category</th>
+                                <th>Install Date</th>
+                                <th>Created</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($tickets as $t): ?>
+                                <tr>
+                                    <td></td>
+                                    <td>
+                                        <span class="badge bg-<?= ($t['type'] ?? 'repair') === 'install' ? 'info' : 'secondary' ?>">
+                                            <?= htmlspecialchars($t['type'] ?? 'repair') ?>
+                                        </span>
+                                    </td>
+                                    <td class="fw-semibold"><?= htmlspecialchars($t['subject']) ?></td>
+                                    <td>
+                                        <?php if ((int) $t['affected_count'] > 1): ?>
+                                            <span class="badge bg-primary"><i class="bi bi-people me-1"></i>Group Repair</span>
+                                            <div class="text-muted-c small mt-1"><?= (int) $t['affected_count'] ?> affected</div>
+                                        <?php elseif ($t['subscriber_id'] !== null): ?>
+                                            <?= htmlspecialchars($t['subscriber_name']) ?>
+                                        <?php else: ?>
+                                            <span class="text-muted-c">—</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php
+                                        $statusBadge = match ($t['status']) {
+                                            'open' => 'primary',
+                                            'in_progress' => 'warning',
+                                            'resolved' => 'success',
+                                            'closed' => 'secondary',
+                                            default => 'secondary',
+                                        };
+                                        ?>
+                                        <span class="badge bg-<?= $statusBadge ?>"><?= htmlspecialchars(str_replace('_', ' ', $t['status'])) ?></span>
+                                    </td>
+                                    <td>
+                                        <?php
+                                        $priBadge = match ($t['priority']) {
+                                            'low' => 'secondary',
+                                            'medium' => 'info',
+                                            'high' => 'warning',
+                                            'urgent' => 'danger',
+                                            default => 'secondary',
+                                        };
+                                        ?>
+                                        <span class="badge bg-<?= $priBadge ?>"><?= htmlspecialchars($t['priority']) ?></span>
+                                    </td>
+                                    <td><?= htmlspecialchars($t['category']) ?></td>
+                                    <td><?= $t['scheduled_at'] !== null ? htmlspecialchars(date('d/m/Y H:i', strtotime((string) $t['scheduled_at']))) : '<span class="text-muted-c">—</span>' ?></td>
+                                    <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $t['created_at']))) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div id="nxToast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="../../assets/js/dashboard.js"></script>
+<script src="../../assets/js/crud.js"></script>
+<script src="../../assets/js/technician.js"></script>
+<script src="../../assets/js/pwa-register.js"></script>
+<script>
+    $(function () {
+        CRUD.initTable("#techTicketsTable", { order: [[8, "desc"]] });
+    });
+</script>
+</body>
+</html>

@@ -10,6 +10,7 @@ require_once __DIR__ . '/../../helpers/auth.php';
 require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/validation.php';
 require_once __DIR__ . '/../../helpers/audit.php';
+require_once __DIR__ . '/../../helpers/technician.php';
 
 auth_require_permission('users.manage');
 csrf_require();
@@ -40,6 +41,13 @@ if ($email !== '' && !validate_email($email)) {
 }
 
 $password = (string) ($input['password'] ?? '');
+$pin = (string) ($input['pin'] ?? '');
+
+// PIN is only meaningful for field / technician personnel (technician portal).
+// It must be 4-6 numeric digits. Leave blank to keep / not set a PIN.
+if ($pin !== '' && !preg_match('/^\d{4,6}$/', $pin)) {
+    json_response(false, 'PIN must be 4 to 6 numeric digits.');
+}
 
 try {
     if ($id > 0) {
@@ -71,6 +79,10 @@ try {
                 json_response(false, 'Password must be at least 8 characters.');
             }
             $data['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+        }
+
+        if ($pin !== '') {
+            $data['pin_hash'] = tech_pin_hash($pin);
         }
 
         if ((string) $existing['role'] === 'admin' && $role !== 'admin') {
@@ -117,6 +129,10 @@ try {
         'role' => $role,
         'is_active' => $isActive,
     ];
+
+    if ($pin !== '') {
+        $data['pin_hash'] = tech_pin_hash($pin);
+    }
 
     $newId = db_insert('users', audit_add_columns($data));
     $new = db_fetch_one('SELECT * FROM users WHERE id = :id', ['id' => $newId]);

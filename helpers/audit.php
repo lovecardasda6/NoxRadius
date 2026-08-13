@@ -1,5 +1,19 @@
 <?php
 
+function audit_actor(): ?array
+{
+    // Admin portal session takes precedence. Fall back to the technician
+    // (field leader) portal session so tech-portal actions are recorded
+    // with the acting user instead of "system".
+    if (function_exists('auth_user') && auth_user() !== null) {
+        return auth_user();
+    }
+    if (function_exists('tech_user') && tech_user() !== null) {
+        return tech_user();
+    }
+    return null;
+}
+
 function audit_log(
     string $module,
     string $action,
@@ -7,7 +21,7 @@ function audit_log(
     array|string|null $prevRecord = null,
     array|string|null $newRecord = null
 ): void {
-    $user = auth_user();
+    $user = audit_actor();
 
     db_insert('audit_logs', [
         'user_id' => $user['id'] ?? null,

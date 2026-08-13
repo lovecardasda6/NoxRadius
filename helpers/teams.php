@@ -47,6 +47,95 @@ if (!function_exists('team_list_all_active')) {
     }
 }
 
+if (!function_exists('team_roster_for_date')) {
+    /**
+     * Daily team composition for a given date (YYYY-MM-DD). Returns rows with
+     * the employee's name and position, leaders first. Empty when no roster
+     * has been recorded for that date.
+     */
+    function team_roster_for_date(string $date): array
+    {
+        return db_fetch_all(
+            'SELECT r.id, r.roster_date, r.team_id, r.team_role, r.employee_id,
+                    CONCAT(e.first_name, " ", e.last_name) AS name,
+                    e.position, e.status AS employee_status
+             FROM team_rosters r
+             INNER JOIN employees e ON e.id = r.employee_id AND e.deleted_at IS NULL
+             WHERE r.roster_date = :date AND r.deleted_at IS NULL
+             ORDER BY (r.team_role = "team_leader") DESC, e.first_name, e.last_name',
+            ['date' => $date]
+        );
+    }
+}
+
+if (!function_exists('team_roster_employees')) {
+    /**
+     * Active employees available to be picked as team leader / member on the
+     * technician dashboard. Includes their position and any team membership.
+     */
+    function team_roster_employees(): array
+    {
+        return db_fetch_all(
+            'SELECT e.id, CONCAT(e.first_name, " ", e.last_name) AS name,
+                    e.position, e.status
+             FROM employees e
+             WHERE e.deleted_at IS NULL AND e.status = "active"
+             ORDER BY e.first_name, e.last_name'
+        );
+    }
+}
+
+if (!function_exists('team_composition')) {
+    /**
+     * The current persistent team composition (no date). Returns rows with the
+     * employee's name and position, the field leader first where present.
+     * Empty when no field leader or members are currently on duty.
+     */
+    function team_composition(): array
+    {
+        return db_fetch_all(
+            'SELECT c.id, c.team_role, c.employee_id,
+                    CONCAT(e.first_name, " ", e.last_name) AS name,
+                    e.position, e.status AS employee_status
+             FROM team_compositions c
+             INNER JOIN employees e ON e.id = c.employee_id AND e.deleted_at IS NULL
+             WHERE c.deleted_at IS NULL
+             ORDER BY (c.team_role = "team_leader") DESC, e.first_name, e.last_name'
+        );
+    }
+}
+
+if (!function_exists('team_roster_by_role')) {
+    /**
+     * Active employees whose linked login account carries one of the given
+     * roles. Field leaders are picked from role 'field_leader' and team
+     * members from role 'technician', so the roster card can present two
+     * separate candidate lists (leader column vs member column).
+     */
+    function team_roster_by_role(array $roles): array
+    {
+        $placeholders = [];
+        $params = [];
+        foreach ($roles as $i => $role) {
+            $placeholders[] = ':r' . $i;
+            $params['r' . $i] = $role;
+        }
+        if ($placeholders === []) {
+            return [];
+        }
+        return db_fetch_all(
+            'SELECT e.id, CONCAT(e.first_name, " ", e.last_name) AS name,
+                    e.position, e.status, u.role
+             FROM employees e
+             INNER JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL AND u.is_active = 1
+             WHERE e.deleted_at IS NULL AND e.status = "active"
+               AND u.role IN (' . implode(', ', $placeholders) . ')
+             ORDER BY e.first_name, e.last_name',
+            $params
+        );
+    }
+}
+
 if (!function_exists('team_members_with_counts')) {
     /**
      * Team members (team_leader first) with today / overdue ticket counts.

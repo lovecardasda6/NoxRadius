@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Technician (field leader) portal authentication & PIN helpers.
+ *
+ * The technician portal (pages/technician/*) is a dedicated, PWA-friendly
+ * experience for field leaders. It runs off the SAME users table (reusing the
+ * existing employee roles) but keeps a SEPARATE session namespace so a field
+ * leader signed in through the mobile portal does not inherit the full admin
+ * session and vice versa.
+ */
+
+require_once __DIR__ . '/permissions.php';
+
+const TECH_SESSION_USER_ID = 'tech_user_id';
+const TECH_SESSION_USER = 'tech_user';
+
+const TECH_ALLOWED_ROLES = ['field_leader'];
+
+function tech_check(): bool
+{
+    return isset($_SESSION[TECH_SESSION_USER_ID]) && !empty($_SESSION[TECH_SESSION_USER_ID]);
+}
+
+function tech_require(): void
+{
+    if (!tech_check()) {
+        header('Location: ' . BASE_URL . '/pages/technician/login.php');
+        exit;
+    }
+}
+
+function tech_user(): ?array
+{
+    return $_SESSION[TECH_SESSION_USER] ?? null;
+}
+
+function tech_user_id(): ?int
+{
+    return $_SESSION[TECH_SESSION_USER_ID] ?? null;
+}
+
+function tech_user_role(): ?string
+{
+    return $_SESSION[TECH_SESSION_USER]['role'] ?? null;
+}
+
+function tech_login(array $user): void
+{
+    $_SESSION[TECH_SESSION_USER_ID] = $user['id'];
+    $_SESSION[TECH_SESSION_USER] = $user;
+}
+
+function tech_logout(): void
+{
+    unset($_SESSION[TECH_SESSION_USER_ID], $_SESSION[TECH_SESSION_USER]);
+}
+
+/** Hash a 4-6 digit PIN before storing it. */
+function tech_pin_hash(string $pin): string
+{
+    return password_hash($pin, PASSWORD_DEFAULT);
+}
+
+/** Verify a submitted PIN against the stored hash. */
+function tech_pin_verify(string $pin, ?string $hash): bool
+{
+    if ($hash === null || $hash === '') {
+        return false;
+    }
+    return password_verify($pin, (string) $hash);
+}

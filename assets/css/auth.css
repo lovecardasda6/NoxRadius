@@ -143,6 +143,11 @@ body {
   font-weight: 600;
 }
 
+.auth-sep {
+  margin: 0 0.5rem;
+  color: var(--nx-muted);
+}
+
 .theme-btn {
   position: absolute;
   top: 1rem;
