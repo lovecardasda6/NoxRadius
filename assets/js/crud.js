@@ -1393,10 +1393,10 @@
         data.assigned_to = $("#repair_assigned_to").val();
         data.description = $("#repair_description").val();
       } else {
-        data.subject = $("#subject").val();
         data.contact_person = $("#contact_person").val();
         data.contact_number = $("#contact_number").val();
         data.address = $("#address").val();
+        data.scheduled_at = $("#installation_date").val();
         data.branch_id = $("#branch_id").val();
         data.assigned_to = $("#assigned_to").val();
         data.agent_name = $("#agent_name").val();

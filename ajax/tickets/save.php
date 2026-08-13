@@ -142,8 +142,11 @@ $branchId = (int) ($input['branch_id'] ?? 0);
 
 $subject = trim((string) ($input['subject'] ?? ''));
 if ($type === 'install') {
+    // Install tickets don't have a Subject field in the UI; derive one from the
+    // contact person so the list always has a meaningful subject.
     if ($subject === '') {
-        json_response(false, 'Subject is required.');
+        $installContact = trim((string) ($input['contact_person'] ?? ''));
+        $subject = $installContact !== '' ? 'Install - ' . $installContact : 'Install ticket';
     }
 } else {
     // Repair tickets don't have a subject field; derive one from the subscriber.

@@ -203,8 +203,8 @@ $activePage = 'ticket-new';
                                 <textarea class="form-control" id="address" name="address" rows="2"></textarea>
                             </div>
                             <div class="col-md-6">
-                                <label for="subject" class="form-label">Subject <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="subject" name="subject" autocomplete="off">
+                                <label for="installation_date" class="form-label">Installation Date</label>
+                                <input type="datetime-local" class="form-control" id="installation_date" name="installation_date">
                             </div>
                             <div class="col-md-6">
                                 <label for="branch_id" class="form-label">Assigned Branch</label>
@@ -223,10 +223,9 @@ $activePage = 'ticket-new';
                                         <option value="<?= (int) $emp['id'] ?>"><?= htmlspecialchars($emp['name']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label for="agent_name" class="form-label">Agent Name</label>
-                                <input type="text" class="form-control" id="agent_name" name="agent_name" autocomplete="off">
+                                <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="locateTechBtnInstall">
+                                    <i class="bi bi-geo-alt-fill me-1"></i>Locate Technician
+                                </button>
                             </div>
                             <div class="col-12">
                                 <label for="remarks" class="form-label">Remarks</label>
@@ -236,7 +235,7 @@ $activePage = 'ticket-new';
                     </div>
 
                     <div class="row g-3 mt-1">
-                        <div class="col-md-4" id="categoryFieldCol">
+                        <div class="col-md-3" id="categoryFieldCol">
                             <label for="category" class="form-label">Category</label>
                             <select class="form-select" id="category" name="category">
                                 <option value="billing">Billing</option>
@@ -245,7 +244,7 @@ $activePage = 'ticket-new';
                                 <option value="internal">Internal</option>
                             </select>
                         </div>
-                        <div class="col-md-4" id="statusFieldCol">
+                        <div class="col-md-3" id="statusFieldCol">
                             <label for="status" class="form-label">Status</label>
                             <select class="form-select" id="status" name="status">
                                 <option value="open" selected>Open</option>
@@ -254,7 +253,7 @@ $activePage = 'ticket-new';
                                 <option value="closed">Closed</option>
                             </select>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label for="priority" class="form-label">Priority</label>
                             <select class="form-select" id="priority" name="priority">
                                 <option value="low">Low</option>
@@ -262,6 +261,10 @@ $activePage = 'ticket-new';
                                 <option value="high">High</option>
                                 <option value="urgent">Urgent</option>
                             </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="agent_name" class="form-label">Agent Name</label>
+                            <input type="text" class="form-control" id="agent_name" name="agent_name" autocomplete="off">
                         </div>
                     </div>
 
@@ -409,12 +412,6 @@ $activePage = 'ticket-new';
                 $("#subscriber_id").val("");
                 $("#subscriberCurrent").text("No affected subscribers added yet. Add every subscriber hit by this issue — the technician can verify they are back online after the repair.");
             }
-            // When more than one subscriber is selected, suggest a "Group Repair"
-            // subject unless the user already typed one. Type select is untouched.
-            var subject = $("#subject").val().trim();
-            if (selectedAffected.length > 1 && subject === "") {
-                $("#subject").val("Group Repair - " + selectedAffected.length + " subscribers");
-            }
             $.each(selectedAffected, function (i, item) {
                 $("<input>").attr({ type: "hidden", name: "affected_subscribers[]", value: item.id }).appendTo($wrap);
             });
@@ -483,9 +480,6 @@ $activePage = 'ticket-new';
             $("#tabRepair").toggleClass("d-none", isInstall);
             $("#categoryFieldCol").toggleClass("d-none", isInstall);
             $("#statusFieldCol").toggleClass("d-none", isInstall);
-            if (isInstall && $("#subject").val() === "") {
-                $("#subject").focus();
-            }
         });
 
         function filterAssignedByBranch($branchSel, $empSel) {
@@ -511,6 +505,15 @@ $activePage = 'ticket-new';
                 window.NXTechLocationMap.open({
                     branchId: $("#repair_branch_id").val() || "",
                     technicianId: $("#repair_assigned_to").val() || ""
+                });
+            }
+        });
+
+        $("#locateTechBtnInstall").on("click", function () {
+            if (window.NXTechLocationMap && typeof window.NXTechLocationMap.open === "function") {
+                window.NXTechLocationMap.open({
+                    branchId: $("#branch_id").val() || "",
+                    technicianId: $("#assigned_to").val() || ""
                 });
             }
         });

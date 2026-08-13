@@ -84,6 +84,40 @@ function mikrotik_ppp_secret_upsert_command(string $username, string $password, 
 }
 
 /**
+ * Convert slash-separated RouterOS command paths to the menu-navigation form
+ * accepted by the telnet terminal on some devices.
+ *
+ * Example: "/ppp/secret/add name=u" becomes "/ppp secret add name=u".
+ * The legacy interactive terminal on certain RouterOS versions rejects pasted
+ * slash-paths with "expected command name (line 1 column N)" while the same
+ * command written as space-separated navigation works. Quoted values (e.g.
+ * a username or password containing "/") are left untouched.
+ */
+function mikrotik_telnet_normalize_paths(string $command): string
+{
+    $out = '';
+    $inQuote = false;
+    for ($i = 0, $n = strlen($command); $i < $n; $i++) {
+        $ch = $command[$i];
+        if ($ch === '"') {
+            $inQuote = !$inQuote;
+            $out .= $ch;
+            continue;
+        }
+        if ($ch === '/' && !$inQuote) {
+            $prev = $i > 0 ? $command[$i - 1] : '';
+            $next = $i + 1 < $n ? $command[$i + 1] : '';
+            if (ctype_alnum($prev) && ctype_alnum($next)) {
+                $out .= ' ';
+                continue;
+            }
+        }
+        $out .= $ch;
+    }
+    return $out;
+}
+
+/**
  * Connect to the NAS and run a command over plain Telnet (backed by PhpTelnet).
  *
  * Uses the vendored PhpTelnet class (helpers/vendor/PhpTelnet.php) which
@@ -141,8 +175,9 @@ function mikrotik_telnet_execute(array $nas, string $command): array
             throw new RuntimeException("Telnet login to {$host} could not be confirmed — prompt not found. Device response: " . ($tail !== '' ? $tail : '(no output)'));
         }
 
-        // Execute the command and read until the next prompt.
-        $telnet->writeln($command);
+        // Execute the command and read until the next prompt. Slash-paths are
+        // normalized to space-separated navigation for terminal compatibility.
+        $telnet->writeln(mikrotik_telnet_normalize_paths($command));
         $cmdOutput = $telnet->readUntil([$promptRegex], 15);
 
         // Graceful quit.
@@ -165,7 +200,7 @@ function mikrotik_telnet_execute(array $nas, string $command): array
     $output = trim(implode("\n", $lines));
 
     $error = '';
-    if (preg_match('/(failure:|invalid|no such|not found|already exists)/i', $output)) {
+    if (preg_match('/(failure:|invalid|no such|not found|already exists|expected command|bad command|syntax error)/i', $output)) {
         $error = $output;
     }
 
@@ -252,6 +287,12 @@ function mikrotik_ssh_execute(array $nas, string $command): array
         throw new RuntimeException("SSH login to {$host} was rejected (bad username or password).");
     }
 
+    // Some RouterOS versions reject slash-separated command paths
+    // ("/ppp/secret/add") in both interactive and one-shot shells with
+    // "expected command name (line 1 column N)". Space-separated menu
+    // navigation works, so normalize the command before sending it.
+    $command = mikrotik_telnet_normalize_paths($command);
+
     $stream = ssh2_exec($connection, $command);
     if ($stream === false) {
         throw new RuntimeException("Failed to run the command on {$host}.");
@@ -261,7 +302,7 @@ function mikrotik_ssh_execute(array $nas, string $command): array
     fclose($stream);
 
     $error = '';
-    if (preg_match('/(failure:|invalid|no such|not found|already exists)/i', (string) $output, $m)) {
+    if (preg_match('/(failure:|invalid|no such|not found|already exists|expected command|bad command|syntax error)/i', (string) $output, $m)) {
         $error = trim((string) $output);
     }
 

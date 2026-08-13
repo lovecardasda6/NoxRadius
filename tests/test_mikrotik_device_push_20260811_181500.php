@@ -73,7 +73,9 @@ try {
 } catch (Throwable $e) {
     $thrown = $e->getMessage();
 }
-check('ssh without extension gives clear error', $thrown !== null && str_contains($thrown, 'ssh2 extension'));
+// When the ssh2 extension is installed, the driver attempts a real connection
+// and reports the connect failure instead of the "extension missing" message.
+check('ssh without reachable host gives connect error', $thrown !== null && (str_contains($thrown, 'Could not connect') || str_contains($thrown, 'ssh2 extension')));
 
 $push = file_get_contents($root . '/ajax/subscribers/radius_push.php');
 check('push requires manage permission', strpos($push, "auth_require_permission('subscribers.manage')") !== false);

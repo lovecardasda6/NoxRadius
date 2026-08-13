@@ -39,7 +39,7 @@ check('view button default label is Save Network Details & Push', strpos($viewCo
 check('view command preview is a wrapping textarea', strpos($viewContent, '<textarea class="form-control font-monospace text-danger" id="ntw_device_command"') !== false);
 check('view JS auto-sizes command textarea', strpos($viewContent, 'cmdEl.height(Math.min(cmdEl[0].scrollHeight, 240));') !== false);
 check('view loads previous pppoe username into JS', strpos($viewContent, 'var previousPppoeUsername = ') !== false);
-check('view short rename command uses previous username', strpos($viewContent, '/ppp/secret/set [find name="\' + old + \'"] name="\' + u + \'"') !== false);
+check('view short rename command uses previous username', strpos($viewContent, '/ppp secret set [find name="\' + old + \'"] name="\' + u + \'"') !== false);
 
 // 2. Dynamic label toggling in syncAuthField
 check('view syncAuthField toggles extended label for device', strpos($viewContent, '"Save Network Details & Push & Execute PPP Command"') !== false);

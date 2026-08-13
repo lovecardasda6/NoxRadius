@@ -1376,9 +1376,9 @@ $row = function (string $label, string $value): string {
             var cmd;
             if (previousPppoeUsername && previousPppoeUsername !== user) {
                 var old = esc(previousPppoeUsername);
-                cmd = '/ppp/secret/set [find name="' + old + '"] name="' + u + '" password="' + p + '" profile="' + d + '"';
+                cmd = '/ppp secret set [find name="' + old + '"] name="' + u + '" password="' + p + '" profile="' + d + '"';
             } else {
-                cmd = ':if ([:len [/ppp/secret/find name="' + u + '"]] > 0) do={/ppp/secret/set [find name="' + u + '"] password="' + p + '" profile="' + d + '"} else={/ppp/secret/add name="' + u + '" password="' + p + '" profile="' + d + '"}';
+                cmd = ':if ([:len [/ppp secret find name="' + u + '"]] > 0) do={/ppp secret set [find name="' + u + '"] password="' + p + '" profile="' + d + '"} else={/ppp secret add name="' + u + '" password="' + p + '" profile="' + d + '"}';
             }
             var cmdEl = $("#ntw_device_command");
             cmdEl.val(cmd);
