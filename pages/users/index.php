@@ -14,13 +14,24 @@ auth_require_permission('users.view');
 $canManage = auth_can('users.manage');
 
 $users = db_fetch_all(
-    'SELECT id, username, full_name, email, role, is_active, last_login_at
-     FROM users
-     WHERE deleted_at IS NULL
-     ORDER BY username'
+    'SELECT u.id, u.username, u.full_name, u.role, u.is_active, u.last_login_at,
+            u.branch_id, b.name AS branch_name,
+            e.id AS employee_id, e.branch_id AS employee_branch_id,
+            CONCAT(e.first_name, " ", e.last_name) AS employee_name
+     FROM users u
+     LEFT JOIN branches b ON b.id = u.branch_id AND b.deleted_at IS NULL
+     LEFT JOIN employees e ON e.id = (
+        SELECT e2.id FROM employees e2
+        WHERE e2.user_id = u.id AND e2.deleted_at IS NULL
+        ORDER BY e2.id LIMIT 1
+     )
+     WHERE u.deleted_at IS NULL
+     ORDER BY u.username'
 );
 
 $roles = db_fetch_all('SELECT name FROM roles WHERE deleted_at IS NULL AND is_active = 1 ORDER BY name');
+
+$branches = db_fetch_all('SELECT id, name FROM branches WHERE status = "active" AND deleted_at IS NULL ORDER BY name');
 
 $currentUser = auth_user_id();
 $pageTitle = 'Users';
@@ -68,7 +79,8 @@ $activePage = 'users';
                                 <th style="width: 50px;">#</th>
                                 <th>Username</th>
                                 <th>Full Name</th>
-                                <th>Email</th>
+                                <th>Branch</th>
+                                <th>Employee</th>
                                 <th>Role</th>
                                 <th>Status</th>
                                 <th>Last Login</th>
@@ -85,8 +97,17 @@ $activePage = 'users';
                                             <span class="badge bg-info">You</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td><?= htmlspecialchars($user['full_name']) ?></td>
-                                    <td><?= htmlspecialchars($user['email']) ?></td>
+                                    <td><?= $user['full_name'] !== null && $user['full_name'] !== '' ? htmlspecialchars($user['full_name']) : '<span class="text-muted-c">—</span>' ?></td>
+                                    <td>
+                                        <?= $user['branch_name'] !== null ? htmlspecialchars($user['branch_name']) : '<span class="text-muted-c">—</span>' ?>
+                                    </td>
+                                    <td>
+                                        <?php if ($user['employee_id'] !== null): ?>
+                                            <span class="badge bg-info text-dark"><?= htmlspecialchars((string) $user['employee_name']) ?></span>
+                                        <?php else: ?>
+                                            <span class="text-muted-c">No employee</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td><span class="badge bg-<?= $user['role'] === 'admin' ? 'danger' : ($user['role'] === 'staff' || $user['role'] === 'field_leader' ? 'primary' : 'secondary') ?>"><?= htmlspecialchars($user['role']) ?></span></td>
                                     <td>
                                         <?php $active = (int) $user['is_active'] === 1; ?>
@@ -96,7 +117,18 @@ $activePage = 'users';
                                     <?php if ($canManage): ?>
                                         <td>
                                             <div class="d-flex gap-1">
-                                                <button class="icon-btn btn-edit" data-id="<?= (int) $user['id'] ?>" title="Edit"
+                                                <button class="icon-btn btn-edit"
+                                                        data-id="<?= (int) $user['id'] ?>"
+                                                        data-username="<?= htmlspecialchars($user['username']) ?>"
+                                                        data-full-name="<?= htmlspecialchars((string) $user['full_name']) ?>"
+                                                        data-role="<?= htmlspecialchars($user['role']) ?>"
+                                                        data-active="<?= (int) $user['is_active'] ?>"
+                                                        data-branch-id="<?= $user['branch_id'] !== null ? (int) $user['branch_id'] : '' ?>"
+                                                        data-branch-name="<?= htmlspecialchars((string) $user['branch_name']) ?>"
+                                                        data-employee-id="<?= $user['employee_id'] !== null ? (int) $user['employee_id'] : '' ?>"
+                                                        data-employee-name="<?= htmlspecialchars((string) $user['employee_name']) ?>"
+                                                        data-employee-branch-id="<?= $user['employee_branch_id'] !== null ? (int) $user['employee_branch_id'] : '' ?>"
+                                                        title="Edit"
                                                     <?= (int) $user['id'] === (int) $currentUser ? 'disabled' : '' ?>>
                                                     <i class="bi bi-pencil"></i>
                                                 </button>
@@ -132,13 +164,29 @@ $activePage = 'users';
                         <label for="username" class="form-label">Username <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="username" name="username" required autocomplete="off">
                     </div>
-                    <div class="col-md-6">
-                        <label for="full_name" class="form-label">Full Name <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="full_name" name="full_name" required>
-                    </div>
                     <div class="col-12">
-                        <label for="email" class="form-label">Email</label>
-                        <input type="email" class="form-control" id="email" name="email" autocomplete="off">
+                        <label for="full_name" class="form-label">Full Name</label>
+                        <input type="hidden" id="employee_id" name="employee_id" value="">
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="full_name" name="full_name" placeholder="Type a name or connect an employee" autocomplete="off">
+                            <button type="button" class="btn btn-outline-primary" id="connectEmployeeBtn" title="Link to an employee">
+                                <i class="bi bi-person-lines-fill"></i> Connect
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" id="clearEmployeeBtn" title="Unlink employee">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                        <div class="form-text">Optional. Auto-filled and read-only when linked to an employee.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="branch_id" class="form-label">Branch <span class="text-danger">*</span></label>
+                        <select class="form-select" id="branch_id" name="branch_id" required>
+                            <option value="">— Select Branch —</option>
+                            <?php foreach ($branches as $branch): ?>
+                                <option value="<?= (int) $branch['id'] ?>"><?= htmlspecialchars($branch['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="form-text" id="branchHelp">Required. Auto-filled when linked to an employee.</div>
                     </div>
                     <div class="col-md-6">
                         <label for="role" class="form-label">Role <span class="text-danger">*</span></label>
@@ -175,6 +223,37 @@ $activePage = 'users';
     </div>
 </div>
 
+<div class="modal fade" id="employeePickerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Select Employee</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" class="form-control mb-3" id="employeeSearchInput" placeholder="Type to search by name, position, or branch...">
+                <div class="table-responsive">
+                    <table id="employeePickerTable" class="table table-hover align-middle mb-0 w-100">
+                        <thead>
+                            <tr>
+                                <th style="width: 50px;">#</th>
+                                <th>Employee</th>
+                                <th>Position</th>
+                                <th>Branch</th>
+                                <th style="width: 100px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div id="nxToast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
@@ -187,6 +266,7 @@ $activePage = 'users';
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     window.NX_CURRENT_USER = <?= json_encode((int) $currentUser) ?>;
+    window.NX_BRANCHES = <?= json_encode(array_map(fn($b) => ['id' => (int) $b['id'], 'name' => $b['name']], $branches)) ?>;
     initCrud('users');
 </script>
 </body>

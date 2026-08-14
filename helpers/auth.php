@@ -47,6 +47,7 @@ function auth_role_permissions(string $role): array
             'items.view', 'items.manage',
             'tickets.view', 'tickets.process',
             'teams.view', 'teams.manage',
+            'payments.reconcile',
             'users.view',
             'roles.view',
         ],
@@ -71,6 +72,11 @@ function auth_role_permissions(string $role): array
     $map['field_leader'] = $map['staff'];
     // technician carries the same capabilities as staff (the DB grants mirror staff).
     $map['technician'] = $map['staff'];
+
+    // Field personnel collect cash payments in the field; office staff reconcile.
+    $map['staff'][] = 'payments.reconcile';
+    $map['field_leader'][] = 'payments.collect';
+    $map['technician'][] = 'payments.collect';
 
     return $map[$role] ?? [];
 }

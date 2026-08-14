@@ -16,7 +16,9 @@ function csrf_field(): string
 
 function csrf_validate(): bool
 {
-    $token = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    $token = $_POST['csrf_token']
+        ?? ($_GET['csrf_token'] ?? null)
+        ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
 
     return is_string($token) && hash_equals(csrf_token(), $token);
 }

@@ -130,6 +130,22 @@ if ($type === 'install') {
 }
 
 $assignedTo = (int) ($input['assigned_to'] ?? 0);
+$branchId = (int) ($input['branch_id'] ?? 0);
+$teamId = (int) ($input['team_id'] ?? 0);
+
+// Team must exist, be active, and belong to the ticket's branch when set.
+if ($teamId > 0) {
+    $team = db_fetch_one(
+        'SELECT id, branch_id FROM teams WHERE id = :id AND deleted_at IS NULL AND is_active = 1',
+        ['id' => $teamId]
+    );
+    if ($team === null) {
+        json_response(false, 'Selected team does not exist or is inactive.');
+    }
+    if ($branchId > 0 && (int) $team['branch_id'] > 0 && (int) $team['branch_id'] !== $branchId) {
+        json_response(false, 'Selected team does not belong to the assigned branch.');
+    }
+}
 
 $scheduledAt = trim((string) ($input['scheduled_at'] ?? ''));
 if ($scheduledAt !== '') {
@@ -137,8 +153,6 @@ if ($scheduledAt !== '') {
 } else {
     $scheduledAt = null;
 }
-
-$branchId = (int) ($input['branch_id'] ?? 0);
 
 $subject = trim((string) ($input['subject'] ?? ''));
 if ($type === 'install') {
@@ -172,6 +186,7 @@ $data = [
     'agent_name' => $type === 'install' ? trim((string) ($input['agent_name'] ?? '')) : null,
     'remarks' => $type === 'install' ? trim((string) ($input['remarks'] ?? '')) : null,
     'assigned_to' => $assignedTo > 0 ? $assignedTo : null,
+    'team_id' => $teamId > 0 ? $teamId : null,
     'resolved_at' => $status === 'resolved' ? date('Y-m-d H:i:s') : null,
 ];
 

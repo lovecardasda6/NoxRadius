@@ -156,19 +156,108 @@
   CRUD.initUsers = function () {
     CRUD.initTable("#usersTable");
 
+    var branchSelect = $("#branch_id");
+    var employeeIdInput = $("#employee_id");
+    var searchTimer = null;
+
+    function setEmployee(id, name, branchId) {
+      employeeIdInput.val(id ? String(id) : "");
+      if (id) {
+        $("#full_name").val(name || "").prop("readonly", true);
+        if (branchId) {
+          branchSelect.val(String(branchId));
+          branchSelect.prop("disabled", true);
+          $("#branchHelp").text("Branch is set from the linked employee.");
+        } else {
+          branchSelect.prop("disabled", false);
+          $("#branchHelp").text("Required. Auto-filled when linked to an employee.");
+        }
+      } else {
+        $("#full_name").val("").prop("readonly", false);
+        branchSelect.prop("disabled", false);
+        $("#branchHelp").text("Required. Auto-filled when linked to an employee.");
+      }
+    }
+
+    function loadEmployees(term) {
+      $.getJSON("../../ajax/users/employee_search.php", {
+        term: term,
+        current_user_id: $("#userId").val() || 0
+      }, function (data) {
+        var tbody = $("#employeePickerTable tbody").empty();
+        if (!data || !data.length) {
+          tbody.append('<tr><td colspan="5" class="text-center text-muted-c py-4">No employees found.</td></tr>');
+          return;
+        }
+        data.forEach(function (emp, i) {
+          var name = CRUD.escHtml((emp.first_name || "") + " " + (emp.last_name || ""));
+          var position = CRUD.escHtml(emp.position || "—");
+          var branch = CRUD.escHtml(emp.branch_name || "Unassigned");
+          var hasUser = parseInt(emp.user_id, 10) > 0;
+          var row = $("<tr>")
+            .append($("<td>").text(i + 1))
+            .append($("<td>").addClass("fw-semibold").html(name))
+            .append($("<td>").text(position))
+            .append($("<td>").text(branch));
+          if (hasUser) {
+            row.append($("<td>").html('<span class="badge bg-secondary">Assigned</span>'));
+          } else {
+            var btn = $("<button>")
+              .addClass("btn btn-sm btn-primary btn-select-employee")
+              .attr("data-id", emp.id)
+              .attr("data-name", (emp.first_name || "") + " " + (emp.last_name || ""))
+              .attr("data-branch-id", emp.branch_id || "")
+              .html('<i class="bi bi-check-lg"></i> Select');
+            row.append($("<td>").append(btn));
+          }
+          tbody.append(row);
+        });
+      });
+    }
+
+    $("#connectEmployeeBtn").off("click").on("click", function () {
+      $("#employeePickerModal").modal("show");
+      $("#employeeSearchInput").val("");
+      loadEmployees("");
+    });
+
+    $("#employeeSearchInput").off("input").on("input", function () {
+      var term = $(this).val();
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () {
+        loadEmployees(term);
+      }, 250);
+    });
+
+    $(document).off("click", ".btn-select-employee").on("click", ".btn-select-employee", function () {
+      var btn = $(this);
+      setEmployee(btn.data("id"), btn.data("name"), btn.data("branch-id"));
+      $("#employeePickerModal").modal("hide");
+      CRUD.toast("success", "Employee linked.");
+    });
+
+    $("#clearEmployeeBtn").off("click").on("click", function () {
+      setEmployee("", "", "");
+    });
+
     $(".btn-edit").off("click").on("click", function () {
-      var row = $(this).closest("tr");
-      var cells = row.find("td");
+      var btn = $(this);
 
       $("#userModalTitle").text("Edit User");
-      $("#userId").val($(this).data("id"));
-      $("#username").val($.trim(cells.eq(1).text()));
-      $("#full_name").val($.trim(cells.eq(2).text()));
-      $("#email").val($.trim(cells.eq(3).text()));
-      $("#role").val($.trim(cells.eq(4).text()));
-      $("#is_active").val($.trim(cells.eq(5).text().toLowerCase()) === "active" ? "1" : "0");
+      $("#userId").val(btn.data("id"));
+      $("#username").val(btn.data("username"));
+      $("#role").val(btn.data("role"));
+      $("#is_active").val(String(btn.data("active")) === "1" ? "1" : "0");
       $("#password").val("");
       $("#passwordHelp").text("Leave blank to keep the current password. Minimum 8 characters.");
+      if (btn.data("employee-id")) {
+        setEmployee(btn.data("employee-id"), btn.data("employee-name"), btn.data("employee-branch-id") || btn.data("branch-id"));
+      } else {
+        setEmployee("", "", "");
+        $("#full_name").val(btn.data("full-name") || "");
+        branchSelect.val(btn.data("branch-id") || "");
+        $("#full_name").prop("readonly", false);
+      }
       $("#userModal").modal("show");
     });
 
@@ -179,10 +268,16 @@
       $("#role").val("staff");
       $("#is_active").val("1");
       $("#passwordHelp").text("Required when adding a user. Minimum 8 characters.");
+      setEmployee("", "", "");
     });
 
     $("#userForm").off("submit").on("submit", function (e) {
       e.preventDefault();
+      if (!employeeIdInput.val() && !branchSelect.val()) {
+        CRUD.toast("error", "A branch is required. Select a branch or link the user to an employee.");
+        return;
+      }
+      branchSelect.prop("disabled", false);
       var data = $(this).serialize();
       crudPost("../../ajax/users/save.php", data, "User saved!", "Failed to save user.");
     });
@@ -1567,6 +1662,166 @@
         crudPost("../../ajax/database-backup/delete.php", { id: id, csrf_token: global.NX_CSRF }, "Backup deleted!", "Failed to delete backup.");
       });
     });
+  };
+
+  CRUD.initFinancePayments = function () {
+    CRUD.initTable("#pendingTechsTable", { order: [[3, "desc"]] });
+    CRUD.initRemitFlow();
+  };
+
+  CRUD.initRemitFlow = function () {
+    var currentTotal = 0;
+
+    function formatDate(value) {
+      if (!value) return "—";
+      var d = new Date(String(value).replace(" ", "T"));
+      if (isNaN(d.getTime())) return "—";
+      return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear();
+    }
+
+    function populatePayments(tbody, payments) {
+      tbody.empty();
+      payments.forEach(function (p, i) {
+        tbody.append(
+          $("<tr>")
+            .append($("<td>").text(i + 1))
+            .append(
+              $("<td>").html(
+                '<div class="fw-semibold">' + CRUD.escHtml(p.subscriber || "—") +
+                '</div><div class="text-muted-c small">' + CRUD.escHtml(p.account_id || "") + "</div>"
+              )
+            )
+            .append($("<td>").addClass("fw-semibold").text("PHP " + Number(p.amount || 0).toFixed(2)))
+            .append($("<td>").text(formatDate(p.payment_date)))
+        );
+      });
+    }
+
+    $(document).off("click", ".btn-view-remit").on("click", ".btn-view-remit", function () {
+      var btn = $(this);
+      var payments = btn.data("payments") || [];
+
+      currentTotal = parseFloat(btn.data("total") || 0);
+      $("#remitTechnicianId").val(btn.data("id") || "");
+      $("#remitDateFrom").val(btn.data("date-from") || "");
+      $("#remitDateTo").val(btn.data("date-to") || "");
+      $("#remitTechName").text(btn.data("name") || "");
+      $("#remitExpectedTotal").text("PHP " + currentTotal.toFixed(2));
+      $("#remitAmount").val(currentTotal.toFixed(2));
+      $("#remittanceRef").val("");
+      $("#remittanceNote").val("");
+
+      populatePayments($("#remitPaymentsBody"), payments);
+
+      $("#remitModal").modal("show");
+    });
+
+    $("#remitForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+
+      var btn = $("#remitSubmitBtn");
+      var amount = parseFloat($("#remitAmount").val());
+      var expected = currentTotal;
+      var mismatched = isFinite(amount) && isFinite(expected) && Math.abs(amount - expected) > 0.004;
+
+      function submit() {
+        if (btn.length) btn.prop("disabled", true);
+        $.ajax({
+          url: global.NX_REMIT_URL,
+          method: "POST",
+          data: $("#remitForm").serialize(),
+          dataType: "json"
+        })
+          .done(function (res) {
+            if (res && res.success) {
+              Swal.fire({
+                icon: res.matched ? "success" : "warning",
+                title: res.message || "Payment acknowledged.",
+                timer: 2200,
+                showConfirmButton: false
+              });
+              setTimeout(function () { window.location.reload(); }, 1100);
+            } else {
+              CRUD.toast("error", (res && res.message) || "Failed to acknowledge payment.");
+              if (btn.length) btn.prop("disabled", false);
+            }
+          })
+          .fail(function () {
+            CRUD.toast("error", "Failed to acknowledge payment.");
+            if (btn.length) btn.prop("disabled", false);
+          });
+      }
+
+      if (mismatched) {
+        Swal.fire({
+          icon: "warning",
+          title: "Amount mismatch",
+          html: "System total is <strong>PHP " + expected.toFixed(2) + "</strong> but the turned-over amount is <strong>PHP " + amount.toFixed(2) + "</strong>.<br>The discrepancy will be recorded on the payment.",
+          showCancelButton: true,
+          confirmButtonColor: "#16a34a",
+          cancelButtonColor: "#6b7280",
+          confirmButtonText: "Yes, acknowledge"
+        }).then(function (result) {
+          if (result.isConfirmed) submit();
+        });
+        return;
+      }
+
+      submit();
+    });
+  };
+
+  CRUD.initTechPaymentDetail = function () {
+    CRUD.initTable("#techPaymentDetailTable", { order: [[4, "desc"]] });
+    CRUD.initProofViewer();
+    CRUD.initRemitFlow();
+  };
+
+  CRUD.initProofViewer = function () {
+    $(document).off("click", ".btn-view-proof").on("click", ".btn-view-proof", function () {
+      var btn = $(this);
+
+      $("#proofSubscriber").text(btn.data("subscriber") || "");
+      $("#proofSignature").addClass("d-none").removeAttr("src");
+      $("#proofImagesRow").html('<span class="text-muted-c small">Loading proof...</span>');
+      $("#proofModal").modal("show");
+
+      $.getJSON(global.NX_PROOFS_URL, { payment_id: btn.data("payment-id"), csrf_token: global.NX_CSRF || "" })
+        .done(function (res) {
+          if (!res || !res.success) {
+            $("#proofImagesRow").html('<span class="text-muted-c small">Unable to load proof.</span>');
+            return;
+          }
+
+          var signature = res.signature || "";
+          if (signature) {
+            $("#proofSignature").removeClass("d-none").attr("src", signature);
+          }
+
+          var row = $("#proofImagesRow").empty();
+          if (res.proofs && res.proofs.length) {
+            res.proofs.forEach(function (proof) {
+              $("<img>")
+                .attr("src", proof.image_data)
+                .addClass("proof-view-img img-fluid border rounded")
+                .attr("style", "max-height: 200px;")
+                .appendTo(row);
+            });
+          } else if (!signature) {
+            row.html('<span class="text-muted-c small">No proof recorded for this payment.</span>');
+          } else {
+            row.html('<span class="text-muted-c small">No additional proof images.</span>');
+          }
+        })
+        .fail(function () {
+          $("#proofImagesRow").html('<span class="text-muted-c small">Unable to load proof.</span>');
+        });
+    });
+  };
+
+  CRUD.initFinanceProofs = function () {
+    CRUD.initTable("#financeProofsTable", { order: [[4, "desc"]] });
+    CRUD.initProofViewer();
   };
 
   global.initCrud = function (module) {

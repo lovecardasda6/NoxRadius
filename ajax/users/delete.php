@@ -44,6 +44,7 @@ try {
     }
 
     soft_delete('users', $id, $remarks);
+    db_update('employees', ['user_id' => null], 'user_id = :uid', ['uid' => $id]);
     audit_log('users', 'delete', 'Deleted user ' . $existing['username'], audit_encode($existing), null);
 
     json_response(true, 'User deleted successfully.');

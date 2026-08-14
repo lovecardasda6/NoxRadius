@@ -16,11 +16,13 @@ $id = (int) ($_GET['id'] ?? 0);
 $ticket = db_fetch_one(
     'SELECT t.*, CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
             CONCAT(e.first_name, " ", e.last_name) AS assigned_name,
+            tm.name AS team_name,
             s.latitude, s.longitude, n.latitude AS node_latitude, n.longitude AS node_longitude
      FROM tickets t
      LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
      LEFT JOIN nodes n ON n.id = s.node_id AND n.deleted_at IS NULL
      LEFT JOIN employees e ON e.id = t.assigned_to AND e.deleted_at IS NULL
+     LEFT JOIN teams tm ON tm.id = t.team_id AND tm.deleted_at IS NULL
      WHERE t.id = :id AND t.deleted_at IS NULL',
     ['id' => $id]
 );
@@ -238,7 +240,18 @@ $activePage = 'ticket-list';
                         <dd class="col-sm-9"><?= $ticket['scheduled_at'] !== null ? htmlspecialchars(date('d/m/Y H:i', strtotime((string) $ticket['scheduled_at']))) : '<span class="text-muted-c">—</span>' ?></dd>
                     <?php endif; ?>
                     <dt class="col-sm-3">Assigned To</dt>
-                    <dd class="col-sm-9"><?= $ticket['assigned_to'] !== null ? $h($ticket['assigned_name']) : '<span class="text-muted-c">Unassigned</span>' ?></dd>
+                    <dd class="col-sm-9">
+                        <?php if ($ticket['assigned_to'] !== null): ?>
+                            <?= $h($ticket['assigned_name']) ?>
+                        <?php elseif ($ticket['team_id'] !== null): ?>
+                            <span class="badge bg-primary"><?= $h($ticket['team_name']) ?></span>
+                        <?php else: ?>
+                            <span class="text-muted-c">Unassigned</span>
+                        <?php endif; ?>
+                        <?php if ($ticket['team_id'] !== null && $ticket['assigned_to'] !== null): ?>
+                            <span class="badge bg-primary ms-1"><?= $h($ticket['team_name']) ?></span>
+                        <?php endif; ?>
+                    </dd>
                     <dt class="col-sm-3">Created</dt>
                     <dd class="col-sm-9"><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $ticket['created_at']))) ?></dd>
                     <dt class="col-sm-3">Resolved</dt>

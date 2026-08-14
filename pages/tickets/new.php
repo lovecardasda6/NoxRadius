@@ -42,6 +42,14 @@ if (isset($_GET['affected']) && trim((string) $_GET['affected']) !== '') {
 $preselectedDescription = trim((string) ($_GET['desc'] ?? ''));
 $employees = db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name, branch_id FROM employees WHERE deleted_at IS NULL ORDER BY first_name');
 $branches = db_fetch_all('SELECT id, name FROM branches WHERE deleted_at IS NULL ORDER BY name');
+$teams = db_fetch_all('SELECT id, name, branch_id FROM teams WHERE deleted_at IS NULL AND is_active = 1 ORDER BY name');
+$teamMembers = db_fetch_all(
+    'SELECT team_id, employee_id FROM team_members WHERE deleted_at IS NULL'
+);
+$teamMemberMap = [];
+foreach ($teamMembers as $tm) {
+    $teamMemberMap[(int) $tm['team_id']][] = (int) $tm['employee_id'];
+}
 
 $pageTitle = 'New Ticket';
 $activePage = 'ticket-new';
@@ -169,6 +177,12 @@ $activePage = 'ticket-new';
                                 </select>
                             </div>
                             <div class="col-md-6">
+                                <label for="repair_team_id" class="form-label">Assigned Team</label>
+                                <select class="form-select" id="repair_team_id" name="repair_team_id">
+                                    <option value="">— No team —</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
                                 <label for="repair_assigned_to" class="form-label">Assigned Technician</label>
                                 <select class="form-select" id="repair_assigned_to" name="repair_assigned_to">
                                     <option value="">— Unassigned —</option>
@@ -213,6 +227,12 @@ $activePage = 'ticket-new';
                                     <?php foreach ($branches as $b): ?>
                                         <option value="<?= (int) $b['id'] ?>"><?= htmlspecialchars($b['name']) ?></option>
                                     <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="team_id" class="form-label">Assigned Team</label>
+                                <select class="form-select" id="team_id" name="team_id">
+                                    <option value="">— No team —</option>
                                 </select>
                             </div>
                             <div class="col-md-6">
@@ -336,6 +356,14 @@ $activePage = 'ticket-new';
             'branch_id' => (int) ($e['branch_id'] ?? 0),
         ];
     }, $employees)) ?>;
+    var TICKET_TEAMS = <?= json_encode(array_map(function ($t) {
+        return [
+            'id' => (int) $t['id'],
+            'name' => $t['name'],
+            'branch_id' => (int) ($t['branch_id'] ?? 0),
+        ];
+    }, $teams)) ?>;
+    var TICKET_TEAM_MEMBERS = <?= json_encode($teamMemberMap) ?>;
 
     $(function () {
         function renderSubscriberList(items) {
@@ -369,7 +397,12 @@ $activePage = 'ticket-new';
         function autoAssignRepairTeam(sub) {
             if (!sub || sub.branch_id <= 0) return;
             $("#repair_branch_id").val(String(sub.branch_id));
-            filterAssignedByBranch($("#repair_branch_id"), $("#repair_assigned_to"));
+            filterTeamsByBranch($("#repair_branch_id"), $("#repair_team_id"));
+            var firstTeam = $("#repair_team_id option").not('[value=""]').first();
+            if (firstTeam.length) {
+                $("#repair_team_id").val(firstTeam.val());
+            }
+            filterEmpByTeam($("#repair_team_id"), $("#repair_assigned_to"));
             var first = $("#repair_assigned_to option").not('[value=""]').first();
             if (first.length) {
                 $("#repair_assigned_to").val(first.val());
@@ -482,22 +515,43 @@ $activePage = 'ticket-new';
             $("#statusFieldCol").toggleClass("d-none", isInstall);
         });
 
-        function filterAssignedByBranch($branchSel, $empSel) {
+        function filterTeamsByBranch($branchSel, $teamSel) {
             var branchId = $branchSel.val() || "";
+            $teamSel.html('<option value="">— No team —</option>');
+            $.each(TICKET_TEAMS, function (i, t) {
+                if (branchId === "" || String(t.branch_id) === String(branchId)) {
+                    $("<option>").attr("value", t.id).text(t.name).appendTo($teamSel);
+                }
+            });
+        }
+
+        function filterEmpByTeam($teamSel, $empSel) {
+            var teamId = $teamSel.val() || "";
+            var memberIds = TICKET_TEAM_MEMBERS[String(teamId)] || [];
             var $sel = $empSel.html('<option value="">— Unassigned —</option>');
             $.each(TICKET_EMPLOYEES, function (i, emp) {
-                if (branchId === "" || String(emp.branch_id) === String(branchId)) {
+                if (teamId === "" || $.inArray(emp.id, memberIds) !== -1) {
                     $("<option>").attr("value", emp.id).text(emp.name).appendTo($sel);
                 }
             });
         }
 
         $("#branch_id").on("change", function () {
-            filterAssignedByBranch($(this), $("#assigned_to"));
+            filterTeamsByBranch($(this), $("#team_id"));
+            filterEmpByTeam($("#team_id"), $("#assigned_to"));
         });
 
         $("#repair_branch_id").on("change", function () {
-            filterAssignedByBranch($(this), $("#repair_assigned_to"));
+            filterTeamsByBranch($(this), $("#repair_team_id"));
+            filterEmpByTeam($("#repair_team_id"), $("#repair_assigned_to"));
+        });
+
+        $("#team_id").on("change", function () {
+            filterEmpByTeam($(this), $("#assigned_to"));
+        });
+
+        $("#repair_team_id").on("change", function () {
+            filterEmpByTeam($(this), $("#repair_assigned_to"));
         });
 
         $("#locateTechBtn").on("click", function () {

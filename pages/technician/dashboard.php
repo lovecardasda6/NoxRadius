@@ -21,19 +21,26 @@ $myEmployee = db_fetch_one(
 );
 $myEmployeeId = (int) ($myEmployee['id'] ?? 0);
 
-// Current team composition (persistent, not date-based). Leaders and members
-// are both optional - on some days nobody may be on duty.
-$roster = team_composition();
-$rosterLeaders = team_roster_by_role(['field_leader']);
-$rosterMembers = team_roster_by_role(['technician']);
-$rosterLeaderId = 0;
-$rosterMemberIds = [];
-foreach ($roster as $row) {
-    if ($row['team_role'] === 'team_leader') {
-        $rosterLeaderId = (int) $row['employee_id'];
-    } else {
-        $rosterMemberIds[] = (int) $row['employee_id'];
+// Today's team composition recorded by THIS logged-in field leader. Each team
+// has its own device + login, so by_user_id scopes the roster per team.
+$todayComposition = technician_today_for_user((int) $me['id']);
+$candidates = technician_candidates();
+$assignedTodayIds = array_map(fn($r) => (int) $r['employee_id'], $todayComposition);
+
+// Device GPS broadcasts are attributed to the current leader when present,
+// otherwise to the first assigned member.
+$gpsEmployeeId = 0;
+$gpsEmployeeRole = '';
+foreach ($todayComposition as $row) {
+    if ($row['team_role'] === 'leader') {
+        $gpsEmployeeId = (int) $row['employee_id'];
+        $gpsEmployeeRole = 'leader';
+        break;
     }
+}
+if ($gpsEmployeeId === 0 && isset($todayComposition[0])) {
+    $gpsEmployeeId = (int) $todayComposition[0]['employee_id'];
+    $gpsEmployeeRole = 'member';
 }
 
 $stats = [];
@@ -74,6 +81,7 @@ $activePage = 'tech-dashboard';
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
     <link href="../../assets/css/technician.css" rel="stylesheet">
 </head>
@@ -103,115 +111,77 @@ $activePage = 'tech-dashboard';
 
         <div class="card mb-3">
             <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <span><i class="bi bi-people-fill me-1"></i> Team Composition</span>
-                <span class="text-muted-c small">Persistent &mdash; not tied to a date</span>
+                <span><i class="bi bi-calendar-check me-1"></i> Today's Composition <span class="text-muted-c small">(<?= htmlspecialchars(date('F j, Y')) ?>)</span></span>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="button" class="btn btn-sm btn-primary" id="selectLeaderBtn">
+                        <i class="bi bi-star-fill me-1"></i> Select Team Leader
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="selectMemberBtn">
+                        <i class="bi bi-person-plus me-1"></i> Select Team Member
+                    </button>
+                </div>
             </div>
             <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-12 col-md-4">
-                        <div class="border rounded p-3 h-100" style="background-color: rgba(13,110,253,0.04);">
-                            <label for="leader_id" class="form-label fw-semibold">
-                                <i class="bi bi-star-fill text-primary me-1"></i>Team Leader <span class="text-muted-c">(optional)</span>
-                            </label>
-                            <select class="form-select" id="leader_id" name="leader_id">
-                                <option value="">— No leader on duty —</option>
-                                <?php foreach ($rosterLeaders as $emp): ?>
-                                    <option value="<?= (int) $emp['id'] ?>" <?= (int) $emp['id'] === $rosterLeaderId ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($emp['name']) ?><?= ($emp['position'] ?? '') !== '' ? ' — ' . htmlspecialchars($emp['position']) : '' ?>
-                                    </option>
+                <div class="table-responsive">
+                    <table id="todayCompositionTable" class="table table-hover align-middle mb-0 w-100">
+                        <thead>
+                            <tr>
+                                <th style="width: 60px;">#</th>
+                                <th>Employee Name</th>
+                                <th>Team Role</th>
+                                <th class="text-end" style="width: 130px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if ($todayComposition !== []): ?>
+                                <?php foreach ($todayComposition as $row): ?>
+                                    <tr>
+                                        <td></td>
+                                        <td class="fw-semibold"><?= htmlspecialchars($row['name']) ?></td>
+                                        <td>
+                                            <span class="badge <?= $row['team_role'] === 'leader' ? 'bg-primary' : 'bg-secondary' ?>">
+                                                <i class="bi <?= $row['team_role'] === 'leader' ? 'bi-star-fill' : 'bi-person-fill' ?> me-1"></i>
+                                                <?= $row['team_role'] === 'leader' ? 'Leader' : 'Member' ?>
+                                            </span>
+                                        </td>
+                                        <td class="text-end">
+                                            <button class="btn btn-sm btn-outline-danger btn-remove-tech"
+                                                    data-id="<?= (int) $row['id'] ?>"
+                                                    data-name="<?= htmlspecialchars($row['name']) ?>"
+                                                    title="Remove from today">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
                                 <?php endforeach; ?>
-                            </select>
-                            <div class="form-text mt-2">Only employees with a field_leader account appear here.</div>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-8">
-                        <label class="form-label fw-semibold">
-                            <i class="bi bi-person-fill text-secondary me-1"></i>Team Members <span class="text-muted-c">(optional)</span>
-                        </label>
-                        <div class="table-responsive border rounded" id="member_ids">
-                            <table class="table table-sm table-hover align-middle mb-0">
-                                <thead>
-                                    <tr>
-                                        <th style="width: 50px;">#</th>
-                                        <th>Name</th>
-                                        <th>Position</th>
-                                        <th class="text-center" style="width: 90px;">Member</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php if ($rosterMembers !== []): ?>
-                                        <?php $pos = 1; foreach ($rosterMembers as $emp): ?>
-                                            <tr>
-                                                <td class="text-muted-c"><?= $pos++ ?></td>
-                                                <td class="fw-semibold"><?= htmlspecialchars($emp['name']) ?></td>
-                                                <td><?= htmlspecialchars((string) ($emp['position'] ?? '')) ?></td>
-                                                <td class="text-center">
-                                                    <input class="form-check-input" type="checkbox" name="member_ids[]"
-                                                           value="<?= (int) $emp['id'] ?>"
-                                                           <?= in_array((int) $emp['id'], $rosterMemberIds, true) ? 'checked' : '' ?>>
-                                                </td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    <?php else: ?>
-                                        <tr>
-                                            <td colspan="4" class="text-center text-muted-c py-3">No technician accounts yet.</td>
-                                        </tr>
-                                    <?php endif; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="form-text mt-2">Only employees with a technician account appear here.</div>
-                    </div>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
                 </div>
+                <div class="form-text mt-2">The on-duty team for today, as set from this device. Re-select a member or leader to change it.</div>
+            </div>
+        </div>
 
-                <div class="mt-4 d-flex align-items-center gap-2 flex-wrap">
-                    <button type="button" class="btn btn-primary" id="rosterSaveBtn">
-                        <i class="bi bi-check-lg"></i> Save Composition
+        <div class="card mb-3">
+            <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <span><i class="bi bi-geo-alt-fill me-1"></i> Team Location Broadcast</span>
+                <span class="text-muted-c small">Refreshes every 3 minutes</span>
+            </div>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-4 align-items-center">
+                    <div>
+                        <div class="text-muted-c small">Current location</div>
+                        <div class="fw-semibold" id="gpsCoordsText">Waiting for GPS...</div>
+                    </div>
+                    <div>
+                        <div class="text-muted-c small">Last broadcast</div>
+                        <div class="fw-semibold" id="gpsLastText">Never</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="gpsSendNowBtn">
+                        <i class="bi bi-send me-1"></i> Broadcast now
                     </button>
-                    <span class="text-muted-c small">The current on-duty team. Leave both blank when nobody is assigned.</span>
                 </div>
-
-                <div class="mt-4" id="rosterSummary">
-                    <?php if ($roster !== []): ?>
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0">
-                                <thead>
-                                    <tr>
-                                        <th style="width: 60px;">#</th>
-                                        <th>Role</th>
-                                        <th>Name</th>
-                                        <th>Position</th>
-                                        <th>Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php $pos = 1; foreach ($roster as $row): ?>
-                                        <tr>
-                                            <td class="text-muted-c"><?= $pos++ ?></td>
-                                            <td>
-                                                <span class="badge <?= $row['team_role'] === 'team_leader' ? 'bg-primary' : 'bg-secondary' ?>">
-                                                    <i class="bi <?= $row['team_role'] === 'team_leader' ? 'bi-star-fill' : 'bi-person-fill' ?> me-1"></i>
-                                                    <?= $row['team_role'] === 'team_leader' ? 'Leader' : 'Member' ?>
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <div class="fw-semibold"><?= htmlspecialchars($row['name']) ?></div>
-                                            </td>
-                                            <td><?= htmlspecialchars((string) ($row['position'] ?? '')) ?></td>
-                                            <td>
-                                                <span class="badge <?= ($row['employee_status'] ?? 'active') === 'active' ? 'bg-success' : 'bg-secondary' ?>">
-                                                    <?= htmlspecialchars(ucfirst($row['employee_status'] ?? 'active')) ?>
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                    <?php else: ?>
-                        <div class="text-muted-c small" id="rosterEmpty">No one is currently on duty.</div>
-                    <?php endif; ?>
-                </div>
+                <div class="form-text mt-2">The device captures its initial position when you save the composition and re-broadcasts its location every 3 minutes while the page is open.</div>
             </div>
         </div>
 
@@ -261,17 +231,63 @@ $activePage = 'tech-dashboard';
     </div>
 </main>
 
+<div class="modal fade" id="techPickerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title"><i class="bi bi-people-fill me-1"></i> <span id="techPickerTitle">Select Team Member</span></span>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" class="form-control mb-3" id="techPickerSearch" placeholder="Search by name or position..." autocomplete="off">
+                <div class="table-responsive" style="max-height: 340px; overflow-y: auto;">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width: 50px;">#</th>
+                                <th>Employee</th>
+                                <th>Position</th>
+                                <th>Branch</th>
+                                <th class="text-center" style="width: 100px;">Select</th>
+                            </tr>
+                        </thead>
+                        <tbody id="techPickerBody"></tbody>
+                    </table>
+                </div>
+                <div class="form-text mt-2" id="techPickerHint"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 <script src="../../assets/js/dashboard.js"></script>
 <script src="../../assets/js/technician.js"></script>
 <script src="../../assets/js/pwa-register.js"></script>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
-    window.NX_ROSTER_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/roster_save.php";
-    window.NX_ROSTER = <?= json_encode(array_map(function ($r) {
+    window.NX_COMPOSITION_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/composition_save.php";
+    window.NX_LOCATION_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/location_update.php";
+    window.NX_GPS_INTERVAL_MS = 180000;
+    window.NX_GPS_EMPLOYEE_ID = <?= (int) $gpsEmployeeId ?>;
+    window.NX_GPS_EMPLOYEE_ROLE = <?= json_encode($gpsEmployeeRole) ?>;
+    window.NX_TODAY_COMPOSITION = <?= json_encode(array_map(function ($r) {
         return ['id' => (int) $r['id'], 'employee_id' => (int) $r['employee_id'], 'name' => $r['name'], 'role' => $r['team_role']];
-    }, $roster)) ?>;
+    }, $todayComposition)) ?>;
+    window.NX_TECH_CANDIDATES = <?= json_encode(array_map(function ($c) {
+        return [
+            'id' => (int) $c['id'],
+            'name' => $c['name'],
+            'position' => (string) ($c['position'] ?? ''),
+            'branch_name' => (string) ($c['branch_name'] ?? 'Unassigned'),
+        ];
+    }, $candidates)) ?>;
 </script>
 </body>
 </html>

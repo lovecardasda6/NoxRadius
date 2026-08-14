@@ -47,6 +47,33 @@ function tech_user_role(): ?string
     return $_SESSION[TECH_SESSION_USER]['role'] ?? null;
 }
 
+/**
+ * Permission check for the technician portal session (mirrors auth_can but
+ * evaluates the field leader's own session/role).
+ */
+function tech_can(string $permission): bool
+{
+    if (!tech_check()) {
+        return false;
+    }
+
+    $perms = role_permissions_from_db((string) tech_user_role());
+
+    if (in_array('*', $perms, true)) {
+        return true;
+    }
+
+    return in_array($permission, $perms, true);
+}
+
+function tech_require_permission(string $permission): void
+{
+    if (!tech_can($permission)) {
+        http_response_code(403);
+        exit('Forbidden');
+    }
+}
+
 function tech_login(array $user): void
 {
     $_SESSION[TECH_SESSION_USER_ID] = $user['id'];

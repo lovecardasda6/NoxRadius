@@ -240,6 +240,102 @@ if (!function_exists('team_tickets_with_coords')) {
     }
 }
 
+if (!function_exists('technician_candidates')) {
+    /**
+     * Active employees that a field leader can assign as today's team leader or
+     * team member (the "technicians table" picker source).
+     */
+    function technician_candidates(): array
+    {
+        return db_fetch_all(
+            'SELECT e.id, CONCAT(e.first_name, " ", e.last_name) AS name,
+                    e.position, e.status, e.branch_id, b.name AS branch_name
+             FROM employees e
+             LEFT JOIN branches b ON b.id = e.branch_id AND b.deleted_at IS NULL
+             WHERE e.deleted_at IS NULL AND e.status = "active"
+             ORDER BY e.first_name, e.last_name'
+        );
+    }
+}
+
+if (!function_exists('technicians_for_date')) {
+    /**
+     * Daily composition for a given field leader (by_user_id) and work date
+     * (YYYY-MM-DD). Leaders first, then members. Returns rows with the
+     * employee's name, role, and the initial GPS fix.
+     */
+    function technicians_for_date(int $userId, string $date): array
+    {
+        return db_fetch_all(
+            'SELECT t.id, t.employee_id, t.gps_coordinate, t.team_role, t.work_date,
+                    t.by_user_id,
+                    CONCAT(e.first_name, " ", e.last_name) AS name,
+                    e.position, e.status AS employee_status
+             FROM technicians t
+             INNER JOIN employees e ON e.id = t.employee_id AND e.deleted_at IS NULL
+             WHERE t.by_user_id = :uid AND t.work_date = :date AND t.deleted_at IS NULL
+             ORDER BY (t.team_role = "leader") DESC, e.first_name, e.last_name',
+            ['uid' => $userId, 'date' => $date]
+        );
+    }
+}
+
+if (!function_exists('technician_today_for_user')) {
+    /** Today's composition for the logged-in field leader. */
+    function technician_today_for_user(int $userId): array
+    {
+        return technicians_for_date($userId, date('Y-m-d'));
+    }
+}
+
+if (!function_exists('technician_latest_locations')) {
+    /**
+     * Most recent GPS broadcast per employee for a field leader's device.
+     * Used to show where the team currently is.
+     */
+    function technician_latest_locations(int $userId): array
+    {
+        $rows = db_fetch_all(
+            'SELECT l.employee_id, l.team_role, l.latitude, l.longitude, l.recorded_at,
+                    CONCAT(e.first_name, " ", e.last_name) AS name
+             FROM technician_locations l
+             INNER JOIN employees e ON e.id = l.employee_id AND e.deleted_at IS NULL
+             WHERE l.by_user_id = :uid
+               AND l.id = (
+                   SELECT MAX(l2.id) FROM technician_locations l2
+                   WHERE l2.employee_id = l.employee_id AND l2.by_user_id = l.by_user_id
+               )
+             ORDER BY e.first_name, e.last_name',
+            ['uid' => $userId]
+        );
+        foreach ($rows as $i => $r) {
+            $rows[$i]['employee_id'] = (int) $r['employee_id'];
+            $rows[$i]['latitude'] = (float) $r['latitude'];
+            $rows[$i]['longitude'] = (float) $r['longitude'];
+        }
+        return $rows;
+    }
+}
+
+if (!function_exists('teams_for_branch')) {
+    /**
+     * Active teams belonging to a branch, for the ticket assignment form.
+     */
+    function teams_for_branch(int $branchId): array
+    {
+        if ($branchId <= 0) {
+            return [];
+        }
+        return db_fetch_all(
+            'SELECT t.id, t.name
+             FROM teams t
+             WHERE t.deleted_at IS NULL AND t.is_active = 1 AND t.branch_id = :branch
+             ORDER BY t.name',
+            ['branch' => $branchId]
+        );
+    }
+}
+
 if (!function_exists('_ticket_to_point')) {
     /**
      * Builds a map point for a ticket row, using the subscriber's coordinates

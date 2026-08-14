@@ -20,7 +20,14 @@ var PRECACHE_URLS = [
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(PRECACHE_URLS);
+      return Promise.all(
+        PRECACHE_URLS.map(function (url) {
+          return cache.add(url).catch(function () {
+            // Skip assets that fail to fetch (e.g. session-protected pages)
+            // so one bad request does not fail the whole install.
+          });
+        })
+      );
     }).then(function () {
       return self.skipWaiting();
     })
