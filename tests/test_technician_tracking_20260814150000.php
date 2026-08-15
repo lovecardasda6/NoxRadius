@@ -92,12 +92,16 @@ check('dashboard embeds composition url', strpos($dash, 'NX_COMPOSITION_URL') !=
 check('dashboard embeds location url', strpos($dash, 'NX_LOCATION_URL') !== false);
 check('dashboard embeds gps interval', strpos($dash, 'NX_GPS_INTERVAL_MS') !== false);
 check('dashboard embeds today composition', strpos($dash, 'NX_TODAY_COMPOSITION') !== false);
+check('dashboard loads sweetalert2', strpos($dash, 'sweetalert2@11') !== false);
 check('dashboard embeds candidates', strpos($dash, 'NX_TECH_CANDIDATES') !== false);
 check('old roster card removed', strpos($dash, 'rosterSaveBtn') === false && strpos($dash, 'NX_ROSTER_URL') === false);
 
 // ---------------------------------------------------------------- technician.js
 $js = file_get_contents($root . '/assets/js/technician.js');
 check('js inits composition table', strpos($js, 'initCompositionTable') !== false);
+check('js renders composition in place', strpos($js, 'renderCompositionTable()') !== false);
+check('js refreshes composition from server', strpos($js, 'res.composition || []') !== false);
+check('js preserves team on next pick', strpos($js, 'currentMembers().concat') !== false);
 check('js inits picker', strpos($js, 'initTechPicker') !== false);
 check('js inits gps broadcast', strpos($js, 'initGpsBroadcast') !== false);
 check('js uses getCurrentPosition', strpos($js, 'getCurrentPosition') !== false);

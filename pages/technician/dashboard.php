@@ -146,7 +146,7 @@ $activePage = 'tech-dashboard';
                                         </td>
                                         <td class="text-end">
                                             <button class="btn btn-sm btn-outline-danger btn-remove-tech"
-                                                    data-id="<?= (int) $row['id'] ?>"
+                                                    data-id="<?= (int) $row['employee_id'] ?>"
                                                     data-name="<?= htmlspecialchars($row['name']) ?>"
                                                     title="Remove from today">
                                                 <i class="bi bi-x-lg"></i>
@@ -267,6 +267,7 @@ $activePage = 'tech-dashboard';
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="../../assets/js/dashboard.js"></script>
 <script src="../../assets/js/technician.js"></script>
 <script src="../../assets/js/pwa-register.js"></script>

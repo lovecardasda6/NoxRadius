@@ -56,8 +56,8 @@ foreach ($payments as $p) {
 }
 
 $pendingDates = array_column($pending, 'payment_date');
-$pendingDateFrom = $pendingDates !== [] ? (string) min($pendingDates) : '';
-$pendingDateTo = $pendingDates !== [] ? (string) max($pendingDates) : '';
+$pendingDateFrom = $pendingDates !== [] ? substr((string) min($pendingDates), 0, 10) : '';
+$pendingDateTo = $pendingDates !== [] ? substr((string) max($pendingDates), 0, 10) : '';
 $pendingTotal = round($totalPending, 2);
 
 $pageTitle = 'Technician Payment Detail';
@@ -143,6 +143,7 @@ $activePage = 'finance-payments';
                                 <th>Plan</th>
                                 <th>Amount</th>
                                 <th>Date Time</th>
+                                <th>Team</th>
                                 <th>Notes</th>
                                 <th>Status</th>
                                 <th>Proof</th>
@@ -159,6 +160,19 @@ $activePage = 'finance-payments';
                                     <td><?= htmlspecialchars((string) ($p['plan_name'] ?? '—')) ?></td>
                                     <td data-order="<?= (float) $p['amount'] ?>" class="fw-semibold">PHP <?= number_format((float) $p['amount'], 2) ?></td>
                                     <td data-order="<?= htmlspecialchars($p['payment_date']) ?>"><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $p['payment_date']))) ?></td>
+                                    <td>
+                                        <?php $team = $p['team'] ?? ['leader_id' => null, 'leader_name' => null, 'members' => []]; ?>
+                                        <?php if ($team['leader_id'] !== null || $team['members'] !== []): ?>
+                                            <?php if ($team['leader_id'] !== null): ?>
+                                                <div class="small fw-semibold"><i class="bi bi-star-fill text-warning me-1"></i><?= htmlspecialchars((string) ($team['leader_name'] ?? '—')) ?></div>
+                                            <?php endif; ?>
+                                            <?php foreach ($team['members'] as $m): ?>
+                                                <div class="small text-muted-c ms-3"><i class="bi bi-person-fill me-1"></i><?= htmlspecialchars($m['name']) ?></div>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <span class="text-muted-c">—</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="text-muted-c"><?= htmlspecialchars((string) ($p['notes'] ?? '—')) ?></td>
                                     <td>
                                         <?php if ($p['status'] === 'remitted'): ?>

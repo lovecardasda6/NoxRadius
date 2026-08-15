@@ -1,8 +1,385 @@
 <?php
 
+declare(strict_types=1);
+
+session_start();
+
+require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../helpers/auth.php';
+require_once __DIR__ . '/../../helpers/csrf.php';
+require_once __DIR__ . '/../../helpers/payments.php';
+
+auth_require_permission('payments.reconcile');
+
+// Date range + handling-account filters (defaults to today).
+$todayStr = date('Y-m-d');
+$dateFrom = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET['date_from'] ?? '')) ? (string) $_GET['date_from'] : $todayStr;
+$dateTo = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET['date_to'] ?? '')) ? (string) $_GET['date_to'] : $todayStr;
+if ($dateFrom > $dateTo) {
+    $dateFrom = $todayStr;
+    $dateTo = $todayStr;
+}
+$accountId = (int) ($_GET['account_id'] ?? 0);
+
+// All customer payments across every source (technician-collected cash +
+// office counter payments), filtered to the selected date range + account.
+$payments = finance_paid_customers_list($dateFrom, $dateTo, $accountId > 0 ? $accountId : null);
+$today = finance_daily_summary();
+$accounts = finance_handling_accounts();
+
+$authUser = auth_user();
+$currentUserName = trim((string) ($authUser['full_name'] ?? '')) !== ''
+    ? (string) $authUser['full_name']
+    : (string) ($authUser['username'] ?? '—');
+
+// Created By attribution: office counter payments show the receiving admin;
+// technician-collected payments show the admin account responsible on the
+// finance side (the remitting admin when already remitted, otherwise the
+// currently logged-in account) and are flagged "by tech".
+foreach ($payments as $i => $p) {
+    if ($p['source'] === 'office') {
+        $payments[$i]['created_by_label'] = (string) ($p['received_by_name'] ?? '—');
+        $payments[$i]['created_by_tech'] = false;
+    } else {
+        $remittedName = trim((string) ($p['remitted_by_name'] ?? ''));
+        $payments[$i]['created_by_label'] = $remittedName !== '' ? $remittedName : $currentUserName;
+        $payments[$i]['created_by_tech'] = true;
+    }
+}
+
+$totalPaid = round((float) array_sum(array_column($payments, 'amount')), 2);
+$pending = array_values(array_filter($payments, static fn (array $p): bool => $p['status'] === 'pending'));
+$pendingTotal = round((float) array_sum(array_column($pending, 'amount')), 2);
+
 $pageTitle = 'Finance & Transactions';
 $activePage = 'finance';
-$placeholderIcon = 'bi bi-cash-stack';
-$placeholderDescription = 'Finance & Transactions module is under construction and will be available soon.';
+?>
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finance & Transactions - NoxRadius</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link href="../../assets/css/dashboard.css" rel="stylesheet">
+</head>
+<body>
 
-require_once __DIR__ . '/../../templates/placeholder.php';
+<?php include __DIR__ . '/../../templates/partials/sidebar.php'; ?>
+
+<main class="main">
+    <?php include __DIR__ . '/../../templates/partials/topbar.php'; ?>
+
+    <div class="page-content">
+        <div class="row g-3 mb-3">
+            <div class="col-sm">
+                <div class="card stat-tile">
+                    <div class="card-body">
+                        <div class="text-muted-c small">Collected Today (<?= htmlspecialchars(date('d/m/Y', strtotime($today['date']))) ?>)</div>
+                        <div class="fs-3 fw-bold">PHP <?= number_format($today['total'], 2) ?></div>
+                        <div class="text-muted-c small"><?= $today['count'] ?> payment(s)</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm">
+                <div class="card stat-tile">
+                    <div class="card-body">
+                        <div class="text-muted-c small">On-Cash Today</div>
+                        <div class="fs-4 fw-bold">PHP <?= number_format($today['on_cash'], 2) ?></div>
+                        <div class="text-muted-c small"><i class="bi bi-cash me-1"></i>Cash collected</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm">
+                <div class="card stat-tile">
+                    <div class="card-body">
+                        <div class="text-muted-c small">E-Cash Today</div>
+                        <div class="fs-4 fw-bold">PHP <?= number_format($today['ecash'], 2) ?></div>
+                        <div class="text-muted-c small"><i class="bi bi-phone me-1"></i>GCash / Maya / bank</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm">
+                <div class="card stat-tile">
+                    <div class="card-body">
+                        <div class="text-muted-c small">Card Payment Today</div>
+                        <div class="fs-4 fw-bold">PHP <?= number_format($today['card'], 2) ?></div>
+                        <div class="text-muted-c small"><i class="bi bi-credit-card me-1"></i>Card transactions</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm">
+                <div class="card stat-tile">
+                    <div class="card-body">
+                        <div class="text-muted-c small">Other Today</div>
+                        <div class="fs-4 fw-bold">PHP <?= number_format($today['other'], 2) ?></div>
+                        <div class="text-muted-c small"><i class="bi bi-three-dots me-1"></i>Other modes</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-cash-stack me-1"></i> Paid Customers</span>
+                <button type="button" class="btn btn-sm btn-primary" id="recordOfficePaymentBtn">
+                    <i class="bi bi-plus-lg me-1"></i>Record Office Payment
+                </button>
+            </div>
+            <div class="card-body p-4">
+                <form method="get" action="index.php" class="row g-2 align-items-end mb-3" id="financeFilterForm" autocomplete="off">
+                    <div class="col-auto">
+                        <label class="form-label small text-muted-c mb-1" for="financeDateFrom">From</label>
+                        <input type="date" class="form-control form-control-sm" id="financeDateFrom" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>">
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label small text-muted-c mb-1" for="financeDateTo">To</label>
+                        <input type="date" class="form-control form-control-sm" id="financeDateTo" name="date_to" value="<?= htmlspecialchars($dateTo) ?>">
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label small text-muted-c mb-1" for="financeAccountFilter">Admin / Collector</label>
+                        <select class="form-select form-select-sm" id="financeAccountFilter" name="account_id">
+                            <option value="0">All accounts</option>
+                            <?php foreach ($accounts as $acc): ?>
+                                <option value="<?= (int) $acc['id'] ?>" <?= $accountId === (int) $acc['id'] ? 'selected' : '' ?>><?= htmlspecialchars($acc['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1"></i>Apply</button>
+                    </div>
+                    <div class="col-auto">
+                        <a href="index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-today me-1"></i>Today</a>
+                    </div>
+                    <div class="col-auto ms-auto text-muted-c small align-self-center">
+                        <?= count($payments) ?> payment(s) for <?= htmlspecialchars($dateFrom) ?> to <?= htmlspecialchars($dateTo) ?><?= $accountId > 0 ? ' (' . htmlspecialchars((string) ($accounts[$accountId]['name'] ?? 'selected account')) . ')' : '' ?>
+                    </div>
+                </form>
+                <?php if ($payments === []): ?>
+                    <div class="text-center text-muted-c py-5">
+                        <i class="bi bi-cash-coin fs-1 d-block mb-2"></i>
+                        No customer payments have been recorded yet.
+                    </div>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table id="financePaidCustomersTable" class="table table-hover align-middle mb-0 w-100">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Subscriber Name / Account-ID</th>
+                                    <th>Source</th>
+                                    <th>Amount</th>
+                                    <th>Date Time</th>
+                                    <th>Created By</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($payments as $p): ?>
+                                    <tr>
+                                        <td></td>
+                                        <td>
+                                            <div class="fw-semibold"><?= htmlspecialchars($p['subscriber_name']) ?></div>
+                                            <div class="text-muted-c small"><?= htmlspecialchars($p['account_id']) ?></div>
+                                        </td>
+                                        <td>
+                                            <?php if ($p['source'] === 'office'): ?>
+                                                <span class="badge bg-secondary"><i class="bi bi-shop me-1"></i><?= htmlspecialchars($p['source_label']) ?></span>
+                                            <?php else: ?>
+                                                <button type="button" class="btn btn-sm btn-outline-info text-dark btn-view-team"
+                                                        data-collector="<?= htmlspecialchars($p['collector_name'] ?? '—') ?>"
+                                                        data-team='<?= htmlspecialchars(json_encode($p['team'] ?? ['leader_id' => null, 'leader_name' => null, 'members' => []]), ENT_QUOTES) ?>'>
+                                                    <i class="bi bi-person-workspace me-1"></i><?= htmlspecialchars($p['source_label']) ?>
+                                                </button>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td data-order="<?= (float) $p['amount'] ?>" class="fw-semibold">PHP <?= number_format((float) $p['amount'], 2) ?></td>
+                                        <td data-order="<?= htmlspecialchars($p['payment_date']) ?>"><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $p['payment_date']))) ?></td>
+                                        <td>
+                                            <?= htmlspecialchars($p['created_by_label']) ?>
+                                            <?php if ($p['created_by_tech']): ?>
+                                                <span class="badge bg-warning text-dark ms-1" title="Collected by a field technician">by tech</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if ($p['status'] === 'remitted'): ?>
+                                                <span class="badge bg-success"><i class="bi bi-check2-circle me-1"></i>Remitted</span>
+                                            <?php elseif ($p['status'] === 'confirmed'): ?>
+                                                <span class="badge bg-primary"><i class="bi bi-check2-all me-1"></i>Confirmed</span>
+                                            <?php else: ?>
+                                                <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Pending</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Record Office Payment Modal -->
+<div class="modal fade" id="officePaymentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="officePaymentForm" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-shop me-1"></i> Record Office Payment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="subscriber_id" id="officeSubscriberId">
+
+                    <div class="mb-3">
+                        <label class="form-label">Subscriber <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="officeSubscriberDisplay" readonly
+                                   placeholder="Tap Search to find a subscriber...">
+                            <button type="button" class="btn btn-primary" id="btnOfficeSubscriberSearch">
+                                <i class="bi bi-search me-1"></i>Search Subscriber
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="officePlan">Subscriber Plan</label>
+                        <input type="text" class="form-control" id="officePlan" readonly>
+                    </div>
+
+                    <div class="mb-3 d-none" id="officePrepaidHint"></div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="officeAmount">Amount (PHP) <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="officeAmount" name="amount" step="0.01" min="0.01" inputmode="decimal" required>
+                            <div class="form-text">May be a partial payment (e.g. half of the monthly fee).</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="officePaymentMode">Payment Mode <span class="text-danger">*</span></label>
+                            <select class="form-select" id="officePaymentMode" name="payment_mode" required>
+                                <option value="cash">On-Cash</option>
+                                <option value="ecash">E-Cash</option>
+                                <option value="card">Card Payment</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 office-mode-fields d-none">
+                        <div class="col-md-6">
+                            <label class="form-label" for="officePaymentReference">Payment Reference <span class="text-danger" id="officeRefRequired">*</span></label>
+                            <input type="text" class="form-control" id="officePaymentReference" name="payment_reference" maxlength="100"
+                                   placeholder="Transaction / reference number">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="officeProvider">Provider / Channel</label>
+                            <input type="text" class="form-control" id="officeProvider" name="provider_name" maxlength="100"
+                                   placeholder="e.g. GCash, Maya, BPI, Visa, Mastercard">
+                        </div>
+                    </div>
+
+                    <div class="mb-3 mt-3 office-card-holder d-none">
+                        <label class="form-label" for="officeCardHolder">Cardholder Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="officeCardHolder" name="card_holder" maxlength="100"
+                               placeholder="Name printed on the card">
+                    </div>
+
+                    <div class="mb-3 mt-3">
+                        <label class="form-label" for="officeNotes">Notes (optional)</label>
+                        <input type="text" class="form-control" id="officeNotes" name="notes" maxlength="255">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="officePaymentSaveBtn">
+                        <i class="bi bi-check2-circle me-1"></i>Save Payment
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Office Subscriber Picker Modal -->
+<div class="modal fade" id="officeSubscriberPickerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-people me-1"></i> Select Subscriber</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" class="form-control mb-3" id="officeSubscriberPickerSearch"
+                       placeholder="Search subscriber name or account ID..." autocomplete="off">
+                <div class="table-responsive">
+                    <table id="officeSubscriberPickerTable" class="table table-hover align-middle mb-0 w-100">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">#</th>
+                                <th>Subscriber Name / Account ID</th>
+                                <th>Plan</th>
+                                <th>Monthly Fee</th>
+                                <th>Expiration</th>
+                                <th style="width: 90px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Collecting Team Modal -->
+<div class="modal fade" id="teamModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-people me-1"></i> Collecting Team</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="fw-semibold mb-2" id="teamCollector"></div>
+                <div class="text-muted-c small mb-2">Team composition on collection day</div>
+                <div id="teamComposition"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="nxToast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="../../assets/js/dashboard.js"></script>
+<script src="../../assets/js/crud.js"></script>
+<script>
+    window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
+    window.NX_OFFICE_SEARCH_URL = '<?= BASE_URL ?>/ajax/finance/subscriber_search.php';
+    window.NX_OFFICE_PAYMENT_SAVE_URL = '<?= BASE_URL ?>/ajax/finance/office_payment_save.php';
+    $(function () {
+        CRUD.initTable("#financePaidCustomersTable", { order: [[4, "desc"]] });
+        CRUD.initOfficePayment();
+        CRUD.initFinanceTeamView();
+    });
+</script>
+</body>
+</html>

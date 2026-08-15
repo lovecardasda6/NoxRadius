@@ -216,6 +216,9 @@ check('view auth log filters by pppoe username', strpos($view, "\$s['pppoe_usern
 check('view auth log shows reply badge', strpos($view, 'Access-Accept') !== false || strpos($view, "str_contains((string) \$auth['reply']") !== false);
 check('view auth log strips microseconds', strpos($view, 'preg_replace') !== false && strpos($view, "(string) \$auth['authdate']") !== false);
 check('view shows expiration N/A', strpos($view, 'N/A') !== false);
+check('view formats expiration date time', strpos($view, "date('d/m/Y H:i', strtotime((string) \$s['expiration_date']))") !== false);
+check('view expiration quick edit uses datetime-local', strpos($view, 'type="datetime-local"') !== false && strpos($view, 'id="qe_expiration_date"') !== false);
+check('view converts expiration for datetime-local', strpos($view, 'subData.expiration') !== false && strpos($view, 'exp.match(/^') !== false);
 check('view has audit timeline query', strpos($view, 'module = "subscribers"') !== false);
 check('view overrides topbar name', strpos($view, '$topbarName') !== false);
 check('view has personal info form', strpos($view, 'id="profilePersonalForm"') !== false && strpos($view, 'Save Personal Information') !== false);
@@ -227,6 +230,9 @@ check('view gps links to live maps', strpos($view, 'live-maps/index.php?focus_la
 check('view shows created date', strpos($view, 'Created:') !== false && strpos($view, 'created_at') !== false);
 check('view has expiration quick action', strpos($view, 'Change Expiration Date') !== false);
 check('view has plan quick action', strpos($view, 'Change Internet Plan') !== false);
+check('view loads plan category', strpos($view, 'p.category AS plan_category') !== false);
+check('view has plan type stat', strpos($view, 'Plan Type') !== false && strpos($view, 'plan_category') !== false);
+check('view shows postpaid badge', strpos($view, "'info' : 'primary'") !== false && strpos($view, "plan_category'] === 'Prepaid'") !== false);
 check('view has client type quick action', strpos($view, 'Change Client Type') !== false);
 check('view has location quick action', strpos($view, 'Change Location') !== false);
 check('view has quick edit modal', strpos($view, 'id="quickEditModal"') !== false && strpos($view, 'id="qe_plan_id"') !== false && strpos($view, 'id="qe_latitude"') !== false);
@@ -243,6 +249,9 @@ $quickUpdate = file_get_contents('C:/laragon/www/NoxRadius/ajax/subscribers/quic
 check('quick_update requires permission', strpos($quickUpdate, "auth_require_permission('subscribers.manage')") !== false);
 check('quick_update requires csrf', strpos($quickUpdate, 'csrf_require()') !== false);
 check('quick_update handles expiration', strpos($quickUpdate, 'expiration') !== false && strpos($quickUpdate, 'Invalid expiration date') !== false);
+check('quick_update parses datetime expiration', strpos($quickUpdate, "DateTime::createFromFormat('Y-m-d H:i:s', \$value)") !== false);
+check('quick_update normalizes datetime-local T', strpos($quickUpdate, "str_replace('T', ' ', \$value)") !== false);
+check('quick_update stores normalized datetime', strpos($quickUpdate, "\$value = \$date->format('Y-m-d H:i:s');") !== false);
 check('quick_update sets active on expiration set', strpos($quickUpdate, "\$after['status'] = \$value === '' ? 'pending' : 'active'") !== false);
 check('quick_update requires nap for expiration', strpos($quickUpdate, 'Set the Network Access Point (NAP) in the Network / Radius tab first') !== false);
 check('quick_update handles network field', strpos($quickUpdate, "case 'network':") !== false);

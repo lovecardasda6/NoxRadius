@@ -48,11 +48,13 @@ $_SESSION['user']['role'] = 'admin';
 check('items permissions migration exists', glob($root . '/database/migrations/20260807170000_add_items_permissions.sql') !== []);
 check('internet plan reply migration exists', glob($root . '/database/migrations/20260808100000_create_internet_plan_reply.sql') !== []);
 check('internet plan reply data migration exists', glob($root . '/database/migrations/20260808110000_migrate_internet_plan_reply_data.sql') !== []);
+check('internet plan category migration exists', glob($root . '/database/migrations/20260815130000_add_category_to_internet_plans.sql') !== []);
+check('internet plan duration migration exists', glob($root . '/database/migrations/20260815140000_add_duration_days_to_internet_plans.sql') !== []);
 check('internet_plans table exists', count(db_fetch_all('SHOW TABLES LIKE "internet_plans"')) === 1);
 check('internet_plan_reply table exists', count(db_fetch_all('SHOW TABLES LIKE "internet_plan_reply"')) === 1);
 
 $planCols = array_column(db_fetch_all('SHOW COLUMNS FROM internet_plans'), 'Field');
-foreach (['id', 'name', 'speed', 'monthly_fee', 'description', 'is_active', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_by', 'deleted_at', 'deleted_remarks'] as $col) {
+foreach (['id', 'name', 'category', 'duration_days', 'speed', 'monthly_fee', 'description', 'is_active', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_by', 'deleted_at', 'deleted_remarks'] as $col) {
     check("internet_plans has $col", in_array($col, $planCols, true));
 }
 check('internet_plans no longer has radreply_attributes', !in_array('radreply_attributes', $planCols, true));
@@ -75,6 +77,10 @@ check('items index has Internet Plan tab', strpos($index, 'Internet Plan') !== f
 check('items index has Packages tab', strpos($index, 'Packages') !== false);
 check('items index has Others tab', strpos($index, 'Others') !== false);
 check('items index has # column', strpos($index, '>#</th>') !== false);
+check('items index has Category column', strpos($index, '<th>Category</th>') !== false);
+check('items index has Duration column', strpos($index, '<th>Duration</th>') !== false);
+check('items index shows Postpaid badge', strpos($index, 'bg-primary">Postpaid</span>') !== false);
+check('items index shows Prepaid badge', strpos($index, 'bg-info text-dark">Prepaid</span>') !== false);
 check('items index has Add button', strpos($index, 'Add New Internet Plan') !== false);
 check('items index edits on form page', strpos($index, 'internet-plan-form.php?id=') !== false);
 
@@ -85,6 +91,10 @@ check('plan form is single add/edit page', strpos($form, "\$isEdit = false;") !=
 check('plan form has name field', strpos($form, 'name="name"') !== false);
 check('plan form has price field', strpos($form, 'name="monthly_fee"') !== false);
 check('plan form has price label', strpos($form, 'Price (PHP)') !== false);
+check('plan form has category field', strpos($form, 'name="category"') !== false);
+check('plan form has Postpaid option', strpos($form, 'value="Postpaid"') !== false);
+check('plan form has Prepaid option', strpos($form, 'value="Prepaid"') !== false);
+check('plan form has duration field', strpos($form, 'name="duration_days"') !== false);
 check('plan form has no speed field', strpos($form, 'name="speed"') === false);
 check('plan form has is active field', strpos($form, 'name="is_active"') !== false);
 check('plan form has reply attributes table', strpos($form, 'id="replyAttrsTable"') !== false);
@@ -103,6 +113,9 @@ check('plan save csrf', strpos($save, 'csrf_require()') !== false);
 check('plan save validates name', strpos($save, "if (\$name === '')") !== false);
 check('plan save trims inputs', strpos($save, 'trim_inputs($_POST)') !== false);
 check('plan save validates fee numeric', strpos($save, 'is_numeric') !== false);
+check('plan save validates category', strpos($save, "in_array(\$category, ['Postpaid', 'Prepaid']") !== false);
+check('plan save defaults category', strpos($save, "\$category = 'Postpaid';") !== false);
+check('plan save validates duration', strpos($save, 'Duration (days) is required for prepaid plans') !== false);
 check('plan save validates attribute rows', strpos($save, 'attr_attribute') !== false && strpos($save, 'attr_op') !== false && strpos($save, 'attr_value') !== false);
 check('plan save validates attribute name format', strpos($save, 'Invalid attribute name') !== false);
 check('plan save validates operator', strpos($save, 'Invalid operator') !== false);
@@ -165,6 +178,8 @@ check('reply rows insert', (int) $r1 > 0 && (int) $r2 > 0);
 $row = db_fetch_one('SELECT * FROM internet_plans WHERE id = :id', ['id' => $pid]);
 check('plan persisted with name', $row !== null && $row['name'] === 'Test Fiber 500');
 check('plan persisted with fee', $row !== null && (float) $row['monthly_fee'] === 4999.00);
+check('plan category defaults to postpaid', $row !== null && $row['category'] === 'Postpaid');
+check('postpaid plan has no duration', $row !== null && ($row['duration_days'] === null || (int) $row['duration_days'] === 0));
 check('plan created_by set', $row !== null && (int) $row['created_by'] === 1);
 
 $parsedAttrs = freeradius_plan_reply_attributes($row);
@@ -337,9 +352,11 @@ try {
 }
 check('duplicate plan name rejected', $dupeOk);
 
-db_update('internet_plans', audit_update_columns(['speed' => '600 Mbps', 'monthly_fee' => 5999.00]), 'id = :id', ['id' => $pid]);
+db_update('internet_plans', audit_update_columns(['category' => 'Prepaid', 'duration_days' => 7, 'speed' => '600 Mbps', 'monthly_fee' => 5999.00]), 'id = :id', ['id' => $pid]);
 $updated = db_fetch_one('SELECT * FROM internet_plans WHERE id = :id', ['id' => $pid]);
 check('plan update applied', $updated !== null && $updated['speed'] === '600 Mbps' && (float) $updated['monthly_fee'] === 5999.00);
+check('plan category updated to prepaid', $updated !== null && $updated['category'] === 'Prepaid');
+check('plan duration persisted', $updated !== null && (int) $updated['duration_days'] === 7);
 check('plan updated_by set', $updated !== null && (int) $updated['updated_by'] === 1);
 
 audit_log('internet_plans', 'update', 'Updated internet plan ' . $updated['name'], audit_encode($row), audit_encode($updated));

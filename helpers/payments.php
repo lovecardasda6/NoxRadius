@@ -14,6 +14,99 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/sms_gateway.php';
 require_once __DIR__ . '/subscribers.php';
+require_once __DIR__ . '/freeradius.php';
+
+if (!function_exists('prepaid_extension')) {
+    /**
+     * If the subscriber availed a prepaid internet plan with a fixed duration
+     * (duration_days), compute the new expiration date: the plan's duration
+     * added to max(today, current expiration) so active accounts stack days
+     * and expired accounts start fresh from today.
+     *
+     * The subscriber row must carry plan_category (plan category) and
+     * plan_duration_days (plan duration in days). Returns null when the plan
+     * is not prepaid or has no duration.
+     *
+     * @return array{days: int, from: string, to: string}|null
+     */
+    function prepaid_extension(array $subscriber): ?array
+    {
+        if (($subscriber['plan_category'] ?? '') !== 'Prepaid') {
+            return null;
+        }
+
+        $days = (int) ($subscriber['plan_duration_days'] ?? 0);
+        if ($days < 1) {
+            return null;
+        }
+
+        $today = date('Y-m-d');
+        $current = trim((string) ($subscriber['expiration_date'] ?? ''));
+        $current = $current !== '' ? substr($current, 0, 10) : '';
+        $base = $current !== '' && $current >= $today ? $current : $today;
+
+        $to = (new DateTimeImmutable($base))->modify('+' . $days . ' days')->format('Y-m-d');
+
+        return ['days' => $days, 'from' => $base, 'to' => $to];
+    }
+}
+
+if (!function_exists('prepaid_apply_extension')) {
+    /**
+     * Apply a prepaid extension to a subscriber: move expiration_date forward
+     * by the plan duration (from max(today, current expiry)), set the status
+     * back to 'active', re-sync the subscriber to FreeRADIUS (so the new
+     * Expiration check item is pushed) and audit the change.
+     *
+     * @return array{days: int, from: string, to: string}|null null when the
+     *         plan is not prepaid (nothing was changed).
+     */
+    function prepaid_apply_extension(array $subscriber, ?int $actedBy = null): ?array
+    {
+        $ext = prepaid_extension($subscriber);
+        if ($ext === null) {
+            return null;
+        }
+
+        $id = (int) $subscriber['id'];
+        $actor = $actedBy ?? (function_exists('auth_user_id') ? auth_user_id() : null);
+
+        $before = db_fetch_one(
+            'SELECT status, expiration_date FROM subscribers WHERE id = :id AND deleted_at IS NULL',
+            ['id' => $id]
+        );
+
+        $now = date('Y-m-d H:i:s');
+
+        db_update(
+            'subscribers',
+            [
+                'expiration_date' => $ext['to'],
+                'status' => 'active',
+                'updated_by' => $actor !== null && $actor > 0 ? (int) $actor : null,
+                'updated_at' => $now,
+            ],
+            'id = :id',
+            ['id' => $id]
+        );
+
+        $after = db_fetch_one('SELECT * FROM subscribers WHERE id = :id', ['id' => $id]);
+        if ($after !== null) {
+            freeradius_sync_subscriber($after);
+        }
+
+        audit_log(
+            'subscribers',
+            'update',
+            'Prepaid extension of ' . $ext['days'] . ' day(s)'
+                . ' for ' . $ext['from'] . ' -> ' . $ext['to'] . ' (subscriber #' . $id . ')',
+            $before !== null ? audit_encode($before) : null,
+            $after !== null ? audit_encode(['expiration_date' => $after['expiration_date'], 'status' => $after['status']]) : null
+        );
+
+        return $ext;
+    }
+}
 
 if (!function_exists('payment_subscriber_search')) {
     /**
@@ -31,6 +124,8 @@ if (!function_exists('payment_subscriber_search')) {
             'SELECT s.id,
                     CONCAT(s.first_name, " ", s.last_name) AS name,
                     s.plan_id, p.name AS plan_name, p.monthly_fee AS plan_fee,
+                    p.category AS plan_category, p.duration_days AS plan_duration_days,
+                    s.expiration_date, s.status,
                     s.phone, s.mobile_number, s.secondary_mobile_number
              FROM subscribers s
              LEFT JOIN internet_plans p ON p.id = s.plan_id AND p.deleted_at IS NULL
@@ -57,6 +152,9 @@ if (!function_exists('payment_subscriber_search')) {
         foreach ($rows as $i => $row) {
             $rows[$i]['account_id'] = subscriber_account_id((int) $row['id']);
             $rows[$i]['plan_fee'] = (float) ($row['plan_fee'] ?? 0);
+            $rows[$i]['plan_duration_days'] = (int) ($row['plan_duration_days'] ?? 0);
+            $rows[$i]['prepaid'] = ($row['plan_category'] ?? '') === 'Prepaid'
+                && $rows[$i]['plan_duration_days'] > 0;
         }
 
         return $rows;
@@ -196,6 +294,7 @@ if (!function_exists('technician_payment_list')) {
                     t.collected_by, t.branch_id, t.signature_data, t.notes,
                     t.status, t.remitted_amount, t.remitted_by, t.remitted_at,
                     t.remittance_ref, t.remittance_note,
+                    t.team_leader_id, t.team_member_ids,
                     CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
                     p.name AS plan_name
              FROM technician_payments t
@@ -206,10 +305,40 @@ if (!function_exists('technician_payment_list')) {
             $params
         );
 
+        // Batch-resolve the tagged team members' names (single lookup).
+        $employeeIds = [];
+        foreach ($rows as $row) {
+            $leaderId = (int) ($row['team_leader_id'] ?? 0);
+            if ($leaderId > 0) {
+                $employeeIds[$leaderId] = true;
+            }
+            foreach ((array) json_decode((string) ($row['team_member_ids'] ?? '[]'), true) as $memberId) {
+                if ((int) $memberId > 0) {
+                    $employeeIds[(int) $memberId] = true;
+                }
+            }
+        }
+
+        $employeeNames = [];
+        if ($employeeIds !== []) {
+            $ids = implode(',', array_map('intval', array_keys($employeeIds)));
+            foreach (db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name FROM employees WHERE id IN (' . $ids . ') AND deleted_at IS NULL') as $e) {
+                $employeeNames[(int) $e['id']] = (string) $e['name'];
+            }
+        }
+
         foreach ($rows as $i => $row) {
             $rows[$i]['account_id'] = subscriber_account_id((int) $row['subscriber_id']);
             $rows[$i]['amount'] = (float) $row['amount'];
             $rows[$i]['has_signature'] = trim((string) ($row['signature_data'] ?? '')) !== '';
+
+            $leaderId = (int) ($row['team_leader_id'] ?? 0);
+            $memberIds = array_values(array_filter(array_map('intval', (array) json_decode((string) ($row['team_member_ids'] ?? '[]'), true)), static fn (int $id): bool => $id > 0));
+            $rows[$i]['team'] = [
+                'leader_id' => $leaderId > 0 ? $leaderId : null,
+                'leader_name' => $leaderId > 0 ? ($employeeNames[$leaderId] ?? null) : null,
+                'members' => array_map(static fn (int $id): array => ['id' => $id, 'name' => $employeeNames[$id] ?? '—'], $memberIds),
+            ];
         }
 
         return $rows;
@@ -307,6 +436,278 @@ if (!function_exists('finance_payment_proofs_list')) {
         }
 
         return $rows;
+    }
+}
+
+if (!function_exists('office_payment_list')) {
+    /**
+     * Payments taken at the office counter (walk-in clients), with subscriber
+     * and plan names, for the Finance dashboard. Each row is tagged with
+     * source 'office' and status 'confirmed' (received at the counter).
+     * Optionally filtered to a date range (inclusive, YYYY-MM-DD) and/or the
+     * handling account (received_by).
+     */
+    function office_payment_list(?string $from = null, ?string $to = null, ?int $accountId = null): array
+    {
+        $where = 'o.deleted_at IS NULL';
+        $params = [];
+
+        if ($from !== null && $from !== '') {
+            $where .= ' AND DATE(o.payment_date) >= :from';
+            $params['from'] = $from;
+        }
+        if ($to !== null && $to !== '') {
+            $where .= ' AND DATE(o.payment_date) <= :to';
+            $params['to'] = $to;
+        }
+        if ($accountId !== null && $accountId > 0) {
+            $where .= ' AND o.received_by = :acc';
+            $params['acc'] = $accountId;
+        }
+
+        $rows = db_fetch_all(
+            'SELECT o.id, o.subscriber_id, o.plan_id, o.amount, o.payment_date,
+                    o.payment_mode, o.payment_reference, o.provider_name,
+                    o.card_holder, o.notes, o.received_by, o.created_by, o.status,
+                    CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
+                    p.name AS plan_name,
+                    ru.full_name AS received_by_name,
+                    ru.username AS received_by_username
+             FROM office_payments o
+             LEFT JOIN subscribers s ON s.id = o.subscriber_id AND s.deleted_at IS NULL
+             LEFT JOIN internet_plans p ON p.id = o.plan_id
+             LEFT JOIN users ru ON ru.id = o.received_by AND ru.deleted_at IS NULL
+             WHERE ' . $where . '
+             ORDER BY o.payment_date DESC, o.id DESC',
+            $params
+        );
+
+        $list = [];
+        foreach ($rows as $row) {
+            $receiverName = trim((string) ($row['received_by_name'] ?? '')) !== ''
+                ? $row['received_by_name']
+                : (string) ($row['received_by_username'] ?? '—');
+            $list[] = [
+                'id' => (int) $row['id'],
+                'subscriber_id' => (int) $row['subscriber_id'],
+                'subscriber_name' => (string) ($row['subscriber_name'] ?? '—'),
+                'account_id' => subscriber_account_id((int) $row['subscriber_id']),
+                'amount' => round((float) $row['amount'], 2),
+                'payment_date' => (string) $row['payment_date'],
+                'payment_mode' => (string) ($row['payment_mode'] ?? 'cash'),
+                'payment_reference' => (string) ($row['payment_reference'] ?? ''),
+                'provider_name' => (string) ($row['provider_name'] ?? ''),
+                'card_holder' => (string) ($row['card_holder'] ?? ''),
+                'notes' => (string) ($row['notes'] ?? ''),
+                'source' => 'office',
+                'source_label' => 'In Office',
+                'status' => 'confirmed',
+                'received_by' => (int) ($row['received_by'] ?? 0),
+                'received_by_name' => $receiverName !== '' ? $receiverName : '—',
+                'created_by' => (int) ($row['created_by'] ?? 0),
+            ];
+        }
+
+        return $list;
+    }
+}
+
+if (!function_exists('finance_paid_customers_list')) {
+    /**
+     * All customer payments for the Finance dashboard, across every payment
+     * source (technician-collected cash + office counter payments). Each row
+     * is tagged with its source and a display status:
+     *   - source 'technician' -> "By Technician"
+     *   - source 'office'     -> "In Office" (counter payment)
+     *   - status 'pending'    -> technician cash not yet acknowledged
+     *   - status 'remitted'   -> technician cash acknowledged by the office
+     *   - status 'confirmed'  -> office counter payment received
+     */
+    function finance_paid_customers_list(?string $from = null, ?string $to = null, ?int $accountId = null): array
+    {
+        $where = 't.deleted_at IS NULL';
+        $params = [];
+
+        if ($from !== null && $from !== '') {
+            $where .= ' AND DATE(t.payment_date) >= :from';
+            $params['from'] = $from;
+        }
+        if ($to !== null && $to !== '') {
+            $where .= ' AND DATE(t.payment_date) <= :to';
+            $params['to'] = $to;
+        }
+        if ($accountId !== null && $accountId > 0) {
+            $where .= ' AND t.collected_by = :acc';
+            $params['acc'] = $accountId;
+        }
+
+        $rows = db_fetch_all(
+            'SELECT t.id, t.subscriber_id, t.amount, t.payment_date, t.status,
+                    t.collected_by, t.team_leader_id, t.team_member_ids,
+                    t.remitted_by,
+                    CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
+                    CONCAT(e.first_name, " ", e.last_name) AS collector_name,
+                    u.full_name AS collector_user_name,
+                    u.username AS collector_username,
+                    rb.full_name AS remitted_by_name,
+                    rb.username AS remitted_by_username
+             FROM technician_payments t
+             LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
+             LEFT JOIN users u ON u.id = t.collected_by AND u.deleted_at IS NULL
+             LEFT JOIN employees e ON e.user_id = t.collected_by AND e.deleted_at IS NULL
+             LEFT JOIN users rb ON rb.id = t.remitted_by AND rb.deleted_at IS NULL
+             WHERE ' . $where . '
+             ORDER BY t.payment_date DESC, t.id DESC',
+            $params
+        );
+
+        // Batch-resolve the tagged team members' names (single lookup).
+        $employeeIds = [];
+        foreach ($rows as $row) {
+            $leaderId = (int) ($row['team_leader_id'] ?? 0);
+            if ($leaderId > 0) {
+                $employeeIds[$leaderId] = true;
+            }
+            foreach ((array) json_decode((string) ($row['team_member_ids'] ?? '[]'), true) as $memberId) {
+                if ((int) $memberId > 0) {
+                    $employeeIds[(int) $memberId] = true;
+                }
+            }
+        }
+
+        $employeeNames = [];
+        if ($employeeIds !== []) {
+            $ids = implode(',', array_map('intval', array_keys($employeeIds)));
+            foreach (db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name FROM employees WHERE id IN (' . $ids . ') AND deleted_at IS NULL') as $e) {
+                $employeeNames[(int) $e['id']] = (string) $e['name'];
+            }
+        }
+
+        $list = [];
+        foreach ($rows as $row) {
+            $collectorId = (int) ($row['collected_by'] ?? 0);
+            $collectorName = trim((string) ($row['collector_name'] ?? '')) !== ''
+                ? $row['collector_name']
+                : (trim((string) ($row['collector_user_name'] ?? '')) !== ''
+                    ? $row['collector_user_name']
+                    : (string) ($row['collector_username'] ?? '—'));
+
+            $leaderId = (int) ($row['team_leader_id'] ?? 0);
+            $memberIds = array_values(array_filter(array_map('intval', (array) json_decode((string) ($row['team_member_ids'] ?? '[]'), true)), static fn (int $id): bool => $id > 0));
+
+            $list[] = [
+                'subscriber_id' => (int) $row['subscriber_id'],
+                'subscriber_name' => (string) ($row['subscriber_name'] ?? '—'),
+                'account_id' => subscriber_account_id((int) $row['subscriber_id']),
+                'amount' => round((float) $row['amount'], 2),
+                'payment_date' => (string) $row['payment_date'],
+                'source' => 'technician',
+                'source_label' => 'By Technician',
+                'status' => ($row['status'] ?? '') === 'remitted' ? 'remitted' : 'pending',
+                'collector_id' => $collectorId,
+                'collector_name' => $collectorName,
+                'remitted_by' => (int) ($row['remitted_by'] ?? 0),
+                'remitted_by_name' => trim((string) ($row['remitted_by_name'] ?? '')) !== ''
+                    ? (string) $row['remitted_by_name']
+                    : (string) ($row['remitted_by_username'] ?? ''),
+                'team' => [
+                    'leader_id' => $leaderId > 0 ? $leaderId : null,
+                    'leader_name' => $leaderId > 0 ? ($employeeNames[$leaderId] ?? null) : null,
+                    'members' => array_map(static fn (int $id): array => ['id' => $id, 'name' => $employeeNames[$id] ?? '—'], $memberIds),
+                ],
+            ];
+        }
+
+        // Merge in the office counter payments.
+        return array_merge($list, office_payment_list($from, $to, $accountId));
+    }
+}
+
+if (!function_exists('finance_handling_accounts')) {
+    /**
+     * Distinct user accounts that handle customer payments: office receivers
+     * (received_by) plus field collectors (collected_by), for the Finance
+     * dashboard's account filter.
+     */
+    function finance_handling_accounts(): array
+    {
+        $ids = [];
+        foreach (db_fetch_all('SELECT DISTINCT received_by AS id FROM office_payments WHERE deleted_at IS NULL AND received_by IS NOT NULL') as $r) {
+            if ((int) $r['id'] > 0) {
+                $ids[(int) $r['id']] = true;
+            }
+        }
+        foreach (db_fetch_all('SELECT DISTINCT collected_by AS id FROM technician_payments WHERE deleted_at IS NULL AND collected_by IS NOT NULL') as $r) {
+            if ((int) $r['id'] > 0) {
+                $ids[(int) $r['id']] = true;
+            }
+        }
+
+        $list = [];
+        if ($ids !== []) {
+            $in = implode(',', array_map('intval', array_keys($ids)));
+            foreach (db_fetch_all('SELECT id, full_name, username FROM users WHERE id IN (' . $in . ') AND deleted_at IS NULL ORDER BY full_name, username') as $u) {
+                $name = trim((string) ($u['full_name'] ?? '')) !== '' ? (string) $u['full_name'] : (string) ($u['username'] ?? '—');
+                $list[] = ['id' => (int) $u['id'], 'name' => $name];
+            }
+        }
+
+        return $list;
+    }
+}
+
+if (!function_exists('finance_daily_summary')) {
+    /**
+     * Amounts collected for a given day (defaults to today), broken down by
+     * payment mode: on-cash (technician cash + counter cash), e-cash, card
+     * payment and other.
+     *
+     * @return array{date: string, count: int, total: float, on_cash: float, ecash: float, card: float, other: float}
+     */
+    function finance_daily_summary(?string $date = null): array
+    {
+        $date = $date !== null && $date !== '' ? $date : date('Y-m-d');
+
+        $tech = db_fetch_one(
+            'SELECT COALESCE(SUM(t.amount), 0) AS total, COUNT(t.id) AS cnt
+             FROM technician_payments t
+             WHERE t.deleted_at IS NULL AND DATE(t.payment_date) = :d',
+            ['d' => $date]
+        );
+
+        $modes = db_fetch_all(
+            'SELECT o.payment_mode AS mode, COALESCE(SUM(o.amount), 0) AS total, COUNT(o.id) AS cnt
+             FROM office_payments o
+             WHERE o.deleted_at IS NULL AND DATE(o.payment_date) = :d
+             GROUP BY o.payment_mode',
+            ['d' => $date]
+        );
+
+        $byMode = ['cash' => 0.0, 'ecash' => 0.0, 'card' => 0.0, 'other' => 0.0];
+        $count = (int) ($tech['cnt'] ?? 0);
+
+        foreach ($modes as $m) {
+            $mode = (string) ($m['mode'] ?? 'other');
+            $amount = round((float) $m['total'], 2);
+            if (isset($byMode[$mode])) {
+                $byMode[$mode] = $amount;
+            } else {
+                $byMode['other'] = round($byMode['other'] + $amount, 2);
+            }
+            $count += (int) ($m['cnt'] ?? 0);
+        }
+
+        $onCash = round((float) ($tech['total'] ?? 0) + $byMode['cash'], 2);
+
+        return [
+            'date' => $date,
+            'count' => $count,
+            'total' => round($onCash + $byMode['ecash'] + $byMode['card'] + $byMode['other'], 2),
+            'on_cash' => $onCash,
+            'ecash' => $byMode['ecash'],
+            'card' => $byMode['card'],
+            'other' => $byMode['other'],
+        ];
     }
 }
 

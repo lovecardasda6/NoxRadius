@@ -140,6 +140,10 @@ check('billing has collected/remitted badges', strpos($bill, 'Remitted') !== fal
 check('billing embeds save url', strpos($bill, 'NX_PAYMENT_SAVE_URL') !== false);
 check('billing embeds proofs url', strpos($bill, 'NX_PROOFS_URL') !== false);
 check('billing inits payments', strpos($bill, 'initPayments') !== false);
+check('billing has date filter inputs', strpos($bill, 'id="billingDateFrom"') !== false && strpos($bill, 'id="billingDateTo"') !== false);
+check('billing date filter validates YYYY-MM-DD', strpos($bill, "/^\d{4}-\d{2}-\d{2}$/") !== false);
+check('billing filter defaults to today', strpos($bill, '$dateFrom > $dateTo') !== false && strpos($bill, '$todayStr') !== false);
+check('billing list respects date range', strpos($bill, 'technician_payment_list((int) $techUserId, $dateFrom, $dateTo)') !== false);
 
 $fin = file_get_contents($root . '/pages/finance/technician-payments.php');
 check('finance has pending techs table', strpos($fin, 'id="pendingTechsTable"') !== false && strpos($fin, '<th>#</th>') !== false);
@@ -175,13 +179,14 @@ check('finance detail has acknowledge button', strpos($detailPage, 'btn-view-rem
 check('finance detail has remit modal', strpos($detailPage, 'id="remitModal"') !== false && strpos($detailPage, 'id="remitForm"') !== false);
 check('finance detail has remit amount field', strpos($detailPage, 'id="remitAmount"') !== false);
 check('finance detail no longer lists subscribers in remit', strpos($detailPage, 'id="remitPaymentsBody"') === false);
+check('finance detail strips time from pending dates', strpos($detailPage, 'substr((string) min($pendingDates), 0, 10)') !== false && strpos($detailPage, 'substr((string) max($pendingDates), 0, 10)') !== false);
 check('finance detail embeds remit url', strpos($detailPage, 'NX_REMIT_URL') !== false);
 check('finance detail acknowledge only when pending', strpos($detailPage, 'if ($pending !== [])') !== false);
 
 $side = file_get_contents($root . '/templates/partials/sidebar.php');
 check('admin sidebar has Finance & Transactions', strpos($side, 'Finance & Transactions') !== false);
 check('admin sidebar has Technician Payments', strpos($side, 'Technician Payments') !== false);
-check('admin sidebar has Payment Proofs', strpos($side, 'Payment Proofs') !== false);
+check('admin sidebar hides Payment Proofs menu', strpos($side, 'Payment Proofs') === false);
 check('admin sidebar gates on reconcile', strpos($side, "payments.reconcile") !== false);
 
 $tSide = file_get_contents($root . '/pages/technician/_sidebar.php');

@@ -46,7 +46,7 @@
     var tableEl = document.getElementById("todayCompositionTable");
     if (!tableEl || typeof $.fn.DataTable === "undefined") return;
 
-    $("#todayCompositionTable").DataTable({
+    tableEl._dt = $("#todayCompositionTable").DataTable({
       responsive: true,
       pageLength: 25,
       lengthChange: false,
@@ -59,6 +59,56 @@
       language: {
         emptyTable: "No composition recorded yet today. Use the Select buttons above to build your team."
       }
+    });
+  }
+
+  function escText(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function renderCompositionTable() {
+    var tableEl = document.getElementById("todayCompositionTable");
+    if (!tableEl) return;
+    var data = currentComposition();
+
+    if (tableEl._dt) {
+      var dt = tableEl._dt;
+      dt.clear();
+      data.forEach(function (r) {
+        var roleHtml = r.role === "leader"
+          ? '<span class="badge bg-primary"><i class="bi bi-star-fill me-1"></i>Leader</span>'
+          : '<span class="badge bg-secondary"><i class="bi bi-person-fill me-1"></i>Member</span>';
+        var removeHtml = '<button class="btn btn-sm btn-outline-danger btn-remove-tech" data-id="' + r.employee_id + '" data-name="' + escText(r.name) + '" title="Remove from today"><i class="bi bi-x-lg"></i></button>';
+        dt.row.add(["", escText(r.name), roleHtml, removeHtml]);
+      });
+      dt.draw();
+      return;
+    }
+
+    var tbody = $("#todayCompositionTable tbody").empty();
+    if (!data.length) {
+      tbody.html('<tr><td colspan="4" class="text-center text-muted-c py-4">No composition recorded yet today. Use the Select buttons above to build your team.</td></tr>');
+      return;
+    }
+    data.forEach(function (r) {
+      var badge = r.role === "leader" ? "bg-primary" : "bg-secondary";
+      var icon = r.role === "leader" ? "bi-star-fill" : "bi-person-fill";
+      var label = r.role === "leader" ? "Leader" : "Member";
+      $("<tr>")
+        .append($("<td></td>"))
+        .append($("<td>").addClass("fw-semibold").text(r.name))
+        .append($("<td>").append('<span class="badge ' + badge + '"><i class="bi ' + icon + ' me-1"></i>' + label + "</span>"))
+        .append($("<td>").addClass("text-end").append(
+          $("<button>").addClass("btn btn-sm btn-outline-danger btn-remove-tech")
+            .attr("data-id", r.employee_id).attr("data-name", r.name).attr("title", "Remove from today")
+            .html('<i class="bi bi-x-lg"></i>')
+        ))
+        .appendTo(tbody);
     });
   }
 
@@ -163,14 +213,31 @@
     })
       .done(function (res) {
         if (res && res.success) {
-          Swal.fire({ icon: "success", title: res.message || "Composition updated.", timer: 1600, showConfirmButton: false });
-          setTimeout(function () { window.location.reload(); }, 1000);
+          // Refresh the in-memory composition from the server so the table can
+          // update in place (no page reload) and so later leader/member picks
+          // always build on the full, current team instead of clearing it.
+          window.NX_TODAY_COMPOSITION = (res.composition || []).map(function (r) {
+            return {
+              id: parseInt(r.id, 10) || 0,
+              employee_id: parseInt(r.employee_id, 10) || 0,
+              name: r.name || "",
+              role: r.team_role || "member"
+            };
+          });
+          renderCompositionTable();
+          if (typeof Swal !== "undefined") {
+            Swal.fire({ icon: "success", title: res.message || "Today's composition updated.", timer: 1200, showConfirmButton: false });
+          }
         } else {
-          Swal.fire({ icon: "error", title: (res && res.message) || "Failed to update composition." });
+          if (typeof Swal !== "undefined") {
+            Swal.fire({ icon: "error", title: (res && res.message) || "Failed to update composition." });
+          }
         }
       })
       .fail(function () {
-        Swal.fire({ icon: "error", title: "Failed to update composition." });
+        if (typeof Swal !== "undefined") {
+          Swal.fire({ icon: "error", title: "Failed to update composition." });
+        }
       });
   }
 
@@ -440,6 +507,12 @@
       table.clear();
       list.forEach(function (s) {
         var fee = Number(s.plan_fee || 0);
+        var duration = Number(s.plan_duration_days || 0);
+        var prepaid = !!s.prepaid;
+        var planCell = CRUD.escHtml(s.plan_name || "No plan");
+        if (prepaid) {
+          planCell += ' <span class="badge bg-info text-dark">Prepaid &middot; ' + duration + ' day(s)</span>';
+        }
         var btn = $("<button>")
           .addClass("btn btn-sm btn-primary btn-pick-subscriber")
           .attr("data-id", s.id)
@@ -447,13 +520,19 @@
           .attr("data-account", s.account_id || "")
           .attr("data-plan", (s.plan_name || "No plan") + " - PHP " + fee.toFixed(2))
           .attr("data-fee", fee.toFixed(2))
+          .attr("data-category", prepaid ? "Prepaid" : "")
+          .attr("data-duration", duration)
+          .attr("data-expiration", s.expiration_date || "")
           .html('<i class="bi bi-check-lg me-1"></i>Select');
         table.row.add([
           "",
           '<div class="fw-semibold small">' + CRUD.escHtml(s.name) +
             ' <span class="text-muted-c small">' + CRUD.escHtml(s.account_id || "") + "</span></div>",
-          CRUD.escHtml(s.plan_name || "No plan"),
+          planCell,
           "PHP " + fee.toFixed(2),
+          s.expiration_date
+            ? '<span class="small text-muted-c text-nowrap">' + CRUD.escHtml(s.expiration_date) + "</span>"
+            : '<span class="text-muted-c">—</span>',
           btn.prop("outerHTML")
         ]);
       });
@@ -478,6 +557,38 @@
       timer = setTimeout(function () { load(term); }, 300);
     });
 
+    function addDays(dateStr, days) {
+      var base = String(dateStr || "").replace(/^(\d{4}-\d{2}-\d{2}).*$/, "$1");
+      var d = new Date(base + "T00:00:00");
+      d.setDate(d.getDate() + days);
+      var m = String(d.getMonth() + 1).padStart(2, "0");
+      var day = String(d.getDate()).padStart(2, "0");
+      return d.getFullYear() + "-" + m + "-" + day;
+    }
+
+    function todayStr() {
+      var d = new Date();
+      var m = String(d.getMonth() + 1).padStart(2, "0");
+      var day = String(d.getDate()).padStart(2, "0");
+      return d.getFullYear() + "-" + m + "-" + day;
+    }
+
+    function updatePrepaidHint() {
+      var hint = document.getElementById("paymentPrepaidHint");
+      if (!hint) return;
+      if (!selected || selected.category !== "Prepaid" || selected.duration < 1) {
+        hint.classList.add("d-none");
+        hint.innerHTML = "";
+        return;
+      }
+      var base = selected.expiration && selected.expiration >= todayStr() ? selected.expiration : todayStr();
+      var to = addDays(base, selected.duration);
+      hint.className = "mb-3 mt-2 alert alert-info py-2";
+      hint.innerHTML = '<i class="bi bi-calendar-plus me-1"></i>Prepaid ' + selected.duration +
+        ' day(s): this payment will move the account expiration to <strong>' + CRUD.escHtml(to) +
+        "</strong>.";
+    }
+
     $(document).off("click", ".btn-pick-subscriber").on("click", ".btn-pick-subscriber", function () {
       var btn = $(this);
       selected = {
@@ -485,12 +596,16 @@
         name: btn.data("name"),
         account_id: btn.data("account"),
         plan_name: btn.data("plan"),
-        plan_fee: Number(btn.data("fee") || 0)
+        plan_fee: Number(btn.data("fee") || 0),
+        category: btn.data("category") || "",
+        duration: Number(btn.data("duration") || 0),
+        expiration: btn.data("expiration") || ""
       };
       subscriberId.value = selected.id;
       display.value = selected.name + " (" + selected.account_id + ")";
       planBox.value = selected.plan_name;
       amount.value = selected.plan_fee.toFixed(2);
+      updatePrepaidHint();
       $("#subscriberPickerModal").modal("hide");
       CRUD.toast("success", "Subscriber selected.");
     });
@@ -509,6 +624,11 @@
       document.getElementById("paymentSubscriberDisplay").value = "";
       document.getElementById("paymentSignatureData").value = "";
       document.getElementById("paymentPlan").value = "";
+      var hint = document.getElementById("paymentPrepaidHint");
+      if (hint) {
+        hint.classList.add("d-none");
+        hint.innerHTML = "";
+      }
       window.__paymentProofs = [];
       renderProofPreviews();
       var canvas = document.getElementById("signatureCanvas");

@@ -15,7 +15,7 @@ auth_require_permission('subscribers.view');
 $id = (int) ($_GET['id'] ?? 0);
 
 $s = db_fetch_one(
-    'SELECT s.*, b.name AS branch_name, p.name AS plan_name, n.name AS node_name, n.type AS node_type, z.zone_code AS zone_name
+    'SELECT s.*, b.name AS branch_name, p.name AS plan_name, p.category AS plan_category, n.name AS node_name, n.type AS node_type, z.zone_code AS zone_name
      FROM subscribers s
      LEFT JOIN branches b ON b.id = s.branch_id AND b.deleted_at IS NULL
      LEFT JOIN internet_plans p ON p.id = s.plan_id
@@ -298,6 +298,20 @@ $row = function (string $label, string $value): string {
                     <div class="profile-stat mb-3">
                         <div class="d-flex align-items-center justify-content-between gap-2">
                             <div>
+                                <div class="text-muted-c small text-uppercase">Plan Type</div>
+                                <div>
+                                    <?php if ($s['plan_category'] !== null && $s['plan_category'] !== ''): ?>
+                                        <span class="badge bg-<?= $s['plan_category'] === 'Prepaid' ? 'info' : 'primary' ?>"><?= htmlspecialchars($s['plan_category']) ?></span>
+                                    <?php else: ?>
+                                        <span class="fw-semibold">—</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="profile-stat mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
                                 <div class="text-muted-c small text-uppercase">Zone</div>
                                 <div class="fw-semibold"><?= htmlspecialchars($s['zone_name'] ?? '—') ?></div>
                             </div>
@@ -310,7 +324,7 @@ $row = function (string $label, string $value): string {
                         <div class="d-flex align-items-center justify-content-between gap-2">
                             <div>
                                 <div class="text-muted-c small text-uppercase">Expiration</div>
-                                <div class="fw-semibold"><?= $s['expiration_date'] !== null && $s['expiration_date'] !== '' ? $h(date('d/m/Y', strtotime((string) $s['expiration_date']))) : 'N/A' ?></div>
+                                <div class="fw-semibold"><?= $s['expiration_date'] !== null && $s['expiration_date'] !== '' ? $h(date('d/m/Y H:i', strtotime((string) $s['expiration_date']))) : 'N/A' ?></div>
                             </div>
                             <?php if ($canManage): ?>
                                 <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="expiration"><i class="bi bi-pencil"></i></button>
@@ -706,6 +720,9 @@ $row = function (string $label, string $value): string {
                                 <div class="col-md-6 d-flex align-items-end">
                                     <?php if ($s['plan_id'] !== null): ?>
                                         <span class="badge text-bg-primary mb-3"><i class="bi bi-wifi me-1"></i><?= htmlspecialchars((string) $s['plan_name']) ?></span>
+                                        <?php if ($s['plan_category'] !== null && $s['plan_category'] !== ''): ?>
+                                            <span class="badge <?= $s['plan_category'] === 'Prepaid' ? 'text-bg-info' : 'text-bg-primary' ?> mb-3 ms-2"><?= htmlspecialchars($s['plan_category']) ?></span>
+                                        <?php endif; ?>
                                     <?php else: ?>
                                         <span class="badge text-bg-secondary mb-3">No plan assigned</span>
                                     <?php endif; ?>
@@ -1002,8 +1019,8 @@ $row = function (string $label, string $value): string {
             <div class="modal-body">
                 <div class="qe-group" data-qe="expiration">
                     <div class="mb-2">
-                        <label for="qe_expiration_date" class="form-label">Expiration Date</label>
-                        <input type="date" class="form-control" id="qe_expiration_date" name="expiration_date">
+                        <label for="qe_expiration_date" class="form-label">Expiration Date &amp; Time</label>
+                        <input type="datetime-local" step="60" class="form-control" id="qe_expiration_date" name="expiration_date">
                     </div>
                     <div class="form-text">A Network Access Point (NAP) and Port Number must be set first under the Network / Radius tab. Leave the expiration date empty to clear (reverts status to pending).</div>
                 </div>
@@ -1201,7 +1218,19 @@ $row = function (string $label, string $value): string {
             };
             $("#quickEditTitle").text(titles[field] || "Quick Edit");
             if (field === "expiration") {
-                $("#qe_expiration_date").val(subData.expiration || "");
+                var exp = subData.expiration || "";
+                if (exp) {
+                    var m = exp.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+                    if (m) {
+                        exp = m[1] + "T" + m[2];
+                    } else {
+                        var d = exp.match(/^(\d{4}-\d{2}-\d{2})/);
+                        if (d) {
+                            exp = d[1] + "T00:00";
+                        }
+                    }
+                }
+                $("#qe_expiration_date").val(exp);
             }
             if (field === "plan") {
                 $("#qe_plan_id").val(subData.plan_id ? String(subData.plan_id) : "");

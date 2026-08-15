@@ -47,7 +47,7 @@ function sms_gateway_send(array $config, string $to, string $message): array
             'header' => implode("\r\n", $headers),
             'content' => $payload,
             'ignore_errors' => true,
-            'timeout' => 15,
+            'timeout' => 3,
         ],
     ];
 
@@ -60,7 +60,18 @@ function sms_gateway_send(array $config, string $to, string $message): array
 
     $context = stream_context_create($options);
 
-    $response = @file_get_contents($url, false, $context);
+    // Cap the socket timeout as well: on Windows a connection to an
+    // unreachable host can otherwise block far longer than the stream
+    // timeout, stalling (and appearing to fail) payment saves while SMS
+    // receipts are attempted. SMS must never hold up the payment response.
+    $prevSocketTimeout = ini_get('default_socket_timeout');
+    ini_set('default_socket_timeout', '3');
+
+    try {
+        $response = @file_get_contents($url, false, $context);
+    } finally {
+        ini_set('default_socket_timeout', $prevSocketTimeout !== false ? $prevSocketTimeout : '60');
+    }
 
     if ($response === false) {
         $error = error_get_last()['message'] ?? 'Unable to reach the SMS gateway.';

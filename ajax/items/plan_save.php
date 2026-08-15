@@ -32,6 +32,28 @@ if ($monthlyFee === '' || !is_numeric($monthlyFee) || (float) $monthlyFee < 0) {
     json_response(false, 'Monthly fee must be a valid amount greater than or equal to zero.');
 }
 
+$category = (string) ($input['category'] ?? '');
+if ($category === '') {
+    $category = 'Postpaid';
+}
+if (!in_array($category, ['Postpaid', 'Prepaid'], true)) {
+    json_response(false, 'Category must be either Postpaid or Prepaid.');
+}
+
+$durationDaysRaw = (string) ($input['duration_days'] ?? '');
+$durationDays = null;
+if ($category === 'Prepaid') {
+    if ($durationDaysRaw === '' || !ctype_digit($durationDaysRaw) || (int) $durationDaysRaw < 1) {
+        json_response(false, 'Duration (days) is required for prepaid plans and must be at least 1.');
+    }
+    $durationDays = (int) $durationDaysRaw;
+    if ($durationDays > 3650) {
+        json_response(false, 'Duration (days) must not exceed 3650.');
+    }
+} elseif ($durationDaysRaw !== '' && (!ctype_digit($durationDaysRaw) || (int) $durationDaysRaw < 1 || (int) $durationDaysRaw > 3650)) {
+    json_response(false, 'Duration (days) must be a whole number between 1 and 3650.');
+}
+
 $description = (string) ($input['description'] ?? '');
 if (mb_strlen($description) > 255) {
     json_response(false, 'Description must not exceed 255 characters.');
@@ -121,6 +143,8 @@ if ($dupe !== null) {
 
 $data = [
     'name' => $name,
+    'category' => $category,
+    'duration_days' => $durationDays,
     'monthly_fee' => round((float) $monthlyFee, 2),
     'description' => $description,
     'is_active' => $isActive,

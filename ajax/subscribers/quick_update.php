@@ -39,13 +39,21 @@ switch ($field) {
         $before['status'] = $subscriber['status'];
         $value = $input['expiration_date'] ?? '';
         if ($value !== '') {
-            $date = DateTime::createFromFormat('Y-m-d', $value);
-            if ($date === false || $date->format('Y-m-d') !== $value) {
+            $value = str_replace('T', ' ', $value);
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+                $value .= ' 00:00:00';
+            }
+            $date = DateTime::createFromFormat('Y-m-d H:i:s', $value);
+            if ($date === false) {
+                $date = DateTime::createFromFormat('Y-m-d H:i', $value);
+            }
+            if ($date === false || $date->format('Y-m-d H:i:s') === '') {
                 json_response(false, 'Invalid expiration date.');
             }
             if ($subscriber['node_id'] === null) {
                 json_response(false, 'Set the Network Access Point (NAP) in the Network / Radius tab first.');
             }
+            $value = $date->format('Y-m-d H:i:s');
         }
         $after['expiration_date'] = $value === '' ? null : $value;
         $after['status'] = $value === '' ? 'pending' : 'active';

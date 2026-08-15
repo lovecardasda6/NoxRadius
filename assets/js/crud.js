@@ -1824,6 +1824,282 @@
     CRUD.initProofViewer();
   };
 
+  CRUD.initOfficePayment = function () {
+    var subscriberId = document.getElementById("officeSubscriberId");
+    var display = document.getElementById("officeSubscriberDisplay");
+    var planBox = document.getElementById("officePlan");
+    var amount = document.getElementById("officeAmount");
+    var modeSel = document.getElementById("officePaymentMode");
+    var ref = document.getElementById("officePaymentReference");
+    var provider = document.getElementById("officeProvider");
+    var cardHolder = document.getElementById("officeCardHolder");
+    var recordBtn = document.getElementById("recordOfficePaymentBtn");
+    var searchBtn = document.getElementById("btnOfficeSubscriberSearch");
+    var pickerSearch = document.getElementById("officeSubscriberPickerSearch");
+    var pickerTable = document.getElementById("officeSubscriberPickerTable");
+    var form = document.getElementById("officePaymentForm");
+    if (!subscriberId || !recordBtn || !pickerTable || !pickerSearch || !searchBtn || !form) return;
+
+    var selected = null;
+    var timer = null;
+    var dt = null;
+
+    function ensureTable() {
+      if (dt) return dt;
+      if (typeof $.fn.DataTable === "undefined") return null;
+      dt = $(pickerTable).DataTable({
+        pageLength: 10,
+        lengthChange: false,
+        searching: false,
+        info: false,
+        order: [],
+        columnDefs: [
+          { targets: 0, orderable: false },
+          { targets: -1, orderable: false }
+        ],
+        drawCallback: function () {
+          var api = this.api();
+          api.column(0, { order: "index" })
+            .nodes()
+            .each(function (cell, i) {
+              cell.innerHTML = api.page.info().start + i + 1;
+            });
+        },
+        language: {
+          emptyTable: "No subscribers found."
+        }
+      });
+      return dt;
+    }
+
+    function render(list) {
+      var table = ensureTable();
+      if (!table) return;
+      table.clear();
+      list.forEach(function (s) {
+        var fee = Number(s.plan_fee || 0);
+        var duration = Number(s.plan_duration_days || 0);
+        var prepaid = !!s.prepaid;
+        var planCell = CRUD.escHtml(s.plan_name || "No plan");
+        if (prepaid) {
+          planCell += ' <span class="badge bg-info text-dark">Prepaid &middot; ' + duration + ' day(s)</span>';
+        }
+        var btn = $("<button>")
+          .addClass("btn btn-sm btn-primary btn-pick-office-subscriber")
+          .attr("data-id", s.id)
+          .attr("data-name", s.name || "")
+          .attr("data-account", s.account_id || "")
+          .attr("data-plan", (s.plan_name || "No plan") + " - PHP " + fee.toFixed(2))
+          .attr("data-fee", fee.toFixed(2))
+          .attr("data-category", prepaid ? "Prepaid" : "")
+          .attr("data-duration", duration)
+          .attr("data-expiration", s.expiration_date || "")
+          .html('<i class="bi bi-check-lg me-1"></i>Select');
+        table.row.add([
+          "",
+          '<div class="fw-semibold small">' + CRUD.escHtml(s.name) +
+            ' <span class="text-muted-c small">' + CRUD.escHtml(s.account_id || "") + "</span></div>",
+          planCell,
+          "PHP " + fee.toFixed(2),
+          s.expiration_date
+            ? '<span class="small text-muted-c text-nowrap">' + CRUD.escHtml(s.expiration_date) + "</span>"
+            : '<span class="text-muted-c">—</span>',
+          btn.prop("outerHTML")
+        ]);
+      });
+      table.draw();
+    }
+
+    function officeAddDays(dateStr, days) {
+      var base = String(dateStr || "").replace(/^(\d{4}-\d{2}-\d{2}).*$/, "$1");
+      var d = new Date(base + "T00:00:00");
+      d.setDate(d.getDate() + days);
+      var m = String(d.getMonth() + 1).padStart(2, "0");
+      var day = String(d.getDate()).padStart(2, "0");
+      return d.getFullYear() + "-" + m + "-" + day;
+    }
+
+    function officeTodayStr() {
+      var d = new Date();
+      var m = String(d.getMonth() + 1).padStart(2, "0");
+      var day = String(d.getDate()).padStart(2, "0");
+      return d.getFullYear() + "-" + m + "-" + day;
+    }
+
+    function updateOfficePrepaidHint() {
+      var hint = document.getElementById("officePrepaidHint");
+      if (!hint) return;
+      if (!selected || selected.category !== "Prepaid" || selected.duration < 1) {
+        hint.classList.add("d-none");
+        hint.innerHTML = "";
+        return;
+      }
+      var base = selected.expiration && selected.expiration >= officeTodayStr() ? selected.expiration : officeTodayStr();
+      var to = officeAddDays(base, selected.duration);
+      hint.className = "mb-3 alert alert-info py-2";
+      hint.innerHTML = '<i class="bi bi-calendar-plus me-1"></i>Prepaid ' + selected.duration +
+        ' day(s): this payment will move the account expiration to <strong>' + CRUD.escHtml(to) +
+        "</strong>.";
+    }
+
+    function load(term) {
+      $.getJSON(window.NX_OFFICE_SEARCH_URL, { term: term || "", limit: 200, csrf_token: window.NX_CSRF || "" })
+        .done(function (res) { render((res && res.subscribers) || []); })
+        .fail(function () { render([]); });
+    }
+
+    function applyMode() {
+      var mode = modeSel ? modeSel.value : "cash";
+      $(".office-mode-fields").toggleClass("d-none", mode !== "ecash" && mode !== "card");
+      $(".office-card-holder").toggleClass("d-none", mode !== "card");
+      var refNeeded = mode === "ecash" || mode === "card";
+      document.getElementById("officeRefRequired").style.display = refNeeded ? "inline" : "none";
+      if (ref) ref.required = refNeeded;
+      if (cardHolder) cardHolder.required = mode === "card";
+    }
+
+    recordBtn.addEventListener("click", function () {
+      form.reset();
+      subscriberId.value = "";
+      display.value = "";
+      planBox.value = "";
+      selected = null;
+      var hint = document.getElementById("officePrepaidHint");
+      if (hint) {
+        hint.classList.add("d-none");
+        hint.innerHTML = "";
+      }
+      applyMode();
+      $("#officePaymentModal").modal("show");
+    });
+
+    if (modeSel) modeSel.addEventListener("change", applyMode);
+
+    searchBtn.addEventListener("click", function () {
+      $("#officeSubscriberPickerModal").modal("show");
+      pickerSearch.value = "";
+      load("");
+    });
+
+    pickerSearch.addEventListener("input", function () {
+      var term = pickerSearch.value.trim();
+      clearTimeout(timer);
+      timer = setTimeout(function () { load(term); }, 300);
+    });
+
+    $(document).off("click", ".btn-pick-office-subscriber").on("click", ".btn-pick-office-subscriber", function () {
+      var btn = $(this);
+      selected = {
+        id: btn.data("id"),
+        name: btn.data("name"),
+        account_id: btn.data("account"),
+        plan_name: btn.data("plan"),
+        plan_fee: Number(btn.data("fee") || 0),
+        category: btn.data("category") || "",
+        duration: Number(btn.data("duration") || 0),
+        expiration: btn.data("expiration") || ""
+      };
+      subscriberId.value = selected.id;
+      display.value = selected.name + " (" + selected.account_id + ")";
+      planBox.value = selected.plan_name;
+      amount.value = selected.plan_fee.toFixed(2);
+      updateOfficePrepaidHint();
+      $("#officeSubscriberPickerModal").modal("hide");
+      CRUD.toast("success", "Subscriber selected.");
+    });
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var btn = document.getElementById("officePaymentSaveBtn");
+      var idVal = subscriberId.value;
+      var amountVal = amount.value.trim();
+      var modeVal = modeSel ? modeSel.value : "cash";
+
+      if (!selected || !idVal) {
+        CRUD.toast("error", "Please search and select a subscriber.");
+        return;
+      }
+      if (amountVal === "" || isNaN(parseFloat(amountVal)) || parseFloat(amountVal) <= 0) {
+        CRUD.toast("error", "Enter a valid amount.");
+        return;
+      }
+      if ((modeVal === "ecash" || modeVal === "card") && !ref.value.trim()) {
+        CRUD.toast("error", "Payment reference is required for this mode.");
+        return;
+      }
+      if (modeVal === "card" && !cardHolder.value.trim()) {
+        CRUD.toast("error", "Please enter the cardholder name.");
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+
+      var data = {
+        csrf_token: window.NX_CSRF || "",
+        subscriber_id: idVal,
+        amount: amountVal,
+        payment_mode: modeVal,
+        payment_reference: ref ? ref.value.trim() : "",
+        provider_name: provider ? provider.value.trim() : "",
+        card_holder: cardHolder ? cardHolder.value.trim() : "",
+        notes: document.getElementById("officeNotes") ? document.getElementById("officeNotes").value : ""
+      };
+
+      $.ajax({
+        url: window.NX_OFFICE_PAYMENT_SAVE_URL,
+        method: "POST",
+        data: data,
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Office payment recorded!");
+            setTimeout(function () { window.location.reload(); }, 900);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to record payment.");
+            if (btn) btn.disabled = false;
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to record payment.");
+          if (btn) btn.disabled = false;
+        });
+    });
+  };
+
+  CRUD.initFinanceTeamView = function () {
+    var modal = document.getElementById("teamModal");
+    var composition = document.getElementById("teamComposition");
+    if (!modal || !composition) return;
+
+    $(document).off("click", ".btn-view-team").on("click", ".btn-view-team", function () {
+      var btn = $(this);
+      var team = btn.data("team") || { leader_id: null, leader_name: null, members: [] };
+      $("#teamCollector").text(btn.data("collector") || "—");
+
+      var html = "";
+      if (team.leader_id) {
+        html += '<div class="d-flex align-items-center gap-2 mb-2">' +
+          '<i class="bi bi-star-fill text-warning"></i>' +
+          '<span class="fw-semibold">' + CRUD.escHtml(team.leader_name || "—") + '</span>' +
+          '<span class="badge bg-warning text-dark">Leader</span></div>';
+      }
+      if (team.members && team.members.length) {
+        html += '<div class="ps-4">';
+        team.members.forEach(function (m) {
+          html += '<div class="d-flex align-items-center gap-2 mb-1">' +
+            '<i class="bi bi-person-fill text-muted-c"></i>' +
+            CRUD.escHtml(m.name || "—") + '</div>';
+        });
+        html += '</div>';
+      }
+      composition.innerHTML = html ||
+        '<span class="text-muted-c">No team composition recorded for this payment.</span>';
+
+      $("#teamModal").modal("show");
+    });
+  };
+
   global.initCrud = function (module) {
     $(function () {
       if (typeof CRUD["init" + module[0].toUpperCase() + module.slice(1)] === "function") {

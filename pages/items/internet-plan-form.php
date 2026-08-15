@@ -16,6 +16,8 @@ $id = (int) ($_GET['id'] ?? 0);
 
 $formPlan = [
     'name' => '',
+    'category' => 'Postpaid',
+    'duration_days' => '',
     'monthly_fee' => '',
     'description' => '',
     'is_active' => 1,
@@ -78,6 +80,19 @@ $activePage = 'items-services';
                         <div class="col-md-6">
                             <label for="monthly_fee" class="form-label">Price (PHP) <span class="text-danger">*</span></label>
                             <input type="number" class="form-control" id="monthly_fee" name="monthly_fee" min="0" step="0.01" value="<?= htmlspecialchars((string) $formPlan['monthly_fee']) ?>" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
+                            <select class="form-select" id="category" name="category">
+                                <option value="Postpaid" <?= ($formPlan['category'] ?? 'Postpaid') === 'Postpaid' ? 'selected' : '' ?>>Postpaid</option>
+                                <option value="Prepaid" <?= ($formPlan['category'] ?? 'Postpaid') === 'Prepaid' ? 'selected' : '' ?>>Prepaid</option>
+                            </select>
+                            <div class="form-text">Postpaid = recurring monthly billing; Prepaid = upfront / load-based.</div>
+                        </div>
+                        <div class="col-md-6" id="durationDaysField">
+                            <label for="duration_days" class="form-label">Duration (Days)</label>
+                            <input type="number" class="form-control" id="duration_days" name="duration_days" min="1" step="1" value="<?= (int) ($formPlan['duration_days'] ?? 0) > 0 ? (int) $formPlan['duration_days'] : '' ?>">
+                            <div class="form-text">For Prepaid plans: how many service days one payment of this plan's price buys (e.g. 3 for a 3-day load).</div>
                         </div>
                         <div class="col-md-6">
                             <label for="is_active" class="form-label">is Active</label>
@@ -216,6 +231,20 @@ $activePage = 'items-services';
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     initCrud('planForm');
+
+    (function () {
+        var cat = document.getElementById('category');
+        var durWrap = document.getElementById('durationDaysField');
+        var dur = document.getElementById('duration_days');
+        if (!cat || !durWrap || !dur) return;
+        function sync() {
+            var prepaid = cat.value === 'Prepaid';
+            durWrap.classList.toggle('d-none', !prepaid);
+            if (!prepaid) dur.value = '';
+        }
+        cat.addEventListener('change', sync);
+        sync();
+    })();
 </script>
 </body>
 </html>

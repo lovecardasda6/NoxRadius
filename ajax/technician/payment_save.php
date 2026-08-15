@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/validation.php';
 require_once __DIR__ . '/../../helpers/technician.php';
+require_once __DIR__ . '/../../helpers/teams.php';
 require_once __DIR__ . '/../../helpers/audit.php';
 require_once __DIR__ . '/../../helpers/payments.php';
 
@@ -33,7 +34,9 @@ if ($subscriberId <= 0) {
 $subscriber = db_fetch_one(
     'SELECT s.id, s.first_name, s.plan_id, s.branch_id, s.phone,
             s.mobile_number, s.secondary_mobile_number,
-            p.name AS plan_name, p.monthly_fee AS plan_fee
+            s.expiration_date, s.status,
+            p.name AS plan_name, p.monthly_fee AS plan_fee,
+            p.category AS plan_category, p.duration_days AS plan_duration_days
      FROM subscribers s
      LEFT JOIN internet_plans p ON p.id = s.plan_id AND p.deleted_at IS NULL
      WHERE s.id = :id AND s.deleted_at IS NULL',
@@ -83,6 +86,19 @@ foreach ($proofs as $proof) {
 
 $now = date('Y-m-d H:i:s');
 
+// Tag the payment with the day's team composition (leader + members) recorded
+// by this field leader, so the record keeps a snapshot of who collected it.
+$teamLeaderId = null;
+$teamMemberIds = [];
+foreach (technicians_for_date((int) $techUserId, date('Y-m-d')) as $row) {
+    if ($row['team_role'] === 'leader') {
+        $teamLeaderId = (int) $row['employee_id'];
+    } else {
+        $teamMemberIds[] = (int) $row['employee_id'];
+    }
+}
+$teamMemberIds = array_values(array_unique($teamMemberIds));
+
 try {
     $paymentId = db_insert('technician_payments', [
         'subscriber_id' => $subscriberId,
@@ -92,6 +108,8 @@ try {
         'collected_by' => $techUserId,
         'branch_id' => $subscriber['branch_id'] !== null ? (int) $subscriber['branch_id'] : null,
         'signature_data' => $signature,
+        'team_leader_id' => $teamLeaderId,
+        'team_member_ids' => $teamMemberIds !== [] ? json_encode($teamMemberIds) : null,
         'notes' => $notes !== '' ? $notes : null,
         'status' => 'collected',
         'created_by' => $techUserId,
@@ -104,6 +122,10 @@ try {
             'created_by' => $techUserId,
         ]);
     }
+
+    // Prepaid plans: this payment buys a fixed number of service days, so
+    // move the subscriber's expiration forward (and reactivate if expired).
+    $extension = prepaid_apply_extension($subscriber, $techUserId);
 
     $accountId = subscriber_account_id($subscriberId);
     $message = payment_receipt_message(
@@ -119,19 +141,28 @@ try {
         'payments',
         'add',
         'Collected payment of PHP ' . number_format($amount, 2)
-            . ' from ' . $accountId . ' (subscriber #' . $subscriberId . ')',
+            . ' from ' . $accountId . ' (subscriber #' . $subscriberId . ')'
+            . ($extension !== null
+                ? '; prepaid +' . $extension['days'] . ' day(s), expires ' . $extension['to']
+                : ''),
         null,
         audit_encode([
             'payment_id' => $paymentId,
             'subscriber_id' => $subscriberId,
             'amount' => $amount,
             'collected_by' => $techUserId,
+            'team_leader_id' => $teamLeaderId,
+            'team_member_ids' => $teamMemberIds,
+            'prepaid_extension' => $extension,
             'sms_sent' => $sms['sent'],
             'sms_failed' => $sms['failed'],
         ])
     );
 
     $message = 'Payment recorded. ';
+    if ($extension !== null) {
+        $message .= 'Prepaid: +' . $extension['days'] . ' day(s), expires ' . $extension['to'] . '. ';
+    }
     if ($sms['skipped']) {
         $message .= 'No registered contact number for SMS.';
     } elseif ($sms['failed'] > 0) {
@@ -142,6 +173,7 @@ try {
 
     json_response(true, $message, [
         'payment_id' => $paymentId,
+        'prepaid_extension' => $extension,
         'sms' => $sms,
     ]);
 } catch (Throwable $e) {

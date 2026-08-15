@@ -215,6 +215,20 @@ function freeradius_sync_subscriber(array $subscriber): array
         ];
     }
 
+    // The billing-managed expiration date is authoritative: when the
+    // subscriber has one, push it as a FreeRADIUS Expiration check item so
+    // the NAS rejects expired accounts. Inserted last so it wins over any
+    // plan/subscriber Expiration attribute.
+    $expiration = trim((string) ($subscriber['expiration_date'] ?? ''));
+    if ($expiration !== '') {
+        $checkRows['Expiration'] = [
+            'username' => $username,
+            'attribute' => 'Expiration',
+            'op' => ':=',
+            'value' => $expiration,
+        ];
+    }
+
     foreach ($checkRows as $row) {
         db_insert('radcheck', audit_add_columns($row));
     }

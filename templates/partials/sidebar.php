@@ -65,7 +65,6 @@ $sidebarNav = [
     ['section' => 'Finance & Transactions', 'icon' => 'bi bi-cash-stack', 'items' => [
         ['page' => 'finance', 'label' => 'Finance & Transactions', 'href' => BASE_URL . '/pages/finance/index.php', 'icon' => 'bi bi-cash-stack'],
         ['page' => 'finance-payments', 'label' => 'Technician Payments', 'href' => BASE_URL . '/pages/finance/technician-payments.php', 'icon' => 'bi bi-wallet2', 'permission' => 'payments.reconcile'],
-        ['page' => 'finance-proofs', 'label' => 'Payment Proofs', 'href' => BASE_URL . '/pages/finance/payment-proofs.php', 'icon' => 'bi bi-pen', 'permission' => 'payments.reconcile'],
     ]],
     ['page' => 'inventory', 'label' => 'Inventory', 'href' => BASE_URL . '/pages/inventory/index.php', 'icon' => 'bi bi-box-seam', 'permission' => null],
     ['section' => 'Ticket', 'icon' => 'bi bi-life-preserver', 'items' => [

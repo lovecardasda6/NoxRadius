@@ -14,9 +14,20 @@ tech_require();
 tech_require_permission('payments.collect');
 
 $techUserId = tech_user_id();
-$payments = technician_payment_list((int) $techUserId);
-$summary = technician_payment_summary((int) $techUserId);
-$today = technician_payment_summary((int) $techUserId, date('Y-m-d'), date('Y-m-d'));
+
+// Date range filter; defaults to today so the field leader sees the current
+// day's collections first. Invalid input falls back to today.
+$todayStr = date('Y-m-d');
+$dateFrom = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET['date_from'] ?? '')) ? (string) $_GET['date_from'] : $todayStr;
+$dateTo = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET['date_to'] ?? '')) ? (string) $_GET['date_to'] : $todayStr;
+if ($dateFrom > $dateTo) {
+    $dateFrom = $todayStr;
+    $dateTo = $todayStr;
+}
+
+$payments = technician_payment_list((int) $techUserId, $dateFrom, $dateTo);
+$summary = technician_payment_summary((int) $techUserId, $dateFrom, $dateTo);
+$today = technician_payment_summary((int) $techUserId, $todayStr, $todayStr);
 
 $pageTitle = 'Payment Received';
 $activePage = 'tech-billing';
@@ -80,6 +91,25 @@ $activePage = 'tech-billing';
                 </button>
             </div>
             <div class="card-body p-4">
+                <form method="get" action="billing.php" class="row g-2 align-items-end mb-3" id="billingFilterForm" autocomplete="off">
+                    <div class="col-auto">
+                        <label class="form-label small text-muted-c mb-1" for="billingDateFrom">From</label>
+                        <input type="date" class="form-control form-control-sm" id="billingDateFrom" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>">
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label small text-muted-c mb-1" for="billingDateTo">To</label>
+                        <input type="date" class="form-control form-control-sm" id="billingDateTo" name="date_to" value="<?= htmlspecialchars($dateTo) ?>">
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1"></i>Apply</button>
+                    </div>
+                    <div class="col-auto">
+                        <a href="billing.php?date_from=<?= date('Y-m-d') ?>&amp;date_to=<?= date('Y-m-d') ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-today me-1"></i>Today</a>
+                    </div>
+                    <div class="col-auto ms-auto text-muted-c small align-self-center">
+                        <?= count($payments) ?> payment(s) shown for <?= htmlspecialchars($dateFrom) ?> to <?= htmlspecialchars($dateTo) ?>
+                    </div>
+                </form>
                 <div class="table-responsive">
                     <table id="techPaymentsTable" class="table table-hover align-middle mb-0 w-100">
                         <thead>
@@ -88,6 +118,7 @@ $activePage = 'tech-billing';
                                 <th>Subscriber Name / Account-ID</th>
                                 <th>Amount</th>
                                 <th>Date Time</th>
+                                <th>Team</th>
                                 <th>Proof (Signature)</th>
                                 <th>Status</th>
                             </tr>
@@ -102,6 +133,19 @@ $activePage = 'tech-billing';
                                     </td>
                                     <td data-order="<?= (float) $p['amount'] ?>" class="fw-semibold">PHP <?= number_format((float) $p['amount'], 2) ?></td>
                                     <td data-order="<?= htmlspecialchars($p['payment_date']) ?>"><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $p['payment_date']))) ?></td>
+                                    <td>
+                                        <?php $team = $p['team'] ?? ['leader_id' => null, 'leader_name' => null, 'members' => []]; ?>
+                                        <?php if ($team['leader_id'] !== null || $team['members'] !== []): ?>
+                                            <?php if ($team['leader_id'] !== null): ?>
+                                                <div class="small fw-semibold"><i class="bi bi-star-fill text-warning me-1"></i><?= htmlspecialchars((string) ($team['leader_name'] ?? '—')) ?></div>
+                                            <?php endif; ?>
+                                            <?php foreach ($team['members'] as $m): ?>
+                                                <div class="small text-muted-c ms-3"><i class="bi bi-person-fill me-1"></i><?= htmlspecialchars($m['name']) ?></div>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <span class="text-muted-c">—</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td>
                                         <?php if ($p['has_signature']): ?>
                                             <button type="button" class="btn btn-sm btn-outline-primary btn-view-proof"
@@ -166,6 +210,8 @@ $activePage = 'tech-billing';
                         </div>
                     </div>
 
+                    <div class="mb-3 mt-2 d-none" id="paymentPrepaidHint"></div>
+
                     <div class="mb-3 mt-3">
                         <label class="form-label" for="paymentNotes">Notes (optional)</label>
                         <input type="text" class="form-control" id="paymentNotes" name="notes" maxlength="255">
@@ -220,6 +266,7 @@ $activePage = 'tech-billing';
                                 <th>Subscriber Name / Account ID</th>
                                 <th>Plan</th>
                                 <th>Monthly Fee</th>
+                                <th>Expiration</th>
                                 <th style="width: 90px;">Action</th>
                             </tr>
                         </thead>
