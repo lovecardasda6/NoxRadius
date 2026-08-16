@@ -10,7 +10,9 @@ require_once __DIR__ . '/../../helpers/auth.php';
 require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/validation.php';
 
-auth_require_permission('tickets.view');
+// Branch ticket map (Locate Team) is used by the admin who creates tickets and
+// deploys teams; field leaders keep access too.
+auth_require_any_role(['admin', 'field_leader']);
 csrf_require();
 
 $input = trim_inputs($_POST);
@@ -66,8 +68,10 @@ foreach ($employees as $e) {
     ];
 }
 
-// Today's tickets OR overdue tickets, each with coordinates taken from the
-// subscriber and falling back to the subscriber's node.
+// Every ticket issued in the selected branch (not just today's / overdue), each
+// with coordinates taken from the subscriber and falling back to the node. The
+// map colors them by status: gray while still open, green once resolved/closed,
+// blue when the operator clicks the assigned personnel in the side panel.
 $ticketRows = db_fetch_all(
     'SELECT t.id, t.subject, t.status, t.priority, t.type, t.assigned_to, t.created_at, t.scheduled_at,
             CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
@@ -77,10 +81,6 @@ $ticketRows = db_fetch_all(
      LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
      LEFT JOIN nodes n ON n.id = s.node_id AND n.deleted_at IS NULL
      WHERE t.deleted_at IS NULL' . $branchWhere . '
-       AND (
-           DATE(t.created_at) = CURDATE()
-           OR (t.scheduled_at IS NOT NULL AND t.scheduled_at < NOW() AND t.status NOT IN ("resolved", "closed"))
-       )
      ORDER BY t.created_at DESC',
     $params
 );

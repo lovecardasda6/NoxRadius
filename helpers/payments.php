@@ -125,8 +125,9 @@ if (!function_exists('payment_subscriber_search')) {
                     CONCAT(s.first_name, " ", s.last_name) AS name,
                     s.plan_id, p.name AS plan_name, p.monthly_fee AS plan_fee,
                     p.category AS plan_category, p.duration_days AS plan_duration_days,
-                    s.expiration_date, s.status,
-                    s.phone, s.mobile_number, s.secondary_mobile_number
+                     s.expiration_date, s.status,
+                     s.phone, s.mobile_number, s.secondary_mobile_number,
+                     s.email, s.auth_type, s.mac_address
              FROM subscribers s
              LEFT JOIN internet_plans p ON p.id = s.plan_id AND p.deleted_at IS NULL
              WHERE s.deleted_at IS NULL
@@ -155,6 +156,9 @@ if (!function_exists('payment_subscriber_search')) {
             $rows[$i]['plan_duration_days'] = (int) ($row['plan_duration_days'] ?? 0);
             $rows[$i]['prepaid'] = ($row['plan_category'] ?? '') === 'Prepaid'
                 && $rows[$i]['plan_duration_days'] > 0;
+            $rows[$i]['email'] = (string) ($row['email'] ?? '');
+            $rows[$i]['auth_type'] = (string) ($row['auth_type'] ?? 'pppoe');
+            $rows[$i]['mac_address'] = (string) ($row['mac_address'] ?? '');
         }
 
         return $rows;
@@ -267,6 +271,206 @@ if (!function_exists('payment_send_receipts')) {
             'skipped' => count($phones) === 0,
             'failures' => $failures,
         ];
+    }
+}
+
+if (!function_exists('prepaid_plan_list')) {
+    /**
+     * Active prepaid internet plans (category 'Prepaid') that carry a fixed
+     * duration, for the Prepaid Payment modal's plan selector.
+     */
+    function prepaid_plan_list(): array
+    {
+        $rows = db_fetch_all(
+            'SELECT p.id, p.name, p.category, p.duration_days, p.speed,
+                    p.monthly_fee, p.description
+             FROM internet_plans p
+             WHERE p.deleted_at IS NULL
+               AND p.is_active = 1
+               AND p.category = "Prepaid"
+               AND p.duration_days IS NOT NULL
+               AND p.duration_days > 0
+             ORDER BY p.name'
+        );
+
+        foreach ($rows as $i => $row) {
+            $rows[$i]['price'] = (float) ($row['monthly_fee'] ?? 0);
+            $rows[$i]['duration_days'] = (int) ($row['duration_days'] ?? 0);
+        }
+
+        return $rows;
+    }
+}
+
+if (!function_exists('prepaid_normalize_expiration')) {
+    /**
+     * Normalize a user-supplied expiration value to a MySQL DATETIME string
+     * ('Y-m-d H:i:s'). Accepts 'Y-m-d', 'Y-m-d H:i', 'Y-m-d\TH:i' (the HTML
+     * datetime-local format) and full 'Y-m-d H:i:s'. A date-only value is
+     * interpreted as the end of that day (23:59:59). Returns null when the
+     * value is not a recognizable date.
+     */
+    function prepaid_normalize_expiration(string $raw): ?string
+    {
+        $raw = trim($raw);
+        if ($raw === '') {
+            return null;
+        }
+
+        $candidates = [
+            '/^\d{4}-\d{2}-\d{2}$/' => static fn (string $d): string => $d . ' 23:59:59',
+            '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/' => static fn (string $d): string => $d . ':00',
+            '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/' => static fn (string $d): string => $d,
+            '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/' => static fn (string $d): string => str_replace('T', ' ', $d) . ':00',
+        ];
+
+        foreach ($candidates as $pattern => $format) {
+            if (preg_match($pattern, $raw) === 1) {
+                $value = $format($raw);
+                $parsed = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $value);
+
+                if ($parsed !== false && $parsed->format('Y-m-d H:i:s') === $value) {
+                    return $value;
+                }
+            }
+        }
+
+        return null;
+    }
+}
+
+if (!function_exists('prepaid_apply_plan_extension')) {
+    /**
+     * Apply an explicitly chosen prepaid plan to a subscriber: switch the
+     * subscriber to the selected plan, store the new expiration date (the
+     * operator-supplied value, normally today + plan duration), reactivate
+     * the account, re-sync FreeRADIUS (pushing the plan's radcheck/radreply
+     * attributes plus the Expiration check under the PPPoE or IPoE username)
+     * and audit the change.
+     *
+     * @return array{days: int, to: string}
+     */
+    function prepaid_apply_plan_extension(array $subscriber, array $plan, string $expirationTo, ?int $actedBy = null): array
+    {
+        $id = (int) $subscriber['id'];
+        $actor = $actedBy ?? (function_exists('auth_user_id') ? auth_user_id() : null);
+        $days = max(1, (int) ($plan['duration_days'] ?? 0));
+
+        $before = db_fetch_one(
+            'SELECT plan_id, status, expiration_date FROM subscribers WHERE id = :id AND deleted_at IS NULL',
+            ['id' => $id]
+        );
+
+        $now = date('Y-m-d H:i:s');
+        $to = prepaid_normalize_expiration($expirationTo) ?? date('Y-m-d H:i:s', strtotime($now . ' + ' . $days . ' days'));
+
+        db_update(
+            'subscribers',
+            [
+                'plan_id' => (int) $plan['id'],
+                'expiration_date' => $to,
+                'status' => 'active',
+                'updated_by' => $actor !== null && $actor > 0 ? (int) $actor : null,
+                'updated_at' => $now,
+            ],
+            'id = :id',
+            ['id' => $id]
+        );
+
+        $after = db_fetch_one('SELECT * FROM subscribers WHERE id = :id', ['id' => $id]);
+        if ($after !== null) {
+            freeradius_sync_subscriber($after);
+        }
+
+        audit_log(
+            'subscribers',
+            'update',
+            'Prepaid load: ' . (string) ($plan['name'] ?? 'plan') . ' (+' . $days . ' day(s))'
+                . ' for subscriber #' . $id . ', expires ' . $to,
+            $before !== null ? audit_encode($before) : null,
+            $after !== null ? audit_encode(['plan_id' => $after['plan_id'], 'expiration_date' => $after['expiration_date'], 'status' => $after['status']]) : null
+        );
+
+        return ['days' => $days, 'to' => $to];
+    }
+}
+
+if (!function_exists('payment_prepaid_receipt_message')) {
+    /**
+     * Short SMS receipt text (<= 160 chars) sent to the client after a
+     * prepaid load so they know the new expiry.
+     */
+    function payment_prepaid_receipt_message(string $firstName, string $accountId, string $planName, float $amount, string $expiresAt): string
+    {
+        $expiry = substr($expiresAt, 0, 16);
+        $prefix = $firstName !== '' ? 'Hi ' . $firstName . ', ' : '';
+        $core = 'NoxRadius: Prepaid load PHP ' . number_format($amount, 2)
+            . ' for ' . $planName . ' (Acct ' . $accountId . '). Active until '
+            . $expiry . '. Thank you!';
+
+        if (mb_strlen($prefix . $core) > 160) {
+            return mb_substr($core, 0, 160);
+        }
+
+        return $prefix . $core;
+    }
+}
+
+if (!function_exists('payment_prepaid_email_parts')) {
+    /**
+     * Subject + body for the prepaid receipt email.
+     *
+     * @return array{subject: string, body: string}
+     */
+    function payment_prepaid_email_parts(string $firstName, string $accountId, string $planName, float $amount, string $expiresAt): array
+    {
+        $expiry = substr($expiresAt, 0, 16);
+        $subject = 'NoxRadius Prepaid Load Confirmation - ' . $accountId;
+
+        $body = 'Hello ' . ($firstName !== '' ? $firstName : 'Valued Subscriber') . ",\n\n"
+            . 'Your prepaid load has been applied successfully.' . "\n\n"
+            . 'Account: ' . $accountId . "\n"
+            . 'Plan: ' . $planName . "\n"
+            . 'Amount paid: PHP ' . number_format($amount, 2) . "\n"
+            . 'Active until: ' . $expiry . "\n\n"
+            . 'Thank you for choosing NoxRadius!';
+
+        return ['subject' => $subject, 'body' => $body];
+    }
+}
+
+if (!function_exists('payment_send_email_receipt')) {
+    /**
+     * Send the prepaid receipt email to the subscriber's registered email
+     * address when one is on file and PHP mail() is available. Never throws;
+     * the outcome is reported back for the UI.
+     *
+     * @return array{attempted: bool, success: bool, skipped: bool, error: string}
+     */
+    function payment_send_email_receipt(array $subscriber, string $subject, string $body): array
+    {
+        $email = trim((string) ($subscriber['email'] ?? ''));
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            return ['attempted' => false, 'success' => false, 'skipped' => true, 'error' => 'No valid email address on file.'];
+        }
+
+        if (!function_exists('mail')) {
+            return ['attempted' => false, 'success' => false, 'skipped' => true, 'error' => 'Mail is not available on this server.'];
+        }
+
+        $headers = implode("\r\n", [
+            'MIME-Version: 1.0',
+            'Content-Type: text/plain; charset=UTF-8',
+            'From: NoxRadius Billing <no-reply@noxradius.local>',
+        ]);
+
+        try {
+            $ok = @mail($email, $subject, $body, $headers);
+        } catch (Throwable $e) {
+            $ok = false;
+        }
+
+        return ['attempted' => true, 'success' => (bool) $ok, 'skipped' => false, 'error' => $ok ? '' : 'Mail delivery failed.'];
     }
 }
 

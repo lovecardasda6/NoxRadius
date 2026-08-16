@@ -2067,6 +2067,283 @@
     });
   };
 
+  CRUD.initPrepaidPayment = function () {
+    var subscriberId = document.getElementById("prepaidSubscriberId");
+    var display = document.getElementById("prepaidSubscriberDisplay");
+    var infoBox = document.getElementById("prepaidSubscriberInfo");
+    var planSel = document.getElementById("prepaidPlan");
+    var amount = document.getElementById("prepaidAmount");
+    var expiration = document.getElementById("prepaidExpiration");
+    var expirationHint = document.getElementById("prepaidExpirationHint");
+    var modeSel = document.getElementById("prepaidPaymentMode");
+    var ref = document.getElementById("prepaidPaymentReference");
+    var provider = document.getElementById("prepaidProvider");
+    var cardHolder = document.getElementById("prepaidCardHolder");
+    var recordBtn = document.getElementById("recordPrepaidPaymentBtn");
+    var searchBtn = document.getElementById("btnPrepaidSubscriberSearch");
+    var pickerSearch = document.getElementById("prepaidSubscriberPickerSearch");
+    var pickerTable = document.getElementById("prepaidSubscriberPickerTable");
+    var form = document.getElementById("prepaidPaymentForm");
+    if (!subscriberId || !recordBtn || !pickerTable || !pickerSearch || !searchBtn || !form || !planSel || !amount || !expiration) return;
+
+    var selected = null;
+    var timer = null;
+    var dt = null;
+
+    function ensureTable() {
+      if (dt) return dt;
+      if (typeof $.fn.DataTable === "undefined") return null;
+      dt = $(pickerTable).DataTable({
+        pageLength: 10,
+        lengthChange: false,
+        searching: false,
+        info: false,
+        order: [],
+        columnDefs: [
+          { targets: 0, orderable: false },
+          { targets: -1, orderable: false }
+        ],
+        drawCallback: function () {
+          var api = this.api();
+          api.column(0, { order: "index" })
+            .nodes()
+            .each(function (cell, i) {
+              cell.innerHTML = api.page.info().start + i + 1;
+            });
+        },
+        language: {
+          emptyTable: "No subscribers found."
+        }
+      });
+      return dt;
+    }
+
+    function render(list) {
+      var table = ensureTable();
+      if (!table) return;
+      table.clear();
+      list.forEach(function (s) {
+        var fee = Number(s.plan_fee || 0);
+        var duration = Number(s.plan_duration_days || 0);
+        var prepaid = !!s.prepaid;
+        var planCell = CRUD.escHtml(s.plan_name || "No plan");
+        if (prepaid) {
+          planCell += ' <span class="badge bg-info text-dark">Prepaid &middot; ' + duration + ' day(s)</span>';
+        }
+        var btn = $("<button>")
+          .addClass("btn btn-sm btn-primary btn-pick-prepaid-subscriber")
+          .attr("data-id", s.id)
+          .attr("data-name", s.name || "")
+          .attr("data-account", s.account_id || "")
+          .attr("data-plan-id", s.plan_id || "")
+          .attr("data-plan-name", s.plan_name || "")
+          .attr("data-fee", fee.toFixed(2))
+          .attr("data-category", prepaid ? "Prepaid" : "")
+          .attr("data-duration", duration)
+          .attr("data-expiration", s.expiration_date || "")
+          .attr("data-auth", s.auth_type || "pppoe")
+          .html('<i class="bi bi-check-lg me-1"></i>Select');
+        table.row.add([
+          "",
+          '<div class="fw-semibold small">' + CRUD.escHtml(s.name) +
+            ' <span class="text-muted-c small">' + CRUD.escHtml(s.account_id || "") + "</span></div>",
+          planCell,
+          "PHP " + fee.toFixed(2),
+          s.expiration_date
+            ? '<span class="small text-muted-c text-nowrap">' + CRUD.escHtml(s.expiration_date) + "</span>"
+            : '<span class="text-muted-c">—</span>',
+          btn.prop("outerHTML")
+        ]);
+      });
+      table.draw();
+    }
+
+    function pad(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function nowPlusDays(days) {
+      var d = new Date();
+      d.setDate(d.getDate() + Number(days || 0));
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+        "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
+    function applyPlan() {
+      var opt = planSel.options[planSel.selectedIndex];
+      if (!opt || !opt.value) {
+        amount.value = "";
+        expiration.value = "";
+        if (expirationHint) expirationHint.textContent = "Auto-filled as today + plan duration. You may set it manually.";
+        return;
+      }
+      amount.value = opt.getAttribute("data-price") || "";
+      var days = Number(opt.getAttribute("data-days") || 0);
+      expiration.value = nowPlusDays(days);
+      if (expirationHint) {
+        expirationHint.textContent = "Auto-filled as today + " + days + " day(s). You may set it manually.";
+      }
+    }
+
+    function applyMode() {
+      var mode = modeSel ? modeSel.value : "cash";
+      $(".prepaid-mode-fields").toggleClass("d-none", mode !== "ecash" && mode !== "card");
+      $(".prepaid-card-holder").toggleClass("d-none", mode !== "card");
+      var refNeeded = mode === "ecash" || mode === "card";
+      var refLabel = document.getElementById("prepaidRefRequired");
+      if (refLabel) refLabel.style.display = refNeeded ? "inline" : "none";
+      if (ref) ref.required = refNeeded;
+      if (cardHolder) cardHolder.required = mode === "card";
+    }
+
+    function load(term) {
+      $.getJSON(window.NX_OFFICE_SEARCH_URL, { term: term || "", limit: 200, csrf_token: window.NX_CSRF || "" })
+        .done(function (res) { render((res && res.subscribers) || []); })
+        .fail(function () { render([]); });
+    }
+
+    function clearSubscriber() {
+      selected = null;
+      subscriberId.value = "";
+      display.value = "";
+      if (infoBox) infoBox.innerHTML = "";
+    }
+
+    recordBtn.addEventListener("click", function () {
+      form.reset();
+      clearSubscriber();
+      planSel.value = "";
+      amount.value = "";
+      expiration.value = "";
+      if (expirationHint) expirationHint.textContent = "Auto-filled as today + plan duration. You may set it manually.";
+      applyMode();
+      $("#prepaidPaymentModal").modal("show");
+    });
+
+    if (modeSel) modeSel.addEventListener("change", applyMode);
+
+    planSel.addEventListener("change", applyPlan);
+
+    searchBtn.addEventListener("click", function () {
+      $("#prepaidSubscriberPickerModal").modal("show");
+      pickerSearch.value = "";
+      load("");
+    });
+
+    pickerSearch.addEventListener("input", function () {
+      var term = pickerSearch.value.trim();
+      clearTimeout(timer);
+      timer = setTimeout(function () { load(term); }, 300);
+    });
+
+    $(document).off("click", ".btn-pick-prepaid-subscriber").on("click", ".btn-pick-prepaid-subscriber", function () {
+      var btn = $(this);
+      selected = {
+        id: btn.data("id"),
+        name: btn.data("name"),
+        account_id: btn.data("account"),
+        plan_id: btn.data("plan-id") || "",
+        plan_name: btn.data("plan-name") || "",
+        plan_fee: Number(btn.data("fee") || 0),
+        category: btn.data("category") || "",
+        duration: Number(btn.data("duration") || 0),
+        expiration: btn.data("expiration") || "",
+        auth_type: btn.data("auth") || "pppoe"
+      };
+      subscriberId.value = selected.id;
+      display.value = selected.name + " (" + selected.account_id + ")";
+
+      if (infoBox) {
+        var chips = '<span class="badge ' + (selected.auth_type === "ipoe" ? "bg-dark" : "bg-secondary") + ' me-1">' +
+          CRUD.escHtml(selected.auth_type === "ipoe" ? "IPoE" : "PPPoE") + "</span>";
+        if (selected.category === "Prepaid") {
+          chips += '<span class="badge bg-info text-dark me-1">Prepaid &middot; ' + selected.duration + " day(s)</span>";
+        }
+        chips += selected.expiration
+          ? '<span class="text-muted-c small ms-1">Current expiry: ' + CRUD.escHtml(selected.expiration) + "</span>"
+          : "";
+        infoBox.innerHTML = chips;
+      }
+
+      // Pre-select the subscriber's current plan when it is a prepaid plan.
+      if (selected.plan_id && selected.category === "Prepaid") {
+        planSel.value = String(selected.plan_id);
+        applyPlan();
+      }
+
+      $("#prepaidSubscriberPickerModal").modal("hide");
+      CRUD.toast("success", "Subscriber selected.");
+    });
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var btn = document.getElementById("prepaidPaymentSaveBtn");
+      var idVal = subscriberId.value;
+      var amountVal = amount.value.trim();
+      var modeVal = modeSel ? modeSel.value : "cash";
+
+      if (!selected || !idVal) {
+        CRUD.toast("error", "Please search and select a subscriber.");
+        return;
+      }
+      if (!planSel.value) {
+        CRUD.toast("error", "Please choose an internet plan.");
+        return;
+      }
+      if (amountVal === "" || isNaN(parseFloat(amountVal)) || parseFloat(amountVal) <= 0) {
+        CRUD.toast("error", "Enter a valid amount.");
+        return;
+      }
+      if (!expiration.value) {
+        CRUD.toast("error", "Please set the expiration date and time.");
+        return;
+      }
+      if ((modeVal === "ecash" || modeVal === "card") && !ref.value.trim()) {
+        CRUD.toast("error", "Payment reference is required for this mode.");
+        return;
+      }
+      if (modeVal === "card" && !cardHolder.value.trim()) {
+        CRUD.toast("error", "Please enter the cardholder name.");
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+
+      var data = {
+        csrf_token: window.NX_CSRF || "",
+        subscriber_id: idVal,
+        plan_id: planSel.value,
+        amount: amountVal,
+        payment_mode: modeVal,
+        expiration_date: expiration.value,
+        payment_reference: ref ? ref.value.trim() : "",
+        provider_name: provider ? provider.value.trim() : "",
+        card_holder: cardHolder ? cardHolder.value.trim() : "",
+        notes: document.getElementById("prepaidNotes") ? document.getElementById("prepaidNotes").value : ""
+      };
+
+      $.ajax({
+        url: window.NX_PREPAID_SAVE_URL,
+        method: "POST",
+        data: data,
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Prepaid payment recorded!");
+            setTimeout(function () { window.location.reload(); }, 1100);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to record prepaid payment.");
+            if (btn) btn.disabled = false;
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to record prepaid payment.");
+          if (btn) btn.disabled = false;
+        });
+    });
+  };
+
   CRUD.initFinanceTeamView = function () {
     var modal = document.getElementById("teamModal");
     var composition = document.getElementById("teamComposition");

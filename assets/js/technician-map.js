@@ -17,6 +17,7 @@
 
     var GRAY = "#6b7280";
     var GREEN = "#16a34a";
+    var BLUE = "#2563eb";
 
     function esc(value) {
         if (value === null || value === undefined) {
@@ -56,8 +57,10 @@
     }
 
     function loadData() {
-        var $wrap = $("#techListWrap");
-        $wrap.html('<div class="p-2 text-muted small">Loading technicians...</div>');
+        // Write into #techList, never #techListWrap: replacing the wrapper's
+        // html would destroy #techList itself and renderPanel() below would
+        // have nothing to populate.
+        $("#techList").html('<div class="p-2 text-muted small">Loading technicians...</div>');
         $.ajax({
             url: (window.BASE_URL || "") + "/ajax/tickets/technician_location.php",
             method: "POST",
@@ -109,10 +112,6 @@
                 '<div class="small d-flex flex-wrap gap-3 mt-1">' +
                 '   <span class="text-muted"><i class="bi bi-calendar-check me-1"></i>Today: <strong>' + esc(t.today) + "</strong></span>" +
                 '   <span class="text-danger"><i class="bi bi-clock-history me-1"></i>Overdue: <strong>' + esc(t.overdue) + "</strong></span>" +
-                "</div>" +
-                '<div class="d-flex gap-2 mt-2">' +
-                '   <button type="button" class="btn btn-sm btn-outline-primary btn-tech-select flex-fill">Select</button>' +
-                '   <button type="button" class="btn btn-sm btn-outline-success btn-tech-highlight flex-fill"><i class="bi bi-pin-angle me-1"></i>Pin</button>' +
                 "</div>"
             );
         });
@@ -144,11 +143,28 @@
         return selectedTechId !== null && tk.assigned_to !== null && String(tk.assigned_to) === selectedTechId;
     }
 
+    // Completed/closed tickets (resolved/closed) render green; every ticket that
+    // is still open renders gray until its assigned personnel is selected, when
+    // it turns blue.
+    function isDone(tk) {
+        return tk && (tk.status === "resolved" || tk.status === "closed");
+    }
+
+    function markerColor(tk) {
+        if (tk && isSelectedTech(tk)) {
+            return BLUE;
+        }
+        if (isDone(tk)) {
+            return GREEN;
+        }
+        return GRAY;
+    }
+
     function updateMarkers() {
         $.each(markers, function (ticketId, marker) {
             var tk = ticketById(ticketId);
             marker.setStyle({
-                fillColor: tk && isSelectedTech(tk) ? GREEN : GRAY,
+                fillColor: markerColor(tk),
                 color: "#ffffff"
             });
         });
@@ -194,7 +210,7 @@
                 radius: 8,
                 color: "#ffffff",
                 weight: 2,
-                fillColor: isSelectedTech(tk) ? GREEN : GRAY,
+                fillColor: markerColor(tk),
                 fillOpacity: 0.95
             });
             marker.bindPopup(popupHtml(tk), { minWidth: 220 });
@@ -225,17 +241,8 @@
 
     $(function () {
         $("#techList")
-            .on("click", ".tech-item", function (e) {
-                if ($(e.target).closest("button").length) {
-                    return;
-                }
+            .on("click", ".tech-item", function () {
                 selectTech(String($(this).data("id")));
-            })
-            .on("click", ".btn-tech-select", function () {
-                selectTech(String($(this).closest(".tech-item").data("id")));
-            })
-            .on("click", ".btn-tech-highlight", function () {
-                selectTech(String($(this).closest(".tech-item").data("id")));
             });
     });
 

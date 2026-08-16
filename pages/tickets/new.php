@@ -11,6 +11,10 @@ require_once __DIR__ . '/../../helpers/csrf.php';
 
 auth_require_permission('tickets.create');
 
+// The Locate Team map (branch personnel + tickets) is used by the admin who
+// creates tickets and deploys teams; field leaders keep access too.
+$canLocateTeam = in_array(auth_user_role(), ['admin', 'field_leader'], true);
+
 $subscribers = db_fetch_all(
     'SELECT s.id, s.first_name, s.middle_name, s.last_name, s.suffix, s.plan_id, p.name AS plan_name,
             s.branch_id, b.name AS branch_name
@@ -41,6 +45,13 @@ if (isset($_GET['affected']) && trim((string) $_GET['affected']) !== '') {
 }
 $preselectedDescription = trim((string) ($_GET['desc'] ?? ''));
 $employees = db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name, branch_id FROM employees WHERE deleted_at IS NULL ORDER BY first_name');
+$fieldLeaders = db_fetch_all(
+    'SELECT e.id, CONCAT(e.first_name, " ", e.last_name) AS name, e.branch_id
+     FROM employees e
+     INNER JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL AND u.is_active = 1
+     WHERE e.deleted_at IS NULL AND u.role = "field_leader"
+     ORDER BY e.first_name'
+);
 $branches = db_fetch_all('SELECT id, name FROM branches WHERE deleted_at IS NULL ORDER BY name');
 $teams = db_fetch_all('SELECT id, name, branch_id FROM teams WHERE deleted_at IS NULL AND is_active = 1 ORDER BY name');
 $teamMembers = db_fetch_all(
@@ -98,10 +109,11 @@ $activePage = 'ticket-new';
             cursor: pointer;
         }
         .tech-item:hover {
-            background-color: rgba(22, 163, 74, 0.06);
+            background-color: rgba(37, 99, 235, 0.06);
         }
         .tech-item.active {
-            background-color: rgba(22, 163, 74, 0.12);
+            background-color: rgba(37, 99, 235, 0.14);
+            border-left: 3px solid #2563eb;
         }
         .tech-item .tech-name {
             font-weight: 600;
@@ -183,16 +195,18 @@ $activePage = 'ticket-new';
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label for="repair_assigned_to" class="form-label">Assigned Technician</label>
+                                <label for="repair_assigned_to" class="form-label">Assigned Field Leader</label>
                                 <select class="form-select" id="repair_assigned_to" name="repair_assigned_to">
                                     <option value="">— Unassigned —</option>
-                                    <?php foreach ($employees as $emp): ?>
+                                    <?php foreach ($fieldLeaders as $emp): ?>
                                         <option value="<?= (int) $emp['id'] ?>"><?= htmlspecialchars($emp['name']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
+                                <?php if ($canLocateTeam): ?>
                                 <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="locateTechBtn">
-                                    <i class="bi bi-geo-alt-fill me-1"></i>Locate Technician
+                                    <i class="bi bi-geo-alt-fill me-1"></i>Locate Team
                                 </button>
+                                <?php endif; ?>
                             </div>
                             <div class="col-12">
                                 <label for="repair_description" class="form-label">Description</label>
@@ -236,16 +250,18 @@ $activePage = 'ticket-new';
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label for="assigned_to" class="form-label">Assigned Personnel</label>
+                                <label for="assigned_to" class="form-label">Assigned Field Leader</label>
                                 <select class="form-select" id="assigned_to" name="assigned_to">
                                     <option value="">— Unassigned —</option>
-                                    <?php foreach ($employees as $emp): ?>
+                                    <?php foreach ($fieldLeaders as $emp): ?>
                                         <option value="<?= (int) $emp['id'] ?>"><?= htmlspecialchars($emp['name']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
+                                <?php if ($canLocateTeam): ?>
                                 <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="locateTechBtnInstall">
-                                    <i class="bi bi-geo-alt-fill me-1"></i>Locate Technician
+                                    <i class="bi bi-geo-alt-fill me-1"></i>Locate Team
                                 </button>
+                                <?php endif; ?>
                             </div>
                             <div class="col-12">
                                 <label for="remarks" class="form-label">Remarks</label>
@@ -300,31 +316,34 @@ $activePage = 'ticket-new';
 
 <div id="nxToast"></div>
 
+<?php if ($canLocateTeam): ?>
 <div class="modal fade" id="technicianMapModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <span class="modal-title"><i class="bi bi-geo-alt me-1"></i>Technician Locations</span>
+                <span class="modal-title"><i class="bi bi-geo-alt me-1"></i>Team Locations</span>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <div class="row g-0">
-                    <div class="col-2 d-flex flex-column border-end">
+                    <div class="col-10 position-relative">
+                        <div id="technicianMap"></div>
+                    </div>
+                    <div class="col-2 d-flex flex-column border-start">
                         <div class="tech-panel-title px-3 py-2 fw-semibold border-bottom">
-                            <i class="bi bi-people me-1"></i> Technicians
+                            <i class="bi bi-people me-1"></i> Assigned Personnel
                         </div>
                         <div class="flex-grow-1 overflow-auto" id="techListWrap">
                             <div id="techList"></div>
                         </div>
-                    </div>
-                    <div class="col-10 position-relative">
-                        <div id="technicianMap"></div>
+                        <div class="p-2 border-top small text-muted-c">Click a personnel to highlight their assigned tickets in blue.</div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+<?php endif; ?>
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -356,6 +375,13 @@ $activePage = 'ticket-new';
             'branch_id' => (int) ($e['branch_id'] ?? 0),
         ];
     }, $employees)) ?>;
+    var TICKET_FIELD_LEADERS = <?= json_encode(array_map(function ($e) {
+        return [
+            'id' => (int) $e['id'],
+            'name' => $e['name'],
+            'branch_id' => (int) ($e['branch_id'] ?? 0),
+        ];
+    }, $fieldLeaders)) ?>;
     var TICKET_TEAMS = <?= json_encode(array_map(function ($t) {
         return [
             'id' => (int) $t['id'],
@@ -529,7 +555,7 @@ $activePage = 'ticket-new';
             var teamId = $teamSel.val() || "";
             var memberIds = TICKET_TEAM_MEMBERS[String(teamId)] || [];
             var $sel = $empSel.html('<option value="">— Unassigned —</option>');
-            $.each(TICKET_EMPLOYEES, function (i, emp) {
+            $.each(TICKET_FIELD_LEADERS, function (i, emp) {
                 if (teamId === "" || $.inArray(emp.id, memberIds) !== -1) {
                     $("<option>").attr("value", emp.id).text(emp.name).appendTo($sel);
                 }

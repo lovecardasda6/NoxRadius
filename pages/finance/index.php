@@ -27,6 +27,7 @@ $accountId = (int) ($_GET['account_id'] ?? 0);
 $payments = finance_paid_customers_list($dateFrom, $dateTo, $accountId > 0 ? $accountId : null);
 $today = finance_daily_summary();
 $accounts = finance_handling_accounts();
+$prepaidPlans = prepaid_plan_list();
 
 $authUser = auth_user();
 $currentUserName = trim((string) ($authUser['full_name'] ?? '')) !== ''
@@ -127,9 +128,14 @@ $activePage = 'finance';
         <div class="card">
             <div class="card-header d-flex align-items-center justify-content-between">
                 <span><i class="bi bi-cash-stack me-1"></i> Paid Customers</span>
-                <button type="button" class="btn btn-sm btn-primary" id="recordOfficePaymentBtn">
-                    <i class="bi bi-plus-lg me-1"></i>Record Office Payment
-                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-primary" id="recordPrepaidPaymentBtn">
+                        <i class="bi bi-sim me-1"></i>Prepaid Payment
+                    </button>
+                    <button type="button" class="btn btn-sm btn-primary" id="recordOfficePaymentBtn">
+                        <i class="bi bi-plus-lg me-1"></i>Record Office Payment
+                    </button>
+                </div>
             </div>
             <div class="card-body p-4">
                 <form method="get" action="index.php" class="row g-2 align-items-end mb-3" id="financeFilterForm" autocomplete="off">
@@ -342,6 +348,138 @@ $activePage = 'finance';
     </div>
 </div>
 
+<!-- Prepaid Payment Modal -->
+<div class="modal fade" id="prepaidPaymentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="prepaidPaymentForm" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-sim me-1"></i> Prepaid Payment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="subscriber_id" id="prepaidSubscriberId">
+
+                    <div class="mb-3">
+                        <label class="form-label">Subscriber <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="prepaidSubscriberDisplay" readonly
+                                   placeholder="Tap Search to find a subscriber...">
+                            <button type="button" class="btn btn-primary" id="btnPrepaidSubscriberSearch">
+                                <i class="bi bi-search me-1"></i>Search Subscriber
+                            </button>
+                        </div>
+                        <div id="prepaidSubscriberInfo" class="mt-2"></div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="prepaidPaymentMode">Payment Mode <span class="text-danger">*</span></label>
+                            <select class="form-select" id="prepaidPaymentMode" name="payment_mode" required>
+                                <option value="cash">On-Cash</option>
+                                <option value="ecash">E-Cash</option>
+                                <option value="card">Card Payment</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="prepaidPlan">Internet Plan <span class="text-danger">*</span></label>
+                            <select class="form-select" id="prepaidPlan" name="plan_id" required>
+                                <option value="">Select a prepaid plan...</option>
+                                <?php foreach ($prepaidPlans as $pp): ?>
+                                    <option value="<?= (int) $pp['id'] ?>"
+                                            data-price="<?= number_format((float) $pp['price'], 2, '.', '') ?>"
+                                            data-days="<?= (int) $pp['duration_days'] ?>">
+                                        <?= htmlspecialchars($pp['name']) ?> - PHP <?= number_format((float) $pp['price'], 2) ?> (<?= (int) $pp['duration_days'] ?> day(s))
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <div class="form-text">Only prepaid plans with a fixed duration are listed.</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-4">
+                            <label class="form-label" for="prepaidAmount">Amount (PHP) <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="prepaidAmount" name="amount" step="0.01" min="0.01" inputmode="decimal" required>
+                            <div class="form-text">Auto-filled from the selected plan; adjustable.</div>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label" for="prepaidExpiration">Expiration Date &amp; Time <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control" id="prepaidExpiration" name="expiration_date" required>
+                            <div class="form-text" id="prepaidExpirationHint">Auto-filled as today + plan duration. You may set it manually.</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mt-1 prepaid-mode-fields d-none">
+                        <div class="col-md-6">
+                            <label class="form-label" for="prepaidPaymentReference">Payment Reference <span class="text-danger" id="prepaidRefRequired">*</span></label>
+                            <input type="text" class="form-control" id="prepaidPaymentReference" name="payment_reference" maxlength="100"
+                                   placeholder="Transaction / reference number">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="prepaidProvider">Provider / Channel</label>
+                            <input type="text" class="form-control" id="prepaidProvider" name="provider_name" maxlength="100"
+                                   placeholder="e.g. GCash, Maya, BPI, Visa, Mastercard">
+                        </div>
+                    </div>
+
+                    <div class="mb-3 mt-3 prepaid-card-holder d-none">
+                        <label class="form-label" for="prepaidCardHolder">Cardholder Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="prepaidCardHolder" name="card_holder" maxlength="100"
+                               placeholder="Name printed on the card">
+                    </div>
+
+                    <div class="mb-3 mt-3">
+                        <label class="form-label" for="prepaidNotes">Notes (optional)</label>
+                        <input type="text" class="form-control" id="prepaidNotes" name="notes" maxlength="255">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="prepaidPaymentSaveBtn">
+                        <i class="bi bi-check2-circle me-1"></i>Save Payment
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Prepaid Subscriber Picker Modal -->
+<div class="modal fade" id="prepaidSubscriberPickerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-people me-1"></i> Select Subscriber</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" class="form-control mb-3" id="prepaidSubscriberPickerSearch"
+                       placeholder="Search subscriber name or account ID..." autocomplete="off">
+                <div class="table-responsive">
+                    <table id="prepaidSubscriberPickerTable" class="table table-hover align-middle mb-0 w-100">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">#</th>
+                                <th>Subscriber Name / Account ID</th>
+                                <th>Plan</th>
+                                <th>Monthly Fee</th>
+                                <th>Expiration</th>
+                                <th style="width: 90px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Collecting Team Modal -->
 <div class="modal fade" id="teamModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -375,9 +513,11 @@ $activePage = 'finance';
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     window.NX_OFFICE_SEARCH_URL = '<?= BASE_URL ?>/ajax/finance/subscriber_search.php';
     window.NX_OFFICE_PAYMENT_SAVE_URL = '<?= BASE_URL ?>/ajax/finance/office_payment_save.php';
+    window.NX_PREPAID_SAVE_URL = '<?= BASE_URL ?>/ajax/finance/prepaid_payment_save.php';
     $(function () {
         CRUD.initTable("#financePaidCustomersTable", { order: [[4, "desc"]] });
         CRUD.initOfficePayment();
+        CRUD.initPrepaidPayment();
         CRUD.initFinanceTeamView();
     });
 </script>
