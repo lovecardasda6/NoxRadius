@@ -10,9 +10,9 @@ require_once __DIR__ . '/../../helpers/auth.php';
 require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/validation.php';
 
-// Branch ticket map (Locate Team) is used by the admin who creates tickets and
-// deploys teams; field leaders keep access too.
-auth_require_any_role(['admin', 'field_leader']);
+// Branch ticket map (Locate Team) is an admin-only locate capability: it
+// exposes live GPS positions, so access is restricted to the admin role only.
+auth_require_role('admin');
 csrf_require();
 
 $input = trim_inputs($_POST);

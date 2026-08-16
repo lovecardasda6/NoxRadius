@@ -13,7 +13,7 @@ $techNav = [
 <aside class="sidebar tech-sidebar" id="appSidebar">
     <div class="sidebar-brand">
         <span class="brand-icon tech-brand-icon">N</span>
-        <span>NoxRadius Field</span>
+        <span>NoxRadius Team</span>
     </div>
 
     <nav class="nav flex-column">
@@ -58,7 +58,7 @@ $techNav = [
     </nav>
 
     <div class="sidebar-footer">
-        Field Leader Portal
+        Team Portal
     </div>
 </aside>
 

@@ -18,16 +18,20 @@ $canProcess = auth_can('tickets.process');
 $tickets = db_fetch_all(
     'SELECT t.*, CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
             CONCAT(e.first_name, " ", e.last_name) AS assigned_name,
+            tm.name AS team_name,
             (SELECT COUNT(*) FROM ticket_subscribers ts
              WHERE ts.ticket_id = t.id AND ts.deleted_at IS NULL) AS affected_count
      FROM tickets t
      LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
      LEFT JOIN employees e ON e.id = t.assigned_to AND e.deleted_at IS NULL
+     LEFT JOIN teams tm ON tm.id = t.team_id AND tm.deleted_at IS NULL
      WHERE t.deleted_at IS NULL
      ORDER BY t.created_at DESC'
 );
 $subscribers = db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name FROM subscribers WHERE deleted_at IS NULL ORDER BY first_name');
 $employees = db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name FROM employees WHERE deleted_at IS NULL ORDER BY first_name');
+$branches = db_fetch_all('SELECT id, name FROM branches WHERE deleted_at IS NULL ORDER BY name');
+$teams = db_fetch_all('SELECT id, name, branch_id FROM teams WHERE deleted_at IS NULL AND is_active = 1 ORDER BY name');
 
 $pageTitle = 'Ticket List';
 $activePage = 'ticket-list';
@@ -128,7 +132,15 @@ $activePage = 'ticket-list';
                                         <span class="badge bg-<?= $priBadge ?>"><?= htmlspecialchars($t['priority']) ?></span>
                                     </td>
                                     <td><?= htmlspecialchars($t['category']) ?></td>
-                                    <td><?= $t['assigned_to'] !== null ? htmlspecialchars($t['assigned_name']) : '<span class="text-muted-c">Unassigned</span>' ?></td>
+                                    <td>
+                                        <?php if ($t['team_name'] !== null): ?>
+                                            <span class="badge bg-primary"><i class="bi bi-people me-1"></i><?= htmlspecialchars($t['team_name']) ?></span>
+                                        <?php elseif ($t['assigned_to'] !== null): ?>
+                                            <?= htmlspecialchars($t['assigned_name']) ?>
+                                        <?php else: ?>
+                                            <span class="text-muted-c">Unassigned</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $t['created_at']))) ?></td>
                                         <td>
                                             <div class="d-flex gap-1">
@@ -136,7 +148,7 @@ $activePage = 'ticket-list';
                                                     <i class="bi bi-eye"></i>
                                                 </a>
                                                 <?php if ($canManage): ?>
-                                                <button class="icon-btn btn-edit" data-id="<?= (int) $t['id'] ?>" data-subscriber-id="<?= (int) ($t['subscriber_id'] ?? 0) ?>" data-subject="<?= htmlspecialchars($t['subject']) ?>" data-description="<?= htmlspecialchars((string) $t['description']) ?>" data-status="<?= htmlspecialchars($t['status']) ?>" data-priority="<?= htmlspecialchars($t['priority']) ?>" data-category="<?= htmlspecialchars($t['category']) ?>" data-assigned-to="<?= (int) ($t['assigned_to'] ?? 0) ?>" title="Edit">
+                                                <button class="icon-btn btn-edit" data-id="<?= (int) $t['id'] ?>" data-subscriber-id="<?= (int) ($t['subscriber_id'] ?? 0) ?>" data-subject="<?= htmlspecialchars($t['subject']) ?>" data-description="<?= htmlspecialchars((string) $t['description']) ?>" data-status="<?= htmlspecialchars($t['status']) ?>" data-priority="<?= htmlspecialchars($t['priority']) ?>" data-category="<?= htmlspecialchars($t['category']) ?>" data-branch-id="<?= (int) ($t['branch_id'] ?? 0) ?>" data-team-id="<?= (int) ($t['team_id'] ?? 0) ?>" data-assigned-to="<?= (int) ($t['assigned_to'] ?? 0) ?>" title="Edit">
                                                     <i class="bi bi-pencil"></i>
                                                 </button>
                                                 <button class="icon-btn text-danger btn-delete" data-id="<?= (int) $t['id'] ?>" data-subject="<?= htmlspecialchars($t['subject']) ?>" title="Delete">
@@ -211,12 +223,21 @@ $activePage = 'ticket-list';
                             <option value="other">Other</option>
                         </select>
                     </div>
-                    <div class="col-12">
-                        <label for="assigned_to" class="form-label">Assigned To</label>
-                        <select class="form-select" id="assigned_to" name="assigned_to">
+                    <div class="col-md-6">
+                        <label for="branch_id" class="form-label">Branch</label>
+                        <select class="form-select" id="branch_id" name="branch_id">
+                            <option value="">— Select Branch —</option>
+                            <?php foreach ($branches as $branch): ?>
+                                <option value="<?= (int) $branch['id'] ?>"><?= htmlspecialchars($branch['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="team_id" class="form-label">Assign Team</label>
+                        <select class="form-select" id="team_id" name="team_id">
                             <option value="">— Unassigned —</option>
-                            <?php foreach ($employees as $emp): ?>
-                                <option value="<?= (int) $emp['id'] ?>"><?= htmlspecialchars($emp['name']) ?></option>
+                            <?php foreach ($teams as $team): ?>
+                                <option value="<?= (int) $team['id'] ?>" data-branch="<?= (int) $team['branch_id'] ?>"><?= htmlspecialchars($team['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>

@@ -1,7 +1,7 @@
 {
-  "name": "NoxRadius Field",
-  "short_name": "NoxField",
-  "description": "Field leader portal for NoxRadius ticket operations.",
+  "name": "NoxRadius Team",
+  "short_name": "NoxTeam",
+  "description": "Team portal for NoxRadius ticket operations.",
   "start_url": "/NoxRadius/pages/technician/dashboard.php",
   "scope": "/NoxRadius/pages/technician/",
   "display": "standalone",
