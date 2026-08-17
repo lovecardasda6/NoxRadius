@@ -37,8 +37,21 @@ $activePage = 'tech-tickets';
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
     <link href="../../assets/css/technician.css" rel="stylesheet">
+    <style>
+        #techTicketMapModal .modal-dialog { width: 75vw; max-width: 75vw; height: 75vh; max-height: 75vh; margin: auto; }
+        #techTicketMapModal .modal-content { display: flex; flex-direction: column; height: 100%; }
+        #techTicketMapModal .modal-body { flex: 1 1 auto; padding: 0; overflow: hidden; }
+        #techTicketMap { height: 100%; width: 100%; z-index: 1; }
+        .gps-clickable { cursor: pointer; color: var(--bs-primary); text-decoration: none; }
+        .gps-clickable:hover { text-decoration: underline; }
+        .nx-map-pin { background: none; border: none; }
+        @media (max-width: 991.98px) {
+            #techTicketMapModal .modal-dialog { width: 95vw; max-width: 95vw; height: 90vh; max-height: 90vh; margin: 0; }
+        }
+    </style>
 </head>
 <body>
 
@@ -55,6 +68,9 @@ $activePage = 'tech-tickets';
         <div class="card">
             <div class="card-header d-flex align-items-center justify-content-between">
                 <span><i class="bi bi-life-preserver me-1"></i> Tickets</span>
+                <button class="btn btn-sm btn-outline-primary" id="btnTicketLocationMap" title="Show all ticket locations on map">
+                    <i class="bi bi-map me-1"></i> Ticket Location Map
+                </button>
             </div>
             <div class="card-body p-4">
                 <div class="table-responsive">
@@ -65,7 +81,7 @@ $activePage = 'tech-tickets';
                                 <th>Type</th>
                                 <th>Subject</th>
                                 <th>Subscriber</th>
-                                <th>GPS Coordinate</th>
+                                <th>Location</th>
                                 <th>Status</th>
                                 <th>Priority</th>
                                 <th>Category</th>
@@ -100,7 +116,9 @@ $activePage = 'tech-tickets';
                                         $lng = $t['longitude'] !== null ? (string) $t['longitude'] : '';
                                         ?>
                                         <?php if ($lat !== '' && $lng !== ''): ?>
-                                            <code class="small"><?= htmlspecialchars($lat) ?>, <?= htmlspecialchars($lng) ?></code>
+                                            <a href="#" class="gps-clickable" onclick="event.preventDefault(); NXTicketMap.openPin('<?= htmlspecialchars($lat) ?>', '<?= htmlspecialchars($lng) ?>', '<?= htmlspecialchars($t['subject']) ?>');">
+                                                <code class="small"><?= htmlspecialchars($lng) ?>, <?= htmlspecialchars($lat) ?></code>
+                                            </a>
                                         <?php else: ?>
                                             <span class="text-muted-c">—</span>
                                         <?php endif; ?>
@@ -149,18 +167,58 @@ $activePage = 'tech-tickets';
 
 <div id="nxToast"></div>
 
+<div class="modal fade" id="techTicketMapModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title" id="techTicketMapModalLabel">Ticket Location</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="techTicketMap"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="../../assets/js/dashboard.js"></script>
 <script src="../../assets/js/crud.js"></script>
 <script src="../../assets/js/technician.js"></script>
+<script src="../../assets/js/tech-ticket-map.js"></script>
 <script src="../../assets/js/pwa-register.js"></script>
 <script>
     $(function () {
         CRUD.initTable("#techTicketsTable", { order: [[9, "desc"]], columnDefs: [{ orderable: false, targets: [0, 4, 10] }] });
+
+        $("#btnTicketLocationMap").on("click", function () {
+            var tickets = [];
+            $("#techTicketsTable tbody tr").each(function () {
+                var row = $(this);
+                var cells = row.find("td");
+                var subject = cells.eq(2).text().trim();
+                var subscriber = cells.eq(3).text().trim();
+                var locText = cells.eq(4).text().trim();
+                var status = cells.eq(5).text().trim();
+                var priority = cells.eq(6).text().trim();
+                var parts = locText.split(",").map(function (s) { return s.trim(); });
+                var lng = parseFloat(parts[0]);
+                var lat = parseFloat(parts[1]);
+                if (parts.length === 2 && !isNaN(lat) && !isNaN(lng)) {
+                    tickets.push({ latitude: lat, longitude: lng, subject: subject, subscriber_name: subscriber, status: status, priority: priority });
+                }
+            });
+            if (tickets.length === 0) {
+                CRUD.toast("info", "No ticket locations available to display on the map.");
+                return;
+            }
+            NXTicketMap.openAllTickets(tickets);
+        });
     });
 </script>
 </body>

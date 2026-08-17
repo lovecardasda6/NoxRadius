@@ -122,6 +122,72 @@ $losNaps = db_fetch_all(
      ORDER BY name'
 );
 
+$zoneNapData = [];
+$zoneNapRows = db_fetch_all(
+    'SELECT n.id, n.name, n.type, n.latitude, n.longitude, n.coverage_m, n.line_color, n.is_active,
+            n.zone_id, n.parent_id,
+            p.name AS parent_name, p.latitude AS parent_latitude, p.longitude AS parent_longitude
+     FROM nodes n
+     LEFT JOIN nodes p ON p.id = n.parent_id AND p.deleted_at IS NULL
+     WHERE n.zone_id IS NOT NULL
+       AND n.latitude IS NOT NULL AND n.longitude IS NOT NULL
+       AND n.deleted_at IS NULL
+     ORDER BY n.name'
+);
+
+$napSubscriberMap = [];
+$napSubRows = db_fetch_all(
+    'SELECT s.node_id, s.id AS subscriber_id, s.first_name, s.last_name, s.suffix,
+            s.status AS subscriber_status, s.port_number, s.latitude, s.longitude,
+            ol.state AS link_state
+     FROM subscribers s
+     LEFT JOIN subscriber_onu so ON so.subscriber_id = s.id
+     LEFT JOIN onu_link_status ol ON (
+         so.ont_serial IS NOT NULL AND ol.ont_serial = so.ont_serial
+         AND ol.id = (SELECT ol2.id FROM onu_link_status ol2
+                      WHERE ol2.ont_serial = so.ont_serial ORDER BY ol2.last_seen DESC, ol2.id DESC LIMIT 1)
+     )
+     WHERE s.node_id IS NOT NULL AND s.deleted_at IS NULL'
+);
+foreach ($napSubRows as $row) {
+    $nid = (int) $row['node_id'];
+    if (!isset($napSubscriberMap[$nid])) {
+        $napSubscriberMap[$nid] = [];
+    }
+    $hasGps = ($row['latitude'] !== null && $row['latitude'] !== '' && $row['longitude'] !== null && $row['longitude'] !== '');
+    $napSubscriberMap[$nid][] = [
+        'id' => (int) $row['subscriber_id'],
+        'name' => trim(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? '') . ($row['suffix'] ? ' ' . $row['suffix'] : '')),
+        'status' => (string) ($row['subscriber_status'] ?? ''),
+        'port_number' => $row['port_number'] !== null ? (string) $row['port_number'] : '',
+        'link_state' => $row['link_state'] !== null ? (string) $row['link_state'] : '',
+        'latitude' => $hasGps ? (float) $row['latitude'] : null,
+        'longitude' => $hasGps ? (float) $row['longitude'] : null,
+    ];
+}
+
+foreach ($zoneNapRows as $row) {
+    $zid = (int) $row['zone_id'];
+    $napId = (int) $row['id'];
+    if (!isset($zoneNapData[$zid])) {
+        $zoneNapData[$zid] = [];
+    }
+    $zoneNapData[$zid][] = [
+        'id' => $napId,
+        'name' => (string) $row['name'],
+        'type' => (string) $row['type'],
+        'latitude' => (float) $row['latitude'],
+        'longitude' => (float) $row['longitude'],
+        'coverage_m' => ($row['coverage_m'] !== null && $row['coverage_m'] !== '') ? (float) $row['coverage_m'] : null,
+        'line_color' => (string) ($row['line_color'] ?: '#2563eb'),
+        'is_active' => (int) $row['is_active'] === 1,
+        'parent_name' => $row['parent_name'] !== null ? (string) $row['parent_name'] : null,
+        'parent_latitude' => ($row['parent_latitude'] !== null && $row['parent_latitude'] !== '') ? (float) $row['parent_latitude'] : null,
+        'parent_longitude' => ($row['parent_longitude'] !== null && $row['parent_longitude'] !== '') ? (float) $row['parent_longitude'] : null,
+        'subscribers' => $napSubscriberMap[$napId] ?? [],
+    ];
+}
+
 $napLosCountMap = [];
 foreach ($napLosSummary as $nap) {
     $napLosCountMap[$nap['nap_id']] = $nap['count'];
@@ -373,6 +439,13 @@ $activePage = 'los-subscribers';
                                         <div class="stat-label"><?= htmlspecialchars($zone['zone_code']) ?></div>
                                         <div class="d-flex gap-1 align-items-center justify-content-between mt-2 pt-2 border-top">
                                             <button type="button"
+                                                    class="btn btn-sm btn-outline-primary py-0 px-2 btn-zone-map"
+                                                    data-zone-id="<?= $zone['zone_id'] !== null ? (int) $zone['zone_id'] : '' ?>"
+                                                    data-zone="<?= htmlspecialchars($zone['zone_code']) ?>"
+                                                    title="Show NAPs in this zone on map">
+                                                <i class="bi bi-map"></i>
+                                            </button>
+                                            <button type="button"
                                                     class="btn btn-sm btn-outline-secondary py-0 px-2 los-blast"
                                                     data-zone="<?= htmlspecialchars($zone['zone_code']) ?>"
                                                     data-zone-id="<?= $zone['zone_id'] !== null ? (int) $zone['zone_id'] : '' ?>"
@@ -553,6 +626,20 @@ $activePage = 'los-subscribers';
     </div>
 </div>
 
+<div class="modal fade" id="zoneMapModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <span class="modal-title"><i class="bi bi-map me-1"></i> <span id="zoneMapTitle">Zone Map</span></span>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div id="zoneNapMap" style="height: 60vh; width: 100%;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -566,6 +653,7 @@ $activePage = 'los-subscribers';
     window.NX_LOS_NAPS = <?= json_encode($losNaps, JSON_UNESCAPED_UNICODE) ?>;
     window.NX_LOS_POINTS = <?= json_encode($losMapPoints, JSON_UNESCAPED_UNICODE) ?>;
     window.NX_LOS_SUMMARY = <?= json_encode($napLosCountMap) ?>;
+    window.NX_ZONE_NAPS = <?= json_encode($zoneNapData, JSON_UNESCAPED_UNICODE) ?>;
 </script>
 <script src="../../assets/js/los-map.js"></script>
 <script>
@@ -769,6 +857,155 @@ $activePage = 'los-subscribers';
             }
 
             doBlastSend();
+        });
+
+        var zoneMapModal = null;
+        var zoneMap = null;
+        var zoneMapLayer = null;
+        var linkColors = { online: '#16a34a', offline_po: '#9ca3af', offline_los: '#dc2626', wait_auth: '#d97706', offline_unknown: '#f97316' };
+
+        function renderZoneMap(zoneId, zoneCode) {
+            var naps = (window.NX_ZONE_NAPS || {})[zoneId] || [];
+            if (naps.length === 0) {
+                nxToast("info", "No NAPs with GPS coordinates found in Zone " + zoneCode + ".");
+                return;
+            }
+            $("#zoneMapTitle").text("Zone " + zoneCode + " \u2014 NAPs");
+            if (zoneMapModal === null) {
+                zoneMapModal = new bootstrap.Modal(document.getElementById("zoneMapModal"));
+            }
+            zoneMapModal.show();
+
+            setTimeout(function () {
+                if (zoneMap === null) {
+                    zoneMap = L.map("zoneNapMap");
+                    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                        maxZoom: 19,
+                        attribution: '&copy; OpenStreetMap contributors'
+                    }).addTo(zoneMap);
+                }
+                if (zoneMapLayer) {
+                    zoneMapLayer.remove();
+                }
+                zoneMapLayer = L.layerGroup().addTo(zoneMap);
+
+                var bounds = [];
+                naps.forEach(function (nap) {
+                    var napLat = parseFloat(nap.latitude);
+                    var napLng = parseFloat(nap.longitude);
+                    if (isNaN(napLat) || isNaN(napLng)) return;
+
+                    var active = nap.is_active;
+                    var lineColor = nap.line_color || "#2563eb";
+                    var markerColor = active ? "#2563eb" : "#dc2626";
+                    var subCount = nap.subscribers ? nap.subscribers.length : 0;
+
+                    var napPopup =
+                        '<div style="font-family:Inter,sans-serif;font-size:0.85rem;max-width:280px;">' +
+                        '<div style="font-weight:700;font-size:0.95rem;margin-bottom:4px;">' + escHtml(nap.name) + '</div>' +
+                        '<div><strong>Type:</strong> ' + escHtml(nap.type) + '</div>' +
+                        (nap.parent_name ? '<div><strong>Parent:</strong> ' + escHtml(nap.parent_name) + '</div>' : '') +
+                        '<div><strong>Coverage:</strong> ' + (nap.coverage_m ? nap.coverage_m + ' m' : '\u2014') + '</div>' +
+                        '<div><strong>Status:</strong> <span class="badge bg-' + (active ? 'success' : 'secondary') + '">' + (active ? 'Active' : 'Inactive') + '</span></div>' +
+                        '<div><strong>Coords:</strong> ' + napLat.toFixed(6) + ', ' + napLng.toFixed(6) + '</div>' +
+                        '<div style="margin-top:4px;"><strong>Subscribers:</strong> ' + subCount + '</div>' +
+                        '</div>';
+
+                    var napMarker = L.circleMarker([napLat, napLng], {
+                        radius: 10,
+                        color: "#fff",
+                        weight: 2.5,
+                        fillColor: markerColor,
+                        fillOpacity: active ? 0.9 : 0.4
+                    }).bindPopup(napPopup, { minWidth: 200 }).addTo(zoneMapLayer);
+
+                    var pLat = parseFloat(nap.parent_latitude);
+                    var pLng = parseFloat(nap.parent_longitude);
+                    if (nap.parent_name && !isNaN(pLat) && !isNaN(pLng)) {
+                        L.polyline([[napLat, napLng], [pLat, pLng]], {
+                            color: lineColor,
+                            weight: 2.5,
+                            opacity: active ? 0.85 : 0.4
+                        }).addTo(zoneMapLayer);
+                        bounds.push([pLat, pLng]);
+                    }
+
+                    var coverage = parseFloat(nap.coverage_m);
+                    if (!isNaN(coverage) && coverage > 0) {
+                        L.circle([napLat, napLng], {
+                            radius: coverage,
+                            color: markerColor,
+                            weight: 1,
+                            fillColor: markerColor,
+                            fillOpacity: active ? 0.08 : 0.04
+                        }).addTo(zoneMapLayer);
+                    }
+
+                    bounds.push([napLat, napLng]);
+
+                    if (nap.subscribers && nap.subscribers.length > 0) {
+                        nap.subscribers.forEach(function (sub) {
+                            var subLat = parseFloat(sub.latitude);
+                            var subLng = parseFloat(sub.longitude);
+                            if (isNaN(subLat) || isNaN(subLng)) return;
+
+                            var stateLabel = sub.link_state || '';
+                            var dotColor = linkColors[stateLabel] || '#6b7280';
+
+                            var subPopup =
+                                '<div style="font-family:Inter,sans-serif;font-size:0.85rem;max-width:250px;">' +
+                                '<div style="font-weight:600;margin-bottom:3px;">' +
+                                '<a href="' + BASE_URL + '/pages/subscribers/view.php?id=' + sub.id + '" target="_blank" style="text-decoration:none;color:#1d4ed8;">' + escHtml(sub.name) + '</a>' +
+                                '</div>' +
+                                (sub.port_number ? '<div><strong>Port:</strong> ' + escHtml(sub.port_number) + '</div>' : '') +
+                                '<div><strong>NAP:</strong> ' + escHtml(nap.name) + '</div>' +
+                                '<div><strong>Status:</strong> <span class="badge" style="background:' + dotColor + ';color:#fff;">' + escHtml(stateLabel || sub.status) + '</span></div>' +
+                                '</div>';
+
+                            L.circleMarker([subLat, subLng], {
+                                radius: 5,
+                                color: "#fff",
+                                weight: 1.5,
+                                fillColor: dotColor,
+                                fillOpacity: 0.9
+                            }).bindPopup(subPopup, { minWidth: 180 }).addTo(zoneMapLayer);
+
+                            L.polyline([[subLat, subLng], [napLat, napLng]], {
+                                color: dotColor,
+                                weight: 1.5,
+                                opacity: 0.7,
+                                dashArray: '4,4'
+                            }).addTo(zoneMapLayer);
+
+                            bounds.push([subLat, subLng]);
+                        });
+                    }
+                });
+
+                setTimeout(function () {
+                    zoneMap.invalidateSize();
+                    if (bounds.length > 1) {
+                        zoneMap.fitBounds(bounds, { padding: [40, 40] });
+                    } else if (bounds.length === 1) {
+                        zoneMap.setView(bounds[0], 14);
+                    }
+                }, 200);
+            }, 300);
+        }
+
+        function escHtml(str) {
+            if (str === null || str === undefined) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        $(document).on("click", ".btn-zone-map", function () {
+            var zoneId = String($(this).data("zone-id"));
+            var zoneCode = String($(this).data("zone"));
+            if (!zoneId) {
+                nxToast("info", "Zone not assigned.");
+                return;
+            }
+            renderZoneMap(zoneId, zoneCode);
         });
 
         setTimeout(function () {

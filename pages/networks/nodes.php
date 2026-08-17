@@ -14,11 +14,13 @@ auth_require_permission('networks.view');
 $canManage = auth_can('networks.manage');
 
 $allNodes = db_fetch_all(
-    'SELECT n.id, n.name, n.type, n.ports, n.latitude, n.longitude, n.coverage_m, n.line_color, n.is_active, n.is_approved, n.note,
+    'SELECT n.id, n.name, n.type, n.ports, n.latitude, n.longitude, n.coverage_m, n.line_color, n.zone_id, n.is_active, n.is_approved, n.note,
             n.in_reading, n.out_reading, n.port_reading,
-            p.id AS parent_id, p.name AS parent_name
+            p.id AS parent_id, p.name AS parent_name,
+            z.zone_code AS zone_name
      FROM nodes n
      LEFT JOIN nodes p ON p.id = n.parent_id
+     LEFT JOIN zones z ON z.id = n.zone_id AND z.deleted_at IS NULL
      WHERE n.deleted_at IS NULL
      ORDER BY n.name'
 );
@@ -27,6 +29,8 @@ $nodes = array_filter($allNodes, static fn (array $n): bool => (int) $n['is_appr
 $unconfirmedNodes = array_filter($allNodes, static fn (array $n): bool => (int) $n['is_approved'] !== 1);
 
 $nodeTypes = ['NAP', 'OLT', 'ONU', 'Router', 'Switch', 'Splitter', 'Access Point', 'Server', 'Tower', 'Repeater', 'Gateway', 'Other'];
+
+$zones = db_fetch_all('SELECT id, zone_code FROM zones WHERE deleted_at IS NULL ORDER BY zone_code');
 
 $renderNodeRow = static function (array $node, bool $canManage, bool $showApprove): string {
     ob_start();
@@ -44,6 +48,8 @@ $renderNodeRow = static function (array $node, bool $canManage, bool $showApprov
         data-lng="<?= $node['longitude'] !== null ? htmlspecialchars((string) $node['longitude']) : '' ?>"
         data-coverage="<?= $node['coverage_m'] !== null ? htmlspecialchars((string) $node['coverage_m']) : '' ?>"
         data-color="<?= htmlspecialchars($node['line_color']) ?>"
+        data-zone-id="<?= $node['zone_id'] !== null ? (int) $node['zone_id'] : '' ?>"
+        data-zone-name="<?= htmlspecialchars($node['zone_name'] ?? '') ?>"
         data-active="<?= (int) $node['is_active'] ?>"
         data-note="<?= htmlspecialchars($node['note'] ?? '') ?>">
         <td></td>
@@ -65,6 +71,7 @@ $renderNodeRow = static function (array $node, bool $canManage, bool $showApprov
         <td><?= $node['coverage_m'] !== null ? (float) $node['coverage_m'] : '<span class="text-muted-c">—</span>' ?></td>
         <td><?= $node['latitude'] !== null && $node['longitude'] !== null ? htmlspecialchars((string) $node['latitude'] . ', ' . (string) $node['longitude']) : '<span class="text-muted-c">—</span>' ?></td>
         <td><span class="color-swatch" style="background-color: <?= htmlspecialchars($node['line_color']) ?>;"></span></td>
+        <td><?= ($node['zone_name'] ?? '') !== '' ? htmlspecialchars($node['zone_name']) : '<span class="text-muted-c">—</span>' ?></td>
         <td>
             <?php $active = (int) $node['is_active'] === 1; ?>
             <span class="badge bg-<?= $active ? 'success' : 'secondary' ?>"><?= $active ? 'Active' : 'Inactive' ?></span>
@@ -164,6 +171,7 @@ $activePage = 'nodes';
                                         <th>Coverage (m)</th>
                                         <th>Latitude / Longitude</th>
                                         <th>Line Color</th>
+                                        <th>Zone</th>
                                         <th>Status</th>
                                         <?php if ($canManage): ?><th style="width: 120px;">Actions</th><?php endif; ?>
                                     </tr>
@@ -199,6 +207,7 @@ $activePage = 'nodes';
                                         <th>Coverage (m)</th>
                                         <th>Latitude / Longitude</th>
                                         <th>Line Color</th>
+                                        <th>Zone</th>
                                         <th>Status</th>
                                         <?php if ($canManage): ?><th style="width: 120px;">Actions</th><?php endif; ?>
                                     </tr>
@@ -291,6 +300,16 @@ $activePage = 'nodes';
                             <input type="text" class="form-control" id="line_color_hex" value="#2563eb" maxlength="7">
                         </div>
                     </div>
+                    <div class="col-md-6 d-none" id="zoneFieldWrap">
+                        <label for="zone_id" class="form-label">Zone</label>
+                        <select class="form-select" id="zone_id" name="zone_id">
+                            <option value="">No Zone</option>
+                            <?php foreach ($zones as $z): ?>
+                                <option value="<?= (int) $z['id'] ?>"><?= htmlspecialchars($z['zone_code']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="form-text">Zone where this NAP is located.</div>
+                    </div>
                     <div class="col-md-6">
                         <div class="form-check form-switch mt-4">
                             <input class="form-check-input" type="checkbox" id="is_active" name="is_active" value="1" checked>
@@ -323,6 +342,16 @@ $activePage = 'nodes';
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     initCrud('nodes');
+
+    function syncZoneField() {
+        var isNap = ($("#type").val() || "").toUpperCase() === "NAP";
+        $("#zoneFieldWrap").toggleClass("d-none", !isNap);
+        if (!isNap) {
+            $("#zone_id").val("");
+        }
+    }
+    $("#type").on("change", syncZoneField);
+    syncZoneField();
 </script>
 </body>
 </html>

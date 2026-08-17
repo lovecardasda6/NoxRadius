@@ -630,8 +630,10 @@
       $("#coverage_m").val(row.data("coverage") !== "" ? row.data("coverage") : "");
       $("#line_color").val(row.data("color") || "#2563eb");
       $("#line_color_hex").val(row.data("color") || "#2563eb");
+      $("#zone_id").val(row.data("zone-id") !== "" ? row.data("zone-id") : "");
       $("#note").val(row.data("note"));
       $("#is_active").prop("checked", parseInt(row.data("active"), 10) === 1);
+      if (typeof syncZoneField === "function") { syncZoneField(); }
       $("#nodeModal").modal("show");
     });
 
@@ -641,8 +643,10 @@
       $("#nodeId").val("");
       $("#line_color").val("#2563eb");
       $("#line_color_hex").val("#2563eb");
+      $("#zone_id").val("");
       $("#is_active").prop("checked", true);
       setParent("", "");
+      if (typeof syncZoneField === "function") { syncZoneField(); }
     });
 
     $("#nodeForm").off("submit").on("submit", function (e) {

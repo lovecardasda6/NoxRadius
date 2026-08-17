@@ -231,6 +231,12 @@ $activePage = 'ticket-list';
                         <dd class="col-sm-9"><?= $h((string) $ticket['contact_number']) === '' ? '<span class="text-muted-c">—</span>' : $h((string) $ticket['contact_number']) ?></dd>
                         <dt class="col-sm-3">Address</dt>
                         <dd class="col-sm-9"><?= $h((string) $ticket['address']) === '' ? '<span class="text-muted-c">—</span>' : $h((string) $ticket['address']) ?></dd>
+                        <?php if (($ticket['location_longitude'] ?? null) !== null && ($ticket['location_latitude'] ?? null) !== null): ?>
+                            <dt class="col-sm-3">Location</dt>
+                            <dd class="col-sm-9">
+                                <code class="small"><?= $h((string) $ticket['location_longitude']) ?>, <?= $h((string) $ticket['location_latitude']) ?></code>
+                            </dd>
+                        <?php endif; ?>
                         <dt class="col-sm-3">Agent Name</dt>
                         <dd class="col-sm-9"><?= $h((string) $ticket['agent_name']) === '' ? '<span class="text-muted-c">—</span>' : $h((string) $ticket['agent_name']) ?></dd>
                         <dt class="col-sm-3">Remarks</dt>

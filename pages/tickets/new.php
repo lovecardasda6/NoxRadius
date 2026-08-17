@@ -223,6 +223,11 @@ $activePage = 'ticket-new';
                                 <textarea class="form-control" id="address" name="address" rows="2"></textarea>
                             </div>
                             <div class="col-md-6">
+                                <label for="install_location" class="form-label">Location Longitude, Latitude <span class="text-muted-c small">(optional)</span></label>
+                                <input type="text" class="form-control" id="install_location" name="install_location" placeholder="e.g. 124.6472, 8.4822" autocomplete="off">
+                                <div class="form-text">Enter as <code>longitude, latitude</code>. Used to pin the installation location on the map.</div>
+                            </div>
+                            <div class="col-md-6">
                                 <label for="installation_date" class="form-label">Installation Date</label>
                                 <input type="datetime-local" class="form-control" id="installation_date" name="installation_date">
                             </div>

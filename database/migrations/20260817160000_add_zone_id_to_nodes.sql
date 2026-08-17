@@ -1,0 +1,3 @@
+ALTER TABLE nodes
+    ADD COLUMN zone_id INT UNSIGNED NULL AFTER line_color,
+    ADD CONSTRAINT fk_nodes_zone FOREIGN KEY (zone_id) REFERENCES zones(id) ON DELETE SET NULL;

@@ -169,6 +169,9 @@ switch ($field) {
         }
         $after['node_id'] = $nodeId;
 
+        $portNumber = trim((string) ($input['port_number'] ?? ''));
+        $after['port_number'] = $portNumber === '' ? null : $portNumber;
+
         $planId = ($input['plan_id'] ?? '') === '' ? null : (int) $input['plan_id'];
         if ($planId !== null && db_fetch_one('SELECT id FROM internet_plans WHERE id = :id AND deleted_at IS NULL', ['id' => $planId]) === null) {
             json_response(false, 'Invalid internet plan.');

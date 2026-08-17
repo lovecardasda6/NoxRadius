@@ -37,7 +37,8 @@ if ($ticket === null) {
 $affectedRows = db_fetch_all(
     'SELECT ts.id AS ts_id, ts.subscriber_id, s.first_name, s.middle_name, s.last_name, s.suffix,
             s.pppoe_username, s.status AS subscriber_status,
-            s.latitude, s.longitude, n.latitude AS node_latitude, n.longitude AS node_longitude,
+            s.latitude, s.longitude, s.port_number, s.general_address, s.mobile_number,
+            n.latitude AS node_latitude, n.longitude AS node_longitude, n.name AS node_name,
             ts.link_state AS snap_state, ts.link_last_seen AS snap_last_seen,
             ts.link_checked_at AS snap_checked_at, ts.checked_by,
             u.full_name AS checked_by_name
@@ -123,8 +124,21 @@ $activePage = 'tech-tickets';
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
     <link href="../../assets/css/technician.css" rel="stylesheet">
+    <style>
+        #techTicketMapModal .modal-dialog { width: 75vw; max-width: 75vw; height: 75vh; max-height: 75vh; margin: auto; }
+        #techTicketMapModal .modal-content { display: flex; flex-direction: column; height: 100%; }
+        #techTicketMapModal .modal-body { flex: 1 1 auto; padding: 0; overflow: hidden; }
+        #techTicketMap { height: 100%; width: 100%; z-index: 1; }
+        .gps-clickable { cursor: pointer; color: var(--bs-primary); text-decoration: none; }
+        .gps-clickable:hover { text-decoration: underline; }
+        .nx-map-pin { background: none; border: none; }
+        @media (max-width: 991.98px) {
+            #techTicketMapModal .modal-dialog { width: 95vw; max-width: 95vw; height: 90vh; max-height: 90vh; margin: 0; }
+        }
+    </style>
 </head>
 <body>
 
@@ -174,13 +188,9 @@ $activePage = 'tech-tickets';
                             <?php if ($gpsLat !== null && $gpsLng !== null): ?>
                                 <dt class="col-sm-5 col-xl-4">Location</dt>
                                 <dd class="col-sm-7 col-xl-8">
-                                    <a href="<?= BASE_URL ?>/pages/live-maps/index.php?focus_lat=<?= rawurlencode((string) $gpsLat) ?>&amp;focus_lng=<?= rawurlencode((string) $gpsLng) ?>&amp;focus_name=<?= rawurlencode((string) ($ticket['subscriber_name'] ?? '')) ?>" target="_blank" class="text-decoration-none">
-                                        <i class="bi bi-geo-alt me-1"></i><?= $h($gpsText($gpsLat, $gpsLng)) ?>
+                                    <a href="#" class="gps-clickable" onclick="event.preventDefault(); NXTicketMap.openPin('<?= $h((string) $gpsLat) ?>', '<?= $h((string) $gpsLng) ?>', '<?= $h((string) ($ticket['subscriber_name'] ?? $ticket['subject'])) ?>');">
+                                        <i class="bi bi-geo-alt me-1"></i><code class="small"><?= $h((string) $gpsLat) ?>, <?= $h((string) $gpsLng) ?></code>
                                     </a>
-                                </dd>
-                                <dt class="col-sm-5 col-xl-4">GPS Coordinate</dt>
-                                <dd class="col-sm-7 col-xl-8">
-                                    <code class="small"><?= $h((string) $gpsLat) ?>, <?= $h((string) $gpsLng) ?></code>
                                 </dd>
                             <?php endif; ?>
 
@@ -329,6 +339,9 @@ $activePage = 'tech-tickets';
                                         <tr>
                                             <th style="width: 50px;">#</th>
                                             <th>Subscriber</th>
+                                            <th>NAP Name</th>
+                                            <th>NAP Port #</th>
+                                            <th>NAP Location</th>
                                             <th>GPS Coordinate</th>
                                             <th>Status</th>
                                             <th>Last Seen</th>
@@ -343,6 +356,27 @@ $activePage = 'tech-tickets';
                                                     <div class="text-muted-c small"><?= $h($ar['account_id']) ?></div>
                                                 </td>
                                                 <td>
+                                                    <?php if (($ar['node_name'] ?? '') !== ''): ?>
+                                                        <?= $h($ar['node_name']) ?>
+                                                    <?php else: ?>
+                                                        <span class="text-muted-c">—</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td>
+                                                    <?php if (($ar['port_number'] ?? '') !== ''): ?>
+                                                        <?= $h($ar['port_number']) ?>
+                                                    <?php else: ?>
+                                                        <span class="text-muted-c">—</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td>
+                                                    <?php if ($ar['node_latitude'] !== null && $ar['node_longitude'] !== null): ?>
+                                                        <code class="small"><?= $h((string) $ar['node_latitude']) ?>, <?= $h((string) $ar['node_longitude']) ?></code>
+                                                    <?php else: ?>
+                                                        <span class="text-muted-c">—</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td>
                                                     <?php
                                                         [$subLat, $subLng] = $gpsPair(
                                                             $ar['latitude'] === null ? null : (string) $ar['latitude'],
@@ -352,7 +386,9 @@ $activePage = 'tech-tickets';
                                                         );
                                                     ?>
                                                     <?php if ($subLat !== null && $subLng !== null): ?>
-                                                        <code class="small"><?= $h((string) $subLat) ?>, <?= $h((string) $subLng) ?></code>
+                                                        <a href="#" class="gps-clickable" onclick="event.preventDefault(); NXTicketMap.openPin('<?= $h((string) $subLat) ?>', '<?= $h((string) $subLng) ?>', '<?= $h($ar['subscriber_name']) ?>');">
+                                                            <code class="small"><?= $h((string) $subLat) ?>, <?= $h((string) $subLng) ?></code>
+                                                        </a>
                                                     <?php else: ?>
                                                         <span class="text-muted-c">—</span>
                                                     <?php endif; ?>
@@ -385,13 +421,29 @@ $activePage = 'tech-tickets';
 
 <div id="nxToast"></div>
 
+<div class="modal fade" id="techTicketMapModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title" id="techTicketMapModalLabel">Ticket Location</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="techTicketMap"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="../../assets/js/dashboard.js"></script>
 <script src="../../assets/js/technician.js"></script>
+<script src="../../assets/js/tech-ticket-map.js"></script>
 <script src="../../assets/js/pwa-register.js"></script>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
@@ -417,7 +469,7 @@ $activePage = 'tech-tickets';
                     pageLength: 10,
                     lengthChange: false,
                     order: [[1, "asc"]],
-                    columnDefs: [{ orderable: false, targets: [0, 2, 3, 4] }],
+                    columnDefs: [{ orderable: false, targets: [0, 2, 3, 4, 5, 6, 7] }],
                     language: {
                         info: "Showing _START_ to _END_ of _TOTAL_ subscribers",
                         infoEmpty: "No affected subscribers",

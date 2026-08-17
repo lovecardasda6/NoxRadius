@@ -15,7 +15,10 @@ auth_require_permission('subscribers.view');
 $id = (int) ($_GET['id'] ?? 0);
 
 $s = db_fetch_one(
-    'SELECT s.*, b.name AS branch_name, p.name AS plan_name, p.category AS plan_category, n.name AS node_name, n.type AS node_type, z.zone_code AS zone_name
+    'SELECT s.*, b.name AS branch_name, p.name AS plan_name, p.category AS plan_category,
+            n.name AS node_name, n.type AS node_type,
+            n.latitude AS node_latitude, n.longitude AS node_longitude,
+            z.zone_code AS zone_name
      FROM subscribers s
      LEFT JOIN branches b ON b.id = s.branch_id AND b.deleted_at IS NULL
      LEFT JOIN internet_plans p ON p.id = s.plan_id
@@ -48,6 +51,11 @@ $accountId = 100000 + (int) $s['id'];
 $gps = '';
 if ($s['latitude'] !== null && $s['longitude'] !== null) {
     $gps = rtrim(rtrim((string) $s['latitude'], '0'), '.') . ', ' . rtrim(rtrim((string) $s['longitude'], '0'), '.');
+}
+
+$napGps = '';
+if (($s['node_latitude'] ?? null) !== null && ($s['node_longitude'] ?? null) !== null) {
+    $napGps = rtrim(rtrim((string) $s['node_latitude'], '0'), '.') . ', ' . rtrim(rtrim((string) $s['node_longitude'], '0'), '.');
 }
 
 $badge = match ($s['status']) {
@@ -354,6 +362,34 @@ $row = function (string $label, string $value): string {
                             <?php if ($canManage): ?>
                                 <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="location"><i class="bi bi-pencil"></i></button>
                             <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="profile-stat mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
+                                <div class="text-muted-c small text-uppercase">NAP Name</div>
+                                <div class="fw-semibold"><?= ($s['node_name'] ?? '') !== '' ? htmlspecialchars(($s['node_type'] !== '' ? $s['node_type'] . ' — ' : '') . $s['node_name']) : '<span class="text-muted-c">—</span>' ?></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="profile-stat mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
+                                <div class="text-muted-c small text-uppercase">NAP Location</div>
+                                <?php if ($napGps !== ''): ?>
+                                    <div class="fw-semibold small"><code><?= htmlspecialchars($napGps) ?></code></div>
+                                <?php else: ?>
+                                    <div class="fw-semibold small">—</div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="profile-stat mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
+                                <div class="text-muted-c small text-uppercase">NAP Port #</div>
+                                <div class="fw-semibold"><?= ($s['port_number'] ?? '') !== '' ? htmlspecialchars($s['port_number']) : '<span class="text-muted-c">—</span>' ?></div>
+                            </div>
                         </div>
                     </div>
                     <div class="profile-stat mb-3">
@@ -824,6 +860,11 @@ $row = function (string $label, string $value): string {
                                     <label for="network_ont_serial" class="form-label">ONT Serial</label>
                                     <input type="text" class="form-control" id="network_ont_serial" name="ont_serial" placeholder="e.g. VSOLTEST0001" value="<?= $onu !== null ? htmlspecialchars((string) ($onu['ont_serial'] ?? '')) : '' ?>"<?= $ro ?>>
                                     <div class="form-text">Used to match OLT dying-gasp / LOS alarms to this subscriber.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="network_port_number" class="form-label">NAP Port #</label>
+                                    <input type="text" class="form-control" id="network_port_number" name="port_number" placeholder="e.g. 1, 2A, 3-B" value="<?= htmlspecialchars((string) ($s['port_number'] ?? '')) ?>"<?= $ro ?>>
+                                    <div class="form-text">The port number assigned to this subscriber on the NAP.</div>
                                 </div>
                             </div>
                         </div>

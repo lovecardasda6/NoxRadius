@@ -138,8 +138,19 @@ $activePage = 'tech-dashboard';
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
     <link href="../../assets/css/technician.css" rel="stylesheet">
+    <style>
+        #offlineTicketMapModal .modal-dialog { width: 75vw; max-width: 75vw; height: 75vh; max-height: 75vh; margin: auto; }
+        #offlineTicketMapModal .modal-content { display: flex; flex-direction: column; height: 100%; }
+        #offlineTicketMapModal .modal-body { flex: 1 1 auto; padding: 0; overflow: hidden; }
+        #offlineTicketMap { height: 100%; width: 100%; z-index: 1; }
+        .nx-map-pin { background: none; border: none; }
+        @media (max-width: 991.98px) {
+            #offlineTicketMapModal .modal-dialog { width: 95vw; max-width: 95vw; height: 90vh; max-height: 90vh; margin: 0; }
+        }
+    </style>
 </head>
 <body>
 
@@ -296,6 +307,27 @@ $activePage = 'tech-dashboard';
             </div>
         </div>
 
+        <div class="card mb-3">
+            <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <span><i class="bi bi-cloud-download me-1"></i> Offline Ticket Locations</span>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button class="btn btn-sm btn-primary" id="btnDownloadTickets" title="Download ticket locations for offline use">
+                        <i class="bi bi-arrow-down-circle me-1"></i> Download Tickets
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary" id="btnRefreshTickets" title="Refresh ticket data from server">
+                        <i class="bi bi-arrow-repeat me-1"></i> Refresh
+                    </button>
+                    <button class="btn btn-sm btn-outline-primary" id="btnViewOfflineMap" title="View downloaded ticket locations on map">
+                        <i class="bi bi-map me-1"></i> Ticket Location Map
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="offlineStatus" class="mb-2"></div>
+                <div class="form-text">Download ticket locations before heading to areas with no internet. Saved ticket data is stored on this device and available offline.</div>
+            </div>
+        </div>
+
         <div class="card">
             <div class="card-header d-flex align-items-center justify-content-between">
                 <span><i class="bi bi-clock-history me-1"></i> Recent Tickets</span>
@@ -374,13 +406,31 @@ $activePage = 'tech-dashboard';
     </div>
 </div>
 
+<div id="nxToast"></div>
+
+<div class="modal fade" id="offlineTicketMapModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title">Offline Ticket Locations</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="offlineTicketMap"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="../../assets/js/dashboard.js"></script>
 <script src="../../assets/js/technician.js"></script>
+<script src="../../assets/js/offline-tickets.js"></script>
 <script src="../../assets/js/pwa-register.js"></script>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;

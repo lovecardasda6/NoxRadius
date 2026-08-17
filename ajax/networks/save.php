@@ -38,6 +38,7 @@ $portReading = ($input['port_reading'] ?? '') === '' ? null : (int) $input['port
 $coverageM = ($input['coverage_m'] ?? '') === '' ? null : (float) $input['coverage_m'];
 $latitude = ($input['latitude'] ?? '') === '' ? null : (float) $input['latitude'];
 $longitude = ($input['longitude'] ?? '') === '' ? null : (float) $input['longitude'];
+$zoneId = ($input['zone_id'] ?? '') === '' ? null : (int) $input['zone_id'];
 
 if ($latitude === null && $longitude !== null) {
     json_response(false, 'Latitude is required when longitude is set.');
@@ -66,6 +67,7 @@ $data = [
     'longitude' => $longitude,
     'coverage_m' => $coverageM,
     'line_color' => strtolower($lineColor),
+    'zone_id' => $zoneId,
     'is_active' => isset($input['is_active']) ? 1 : 0,
     'note' => $input['note'] ?? '',
 ];

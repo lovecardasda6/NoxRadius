@@ -190,6 +190,20 @@ $data = [
     'resolved_at' => $status === 'resolved' ? date('Y-m-d H:i:s') : null,
 ];
 
+if ($type === 'install') {
+    $locationRaw = trim((string) ($input['install_location'] ?? ''));
+    if ($locationRaw !== '') {
+        $parts = array_map('trim', explode(',', $locationRaw));
+        $lng = $parts[0] ?? '';
+        $lat = $parts[1] ?? '';
+        $data['location_longitude'] = ($lng !== '' && is_numeric($lng)) ? (float) $lng : null;
+        $data['location_latitude'] = ($lat !== '' && is_numeric($lat)) ? (float) $lat : null;
+    } else {
+        $data['location_longitude'] = null;
+        $data['location_latitude'] = null;
+    }
+}
+
 try {
     if ($id > 0) {
         $existing = db_fetch_one('SELECT * FROM tickets WHERE id = :id AND deleted_at IS NULL', ['id' => $id]);
