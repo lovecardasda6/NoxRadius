@@ -32,7 +32,8 @@ if ($teamId > 0) {
 }
 
 $teamRows = db_fetch_all(
-    'SELECT t.id, t.name, t.branch_id, b.name AS branch_name
+    'SELECT t.id, t.name, t.branch_id, b.name AS branch_name,
+            t.latitude, t.longitude
      FROM teams t
      LEFT JOIN branches b ON b.id = t.branch_id
      WHERE ' . $teamWhere . '
@@ -57,42 +58,39 @@ foreach ($countRows as $row) {
     ];
 }
 
-// Composition per team, joined to the latest `team` broadcast per member so the
-// map can drop a red pin at each member's current position.
+// Composition per team — member names/roles for the side panel.  The map pin
+// uses the `teams` table longitude/latitude (set by the team portal GPS
+// broadcast), so no per-member telemetry join is needed.
 $memberRows = db_fetch_all(
     'SELECT tm.team_id, tm.employee_id, tm.team_role,
             e.user_id,
-            CONCAT(e.first_name, " ", e.last_name) AS name,
-            tl.latitude, tl.longitude, tl.recorded_at
+            CONCAT(e.first_name, " ", e.last_name) AS name
      FROM team_members tm
      LEFT JOIN employees e ON e.id = tm.employee_id AND e.deleted_at IS NULL
-     LEFT JOIN team tl ON tl.user_id = e.user_id
-        AND tl.id = (SELECT MAX(t2.id) FROM team t2 WHERE t2.user_id = e.user_id)
      WHERE tm.deleted_at IS NULL
      ORDER BY e.first_name, e.last_name'
 );
 $membersByTeam = [];
 foreach ($memberRows as $m) {
-    $hasFix = $m['latitude'] !== null && $m['longitude'] !== null;
     $membersByTeam[(int) $m['team_id']][] = [
         'employee_id' => (int) $m['employee_id'],
         'user_id' => $m['user_id'] !== null ? (int) $m['user_id'] : null,
         'name' => (string) ($m['name'] ?? ''),
         'position' => $m['team_role'] === 'team_leader' ? 'leader' : 'member',
-        'latitude' => $hasFix ? (float) $m['latitude'] : null,
-        'longitude' => $hasFix ? (float) $m['longitude'] : null,
-        'recorded_at' => $m['recorded_at'] !== null ? (string) $m['recorded_at'] : null,
     ];
 }
 
 $teams = [];
 foreach ($teamRows as $t) {
     $id = (int) $t['id'];
+    $hasGps = $t['latitude'] !== null && $t['longitude'] !== null;
     $teams[] = [
         'id' => $id,
         'name' => (string) $t['name'],
         'branch_id' => $t['branch_id'] !== null ? (int) $t['branch_id'] : null,
         'branch_name' => (string) ($t['branch_name'] ?? ''),
+        'latitude' => $hasGps ? (float) $t['latitude'] : null,
+        'longitude' => $hasGps ? (float) $t['longitude'] : null,
         'ticket_count' => $countMap[$id]['total'] ?? 0,
         'open_count' => $countMap[$id]['open'] ?? 0,
         'members' => $membersByTeam[$id] ?? [],

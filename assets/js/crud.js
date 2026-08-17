@@ -169,6 +169,7 @@
       $("#latitude").val($btn.data("latitude"));
       $("#longitude").val($btn.data("longitude"));
       $("#status").val($btn.data("status") === 0 ? "0" : "1");
+      $(".gps-field").show();
       $("#teamModal").modal("show");
     });
 
@@ -178,6 +179,7 @@
       $("#teamId").val("");
       $("#passwordHelp").text("Required when creating a new team.");
       $("#status").val("1");
+      $(".gps-field").hide();
     });
 
     $("#teamForm").off("submit").on("submit", function (e) {

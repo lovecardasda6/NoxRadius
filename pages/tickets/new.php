@@ -114,6 +114,10 @@ $activePage = 'ticket-new';
         .member-row:hover {
             background-color: rgba(37, 99, 235, 0.06);
         }
+        .nx-map-pin {
+            background: none;
+            border: none;
+        }
         @media (max-width: 991.98px) {
             #teamMapModal .modal-dialog {
                 width: 90vw;
@@ -317,7 +321,7 @@ $activePage = 'ticket-new';
                         <div class="flex-grow-1 overflow-auto" id="teamListWrap">
                             <div id="teamList"></div>
                         </div>
-                        <div class="p-2 border-top small text-muted-c">Red pins are team members; orange/green pins are the branch's repair tickets at the subscriber location.</div>
+                        <div class="p-2 border-top small text-muted-c">Rose pins are team locations; gray pins are repair tickets (green when assigned to the selected team).</div>
                     </div>
                 </div>
             </div>
@@ -531,7 +535,10 @@ $activePage = 'ticket-new';
             if (window.NXTeamMap && typeof window.NXTeamMap.open === "function") {
                 window.NXTeamMap.open({
                     branchId: $("#repair_branch_id").val() || "",
-                    teamId: $("#repair_team_id").val() || ""
+                    onAssign: function (teamId, teamName) {
+                        filterTeamsByBranch($("#repair_branch_id"), $("#repair_team_id"));
+                        $("#repair_team_id").val(teamId);
+                    }
                 });
             }
         });
@@ -540,7 +547,10 @@ $activePage = 'ticket-new';
             if (window.NXTeamMap && typeof window.NXTeamMap.open === "function") {
                 window.NXTeamMap.open({
                     branchId: $("#branch_id").val() || "",
-                    teamId: $("#team_id").val() || ""
+                    onAssign: function (teamId, teamName) {
+                        filterTeamsByBranch($("#branch_id"), $("#team_id"));
+                        $("#team_id").val(teamId);
+                    }
                 });
             }
         });

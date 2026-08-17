@@ -42,6 +42,70 @@ $activePage = 'team-list';
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
+    <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+    <style>
+        #teamMapModal .modal-dialog {
+            width: 75vw;
+            max-width: 75vw;
+            height: 75vh;
+            max-height: 75vh;
+            margin: auto;
+        }
+        #teamMapModal .modal-content {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        #teamMapModal .modal-body {
+            flex: 1 1 auto;
+            padding: 0;
+            overflow: hidden;
+        }
+        #teamMapModal .modal-body .row {
+            height: 100%;
+        }
+        #teamMap {
+            height: 100%;
+            width: 100%;
+            z-index: 1;
+        }
+        .tech-item {
+            padding: 0.6rem 0.75rem;
+            border-bottom: 1px solid var(--nx-border);
+            cursor: pointer;
+        }
+        .tech-item:hover {
+            background-color: rgba(37, 99, 235, 0.06);
+        }
+        .tech-item.active {
+            background-color: rgba(37, 99, 235, 0.14);
+            border-left: 3px solid #2563eb;
+        }
+        .tech-item .tech-name {
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+        .member-row {
+            border-radius: 0.375rem;
+            cursor: pointer;
+        }
+        .member-row:hover {
+            background-color: rgba(37, 99, 235, 0.06);
+        }
+        .nx-map-pin {
+            background: none;
+            border: none;
+        }
+        @media (max-width: 991.98px) {
+            #teamMapModal .modal-dialog {
+                width: 90vw;
+                max-width: 90vw;
+                height: 90vh;
+                max-height: 90vh;
+                margin: 0;
+            }
+        }
+    </style>
 </head>
 <body>
 
@@ -53,11 +117,16 @@ $activePage = 'team-list';
     <div class="page-content">
         <div class="d-flex align-items-center justify-content-between mb-3">
             <span class="text-muted-c small">Field technician teams</span>
-            <?php if ($canManage): ?>
-                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#teamModal" id="addTeamBtn">
-                    <i class="bi bi-plus-lg"></i> Add Team
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-primary" id="locateTeamBtn" title="View team locations on a map">
+                    <i class="bi bi-geo-alt-fill me-1"></i>Locate Team
                 </button>
-            <?php endif; ?>
+                <?php if ($canManage): ?>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#teamModal" id="addTeamBtn">
+                        <i class="bi bi-plus-lg"></i> Add Team
+                    </button>
+                <?php endif; ?>
+            </div>
         </div>
 
         <div class="card">
@@ -141,7 +210,7 @@ $activePage = 'team-list';
 
 <div class="modal fade" id="teamModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
-        <form class="modal-content" id="teamForm" novalidate>
+        <form class="modal-content" id="teamForm" method="post" action="../../ajax/teams/save.php" novalidate>
             <?= csrf_field() ?>
             <input type="hidden" name="id" id="teamId" value="">
             <div class="modal-header">
@@ -178,19 +247,19 @@ $activePage = 'team-list';
                         <div class="form-text" id="passwordHelp">Leave blank on edit to keep the current password.</div>
                     </div>
                     <div class="col-md-6">
-                        <label for="latitude" class="form-label">Latitude</label>
-                        <input type="number" step="any" class="form-control" id="latitude" name="latitude" min="-90" max="90">
-                    </div>
-                    <div class="col-md-6">
-                        <label for="longitude" class="form-label">Longitude</label>
-                        <input type="number" step="any" class="form-control" id="longitude" name="longitude" min="-180" max="180">
-                    </div>
-                    <div class="col-md-6">
                         <label for="status" class="form-label">Status</label>
                         <select class="form-select" id="status" name="status">
                             <option value="1">Active</option>
                             <option value="0">Inactive</option>
                         </select>
+                    </div>
+                    <div class="col-md-6 gps-field" style="display:none;">
+                        <label for="latitude" class="form-label">Latitude</label>
+                        <input type="number" step="any" class="form-control" id="latitude" name="latitude" min="-90" max="90">
+                    </div>
+                    <div class="col-md-6 gps-field" style="display:none;">
+                        <label for="longitude" class="form-label">Longitude</label>
+                        <input type="number" step="any" class="form-control" id="longitude" name="longitude" min="-180" max="180">
                     </div>
                 </div>
             </div>
@@ -204,16 +273,54 @@ $activePage = 'team-list';
 
 <div id="nxToast"></div>
 
+<div class="modal fade" id="teamMapModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title"><i class="bi bi-geo-alt me-1"></i>Locate Team</span>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-0">
+                    <div class="col-10 position-relative">
+                        <div id="teamMap"></div>
+                    </div>
+                    <div class="col-2 d-flex flex-column border-start">
+                        <div class="tech-panel-title px-3 py-2 fw-semibold border-bottom">
+                            <i class="bi bi-people me-1"></i> Teams
+                        </div>
+                        <div class="flex-grow-1 overflow-auto" id="teamListWrap">
+                            <div id="teamList"></div>
+                        </div>
+                        <div class="p-2 border-top small text-muted-c">Rose pins are team locations; gray pins are repair tickets (green when assigned to the selected team).</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="../../assets/js/team-location-map.js"></script>
 <script src="../../assets/js/dashboard.js"></script>
 <script src="../../assets/js/crud.js"></script>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
+    window.BASE_URL = <?= json_encode(BASE_URL) ?>;
     initCrud('teams');
+
+    $(function () {
+        $("#locateTeamBtn").on("click", function () {
+            if (window.NXTeamMap && typeof window.NXTeamMap.open === "function") {
+                window.NXTeamMap.open({});
+            }
+        });
+    });
 </script>
 </body>
 </html>

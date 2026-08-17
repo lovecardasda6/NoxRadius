@@ -46,6 +46,25 @@ if ($teamId !== null) {
         'id = :id',
         ['id' => $teamId]
     );
+
+    // Also write into the `team` GPS telemetry table for every member that has
+    // a linked user_id, so the Locate Team map (which reads `team`) can show
+    // pins even when the team portal broadcast originates from a team session.
+    $teamMembers = db_fetch_all(
+        'SELECT e.user_id
+         FROM team_members tm
+         INNER JOIN employees e ON e.id = tm.employee_id AND e.deleted_at IS NULL
+         WHERE tm.team_id = :tid AND tm.deleted_at IS NULL AND e.user_id IS NOT NULL',
+        ['tid' => $teamId]
+    );
+    foreach ($teamMembers as $tm) {
+        db_insert('team', [
+            'user_id' => (int) $tm['user_id'],
+            'latitude' => $latitude,
+            'longitude' => $longitude,
+        ]);
+    }
+
     json_response(true, 'Location updated.', ['recorded_at' => date('Y-m-d H:i:s')]);
 }
 
@@ -86,6 +105,24 @@ try {
         'latitude' => $latitude,
         'longitude' => $longitude,
     ]);
+
+    // Also update the `teams` table so the admin panel and monitoring pages
+    // show the team's latest GPS coordinates in real time.
+    $myTeam = db_fetch_one(
+        'SELECT tm.team_id FROM team_members tm
+         INNER JOIN employees e ON e.id = tm.employee_id AND e.deleted_at IS NULL
+         WHERE e.user_id = :uid AND tm.deleted_at IS NULL
+         ORDER BY tm.team_id LIMIT 1',
+        ['uid' => $userId]
+    );
+    if ($myTeam !== null) {
+        db_update(
+            'teams',
+            ['longitude' => $longitude, 'latitude' => $latitude],
+            'id = :id',
+            ['id' => (int) $myTeam['team_id']]
+        );
+    }
 
     json_response(true, 'Location updated.', ['recorded_at' => date('Y-m-d H:i:s')]);
 } catch (Throwable $e) {

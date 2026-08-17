@@ -188,9 +188,7 @@ $activePage = 'tech-dashboard';
                                         <td class="text-end"><?= (int) ($row['overdue'] ?? 0) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
-                                <?php if ($todayComposition === []): ?>
-                                    <tr><td colspan="6" class="text-center text-muted-c py-4">No members assigned to this team yet.</td></tr>
-                                <?php endif; ?>
+
                             </tbody>
                         </table>
                     </div>
@@ -254,7 +252,7 @@ $activePage = 'tech-dashboard';
         <div class="card mb-3">
             <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <span><i class="bi bi-geo-alt-fill me-1"></i> Team Location Broadcast</span>
-                <span class="text-muted-c small">Refreshes every 3 minutes</span>
+                <span class="text-muted-c small">Refreshes every 5 minutes</span>
             </div>
             <div class="card-body">
                 <div class="d-flex flex-wrap gap-4 align-items-center">
@@ -270,7 +268,7 @@ $activePage = 'tech-dashboard';
                         <i class="bi bi-send me-1"></i> Broadcast now
                     </button>
                 </div>
-                <div class="form-text mt-2">The device captures its initial position when you save the composition and re-broadcasts its location every 3 minutes while the page is open.</div>
+                <div class="form-text mt-2">The device captures its initial position when you save the composition and re-broadcasts its location every 5 minutes while the page is open.</div>
             </div>
         </div>
 
@@ -366,7 +364,7 @@ $activePage = 'tech-dashboard';
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     window.NX_COMPOSITION_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/composition_save.php";
     window.NX_LOCATION_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/location_update.php";
-    window.NX_GPS_INTERVAL_MS = 180000;
+    window.NX_GPS_INTERVAL_MS = 300000;
     window.NX_GPS_EMPLOYEE_ID = <?= (int) $gpsEmployeeId ?>;
     window.NX_GPS_EMPLOYEE_ROLE = <?= json_encode($gpsEmployeeRole) ?>;
     window.NX_GPS_TEAM_MODE = <?= $isTeam ? 'true' : 'false' ?>;
