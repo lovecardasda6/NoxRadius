@@ -96,7 +96,7 @@ try {
     $new = team_composition();
     audit_log('teams', 'update', 'Updated team composition', $prev, $new);
 
-    json_response(true, 'Team composition updated.', ['roster' => $new]);
+    json_response(true, 'Team composition updated.', ['composition' => $new, 'roster' => $new]);
 } catch (Throwable $e) {
     json_response(false, 'Database error occurred.', [], 500);
 }

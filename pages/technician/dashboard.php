@@ -33,12 +33,23 @@ if ($isTeam) {
         header('Location: ' . BASE_URL . '/pages/technician/login.php');
         exit;
     }
-    $todayComposition = team_members_with_counts($teamId);
-    $candidates = [];
-    $assignedTodayIds = [];
+    $todayComposition = team_composition();
+    $candidates = technician_candidates();
+    $assignedTodayIds = array_map(fn($r) => (int) $r['employee_id'], $todayComposition);
 
     $gpsEmployeeId = 0;
     $gpsEmployeeRole = '';
+    foreach ($todayComposition as $row) {
+        if ($row['team_role'] === 'team_leader') {
+            $gpsEmployeeId = (int) $row['employee_id'];
+            $gpsEmployeeRole = 'leader';
+            break;
+        }
+    }
+    if ($gpsEmployeeId === 0 && isset($todayComposition[0])) {
+        $gpsEmployeeId = (int) $todayComposition[0]['employee_id'];
+        $gpsEmployeeRole = 'member';
+    }
 
     $stats = [];
     $stats['open'] = (int) (db_fetch_one('SELECT COUNT(*) AS c FROM tickets WHERE deleted_at IS NULL AND status IN ("open", "in_progress")')['c'] ?? 0);
@@ -158,40 +169,53 @@ $activePage = 'tech-dashboard';
             <div class="card mb-3">
                 <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <span><i class="bi bi-people-fill me-1"></i> Team Composition <span class="text-muted-c small">(<?= htmlspecialchars($team['name']) ?><?= $team['branch_name'] !== null ? ' · ' . htmlspecialchars($team['branch_name']) : '' ?>)</span></span>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button type="button" class="btn btn-sm btn-primary" id="selectLeaderBtn">
+                            <i class="bi bi-star-fill me-1"></i> Select Team Leader
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="selectMemberBtn">
+                            <i class="bi bi-person-plus me-1"></i> Select Team Member
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table id="teamMembersTable" class="table table-hover align-middle mb-0 w-100">
+                        <table id="todayCompositionTable" class="table table-hover align-middle mb-0 w-100">
                             <thead>
                                 <tr>
                                     <th style="width: 60px;">#</th>
-                                    <th>Member Name</th>
-                                    <th>Position</th>
+                                    <th>Employee Name</th>
                                     <th>Team Role</th>
-                                    <th class="text-end">Today</th>
-                                    <th class="text-end">Overdue</th>
+                                    <th class="text-end" style="width: 130px;">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($todayComposition as $row): ?>
-                                    <tr>
-                                        <td></td>
-                                        <td class="fw-semibold"><?= htmlspecialchars($row['name']) ?></td>
-                                        <td><?= htmlspecialchars((string) ($row['position'] ?? '')) ?></td>
-                                        <td>
-                                            <span class="badge <?= $row['team_role'] === 'team_leader' ? 'bg-primary' : 'bg-secondary' ?>">
-                                                <i class="bi <?= $row['team_role'] === 'team_leader' ? 'bi-star-fill' : 'bi-person-fill' ?> me-1"></i>
-                                                <?= $row['team_role'] === 'team_leader' ? 'Leader' : 'Member' ?>
-                                            </span>
-                                        </td>
-                                        <td class="text-end"><?= (int) ($row['today'] ?? 0) ?></td>
-                                        <td class="text-end"><?= (int) ($row['overdue'] ?? 0) ?></td>
-                                    </tr>
-                                <?php endforeach; ?>
-
+                                <?php if ($todayComposition !== []): ?>
+                                    <?php foreach ($todayComposition as $row): ?>
+                                        <tr>
+                                            <td></td>
+                                            <td class="fw-semibold"><?= htmlspecialchars($row['name']) ?></td>
+                                            <td>
+                                                <span class="badge <?= $row['team_role'] === 'team_leader' ? 'bg-primary' : 'bg-secondary' ?>">
+                                                    <i class="bi <?= $row['team_role'] === 'team_leader' ? 'bi-star-fill' : 'bi-person-fill' ?> me-1"></i>
+                                                    <?= $row['team_role'] === 'team_leader' ? 'Leader' : 'Member' ?>
+                                                </span>
+                                            </td>
+                                            <td class="text-end">
+                                                <button class="btn btn-sm btn-outline-danger btn-remove-tech"
+                                                        data-id="<?= (int) $row['employee_id'] ?>"
+                                                        data-name="<?= htmlspecialchars($row['name']) ?>"
+                                                        title="Remove from composition">
+                                                    <i class="bi bi-x-lg"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </tbody>
                         </table>
                     </div>
+                    <div class="form-text mt-2">Update the on-duty team composition. Select a member or leader to change it.</div>
                 </div>
             </div>
         <?php else: ?>
@@ -318,7 +342,6 @@ $activePage = 'tech-dashboard';
     </div>
 </main>
 
-<?php if (!$isTeam): ?>
 <div class="modal fade" id="techPickerModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
@@ -350,7 +373,6 @@ $activePage = 'tech-dashboard';
         </div>
     </div>
 </div>
-<?php endif; ?>
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -362,7 +384,7 @@ $activePage = 'tech-dashboard';
 <script src="../../assets/js/pwa-register.js"></script>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
-    window.NX_COMPOSITION_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/composition_save.php";
+    window.NX_COMPOSITION_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/<?= $isTeam ? 'roster_save' : 'composition_save' ?>.php";
     window.NX_LOCATION_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/location_update.php";
     window.NX_GPS_INTERVAL_MS = 300000;
     window.NX_GPS_EMPLOYEE_ID = <?= (int) $gpsEmployeeId ?>;

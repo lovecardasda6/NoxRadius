@@ -12,6 +12,7 @@ tech_require();
 
 $tickets = db_fetch_all(
     'SELECT t.*, CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
+            s.latitude, s.longitude,
             (SELECT COUNT(*) FROM ticket_subscribers ts
              WHERE ts.ticket_id = t.id AND ts.deleted_at IS NULL) AS affected_count
      FROM tickets t
@@ -64,11 +65,13 @@ $activePage = 'tech-tickets';
                                 <th>Type</th>
                                 <th>Subject</th>
                                 <th>Subscriber</th>
+                                <th>GPS Coordinate</th>
                                 <th>Status</th>
                                 <th>Priority</th>
                                 <th>Category</th>
                                 <th>Install Date</th>
                                 <th>Created</th>
+                                <th style="width: 80px;">Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -87,6 +90,17 @@ $activePage = 'tech-tickets';
                                             <div class="text-muted-c small mt-1"><?= (int) $t['affected_count'] ?> affected</div>
                                         <?php elseif ($t['subscriber_id'] !== null): ?>
                                             <?= htmlspecialchars($t['subscriber_name']) ?>
+                                        <?php else: ?>
+                                            <span class="text-muted-c">—</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php
+                                        $lat = $t['latitude'] !== null ? (string) $t['latitude'] : '';
+                                        $lng = $t['longitude'] !== null ? (string) $t['longitude'] : '';
+                                        ?>
+                                        <?php if ($lat !== '' && $lng !== ''): ?>
+                                            <code class="small"><?= htmlspecialchars($lat) ?>, <?= htmlspecialchars($lng) ?></code>
                                         <?php else: ?>
                                             <span class="text-muted-c">—</span>
                                         <?php endif; ?>
@@ -118,6 +132,11 @@ $activePage = 'tech-tickets';
                                     <td><?= htmlspecialchars($t['category']) ?></td>
                                     <td><?= $t['scheduled_at'] !== null ? htmlspecialchars(date('d/m/Y H:i', strtotime((string) $t['scheduled_at']))) : '<span class="text-muted-c">—</span>' ?></td>
                                     <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $t['created_at']))) ?></td>
+                                    <td>
+                                        <a href="ticket.php?id=<?= (int) $t['id'] ?>" class="btn btn-sm btn-outline-primary" title="Execute">
+                                            <i class="bi bi-box-arrow-up-right"></i>
+                                        </a>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -141,7 +160,7 @@ $activePage = 'tech-tickets';
 <script src="../../assets/js/pwa-register.js"></script>
 <script>
     $(function () {
-        CRUD.initTable("#techTicketsTable", { order: [[8, "desc"]] });
+        CRUD.initTable("#techTicketsTable", { order: [[9, "desc"]], columnDefs: [{ orderable: false, targets: [0, 4, 10] }] });
     });
 </script>
 </body>

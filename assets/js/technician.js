@@ -235,11 +235,12 @@
           // update in place (no page reload) and so later leader/member picks
           // always build on the full, current team instead of clearing it.
           window.NX_TODAY_COMPOSITION = (res.composition || []).map(function (r) {
+            var rawRole = r.team_role || "member";
             return {
               id: parseInt(r.id, 10) || 0,
               employee_id: parseInt(r.employee_id, 10) || 0,
               name: r.name || "",
-              role: r.team_role || "member"
+              role: rawRole === "team_leader" ? "leader" : (rawRole === "leader" ? "leader" : "member")
             };
           });
           renderCompositionTable();
