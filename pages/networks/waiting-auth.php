@@ -102,7 +102,7 @@ $activePage = 'waiting-auth';
 
         <div class="card">
             <div class="card-header">
-                <span><i class="bi bi-shield-exclamation me-1"></i> Unauthorized ONUs</span>
+                <span><i class="bi bi-shield-exclamation me-1"></i> Waiting Auth ONUs</span>
                 <?php if ($total > 0): ?>
                     <span class="badge bg-warning text-dark ms-1"><?= $total ?> ONU<?= $total !== 1 ? 's' : '' ?></span>
                 <?php endif; ?>

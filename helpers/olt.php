@@ -104,6 +104,7 @@ function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
         $state = 'offline_unknown';
     }
     $serial = ($row['ont_serial'] ?? '') === '' ? null : strtoupper(trim((string) $row['ont_serial']));
+    $macAddr = ($row['mac_address'] ?? '') === '' ? null : strtoupper(trim((string) $row['mac_address']));
     $raw = ($row['raw_state'] ?? '') === '' ? null : trim((string) $row['raw_state']);
     $regist = ($row['last_regist_at'] ?? '') === '' ? null : trim((string) $row['last_regist_at']);
     $deregist = ($row['last_deregist_at'] ?? '') === '' ? null : trim((string) $row['last_deregist_at']);
@@ -151,6 +152,7 @@ function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
             'pon_port' => $ponPort,
             'onu_index' => $onuIndex,
             'ont_serial' => $serial,
+            'mac_address' => $macAddr,
             'state' => $state,
             'raw_state' => $raw,
             'last_regist_at' => $regist,
@@ -168,6 +170,7 @@ function olt_upsert_link_status(array $row, ?string $source = 'poller'): void
 
     $data = [
         'ont_serial' => $serial,
+        'mac_address' => $macAddr,
         'state' => $state,
         'raw_state' => $raw,
         'last_regist_at' => $regist,
@@ -292,6 +295,7 @@ function olt_sample_onus(array $olt): array
             'pon_port' => 1,
             'onu_index' => $index,
             'ont_serial' => $serial,
+            'mac_address' => null,
             'raw_state' => $raw,
             'state' => olt_parse_vsol_state($raw),
         ];

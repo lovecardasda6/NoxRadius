@@ -37,12 +37,26 @@ if (auth_can('networks.view')) {
     $losBadgeCount = (int) ($losCountRow['c'] ?? 0);
 }
 
+$unauthorizedOnuBadgeCount = 0;
+if (auth_can('networks.view')) {
+    $unauthRow = db_fetch_one(
+        'SELECT COUNT(*) AS c
+         FROM onu_link_status ol
+         LEFT JOIN subscriber_onu so
+                ON (ol.ont_serial IS NOT NULL AND so.ont_serial = ol.ont_serial)
+                OR (ol.ont_serial IS NULL AND so.olt_id = ol.olt_id AND so.pon_port = ol.pon_port AND so.onu_index = ol.onu_index)
+         WHERE so.id IS NULL'
+    );
+    $unauthorizedOnuBadgeCount = (int) ($unauthRow['c'] ?? 0);
+}
+
 $sidebarNav = [
     $primaryDashboard,
     ['section' => 'Main', 'icon' => 'bi bi-house-fill', 'items' => [
         ['page' => 'internal', 'label' => 'Internal', 'href' => BASE_URL . '/pages/main/internal.php', 'icon' => 'bi bi-diagram-2', 'permission' => 'internal.view'],
         ['page' => 'monitoring', 'label' => 'Monitoring', 'href' => BASE_URL . '/pages/main/monitoring.php', 'icon' => 'bi bi-activity', 'permission' => 'networks.view'],
         ['page' => 'high-readings', 'label' => 'High Readings', 'href' => BASE_URL . '/pages/networks/high-readings.php', 'icon' => 'bi bi-arrow-up-right-square', 'permission' => 'networks.view'],
+        ['page' => 'unauthorized-onu', 'label' => 'Unauthorized ONU', 'href' => BASE_URL . '/pages/networks/unauthorized-onu.php', 'icon' => 'bi bi-shield-slash', 'permission' => 'networks.view'],
     ]],
     ['section' => 'Masterfile', 'icon' => 'bi bi-collection-fill', 'items' => [
         ['page' => 'supplier', 'label' => 'Supplier', 'href' => BASE_URL . '/pages/suppliers/index.php', 'icon' => 'bi bi-truck'],
@@ -125,6 +139,9 @@ $sidebarNav = [
                                 <span><?= htmlspecialchars($child['label']) ?></span>
                                 <?php if ($child['page'] === 'los-subscribers' && $losBadgeCount > 0): ?>
                                     <span class="nav-item-badge"><?= $losBadgeCount ?></span>
+                                <?php endif; ?>
+                                <?php if ($child['page'] === 'unauthorized-onu' && $unauthorizedOnuBadgeCount > 0): ?>
+                                    <span class="nav-item-badge"><?= $unauthorizedOnuBadgeCount ?></span>
                                 <?php endif; ?>
                             </a>
                         <?php endforeach; ?>

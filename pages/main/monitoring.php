@@ -14,7 +14,6 @@ require_once __DIR__ . '/../../helpers/subscribers.php';
 auth_require_permission('networks.view');
 
 $canManage = auth_can('networks.manage');
-$canTag = auth_can('subscribers.manage');
 $canViewSubscriber = auth_can('subscribers.view');
 
 $olts = db_fetch_all(
@@ -47,7 +46,12 @@ $authorizedSubscribers = db_fetch_all(
             ol.last_seen AS link_last_seen, ol.last_change AS link_last_change,
             ol.last_regist_at, ol.last_deregist_at, ol.last_deregist_reason,
             ol.alive_time, ol.onu_rx, ol.olt_rx,
-            o.device_code, o.device_type, o.model AS olt_model, o.management_ip AS olt_ip
+            o.device_code, o.device_type, o.model AS olt_model, o.management_ip AS olt_ip,
+            EXISTS(
+                SELECT 1 FROM radacct r
+                WHERE r.username = s.pppoe_username
+                  AND r.acctstoptime IS NULL
+            ) AS radius_online
      FROM subscribers s
      LEFT JOIN subscriber_onu so ON so.subscriber_id = s.id
      LEFT JOIN onu_link_status ol ON (
@@ -75,6 +79,8 @@ $authorizedOnline = 0;
 $authorizedAlerts = 0;
 $authorizedNoOlt = 0;
 $authorizedNoLink = 0;
+$radiusOnline = 0;
+$radiusOffline = 0;
 foreach ($authorizedSubscribers as &$sub) {
     $sub['full_name'] = subscriber_full_name($sub);
     $sub['account_id'] = 'ACCT-' . (100000 + (int) $sub['id']);
@@ -88,35 +94,28 @@ foreach ($authorizedSubscribers as &$sub) {
     } else {
         $authorizedAlerts++;
     }
+    if (!empty($sub['radius_online'])) {
+        $radiusOnline++;
+    } else {
+        $radiusOffline++;
+    }
 }
 unset($sub);
 
-// Unauthorized: ONLY polled ONU devices whose ONT serial is NOT mapped to any
-// subscriber's ONT serial (subscriber_onu). Mapped ONUs — whether active,
-// suspended or disconnected — are represented in the Authorized tab or the
-// subscriber profile, never here. The tab is hidden entirely when every polled
-// serial is mapped. Kept per OLT so each device can be expanded / polled
-// individually.
-$oltsWithOnus = [];
 $oltTotals = ['online' => 0, 'alerts' => 0, 'unregistered' => 0, 'total' => 0];
-$unauthorizedTotal = 0;
 foreach ($olts as $olt) {
     $oltId = (int) $olt['id'];
     $onus = db_fetch_all(
-        'SELECT ol.*,
-                so.id AS so_id, so.subscriber_id, so.ont_serial AS mapped_serial,
-                s.first_name, s.middle_name, s.last_name, s.suffix, s.status AS subscriber_status
+        'SELECT ol.*, so.subscriber_id
          FROM onu_link_status ol
          LEFT JOIN subscriber_onu so ON
                 (ol.ont_serial IS NOT NULL AND so.ont_serial = ol.ont_serial)
                 OR (ol.ont_serial IS NULL
                     AND so.olt_id = ol.olt_id AND so.pon_port = ol.pon_port AND so.onu_index = ol.onu_index)
-         LEFT JOIN subscribers s ON s.id = so.subscriber_id AND s.deleted_at IS NULL
          WHERE ol.olt_id = :olt
          ORDER BY ol.pon_port, ol.onu_index',
         ['olt' => $oltId]
     );
-
     foreach ($onus as $onu) {
         $state = (string) $onu['state'];
         if ($state === 'online') {
@@ -128,28 +127,6 @@ foreach ($olts as $olt) {
             $oltTotals['unregistered']++;
         }
         $oltTotals['total']++;
-    }
-
-    $summary = ['online' => 0, 'alerts' => 0, 'unregistered' => 0, 'total' => 0];
-    $unauthorizedOnus = [];
-    foreach ($onus as $onu) {
-        if ($onu['subscriber_id'] !== null) {
-            continue; // serial is mapped to a subscriber's ONT serial
-        }
-        $state = (string) $onu['state'];
-        if ($state === 'online') {
-            $summary['online']++;
-        } else {
-            $summary['alerts']++;
-        }
-        $summary['unregistered']++;
-        $onu['subscriber_name'] = '';
-        $unauthorizedOnus[] = $onu;
-        $summary['total']++;
-    }
-    $unauthorizedTotal += $summary['total'];
-    if ($summary['total'] > 0) {
-        $oltsWithOnus[] = ['olt' => $olt, 'onus' => $unauthorizedOnus, 'summary' => $summary];
     }
 }
 
@@ -215,7 +192,7 @@ $activePage = 'monitoring';
                     <div class="stat-icon" style="background-color: #16a34a;"><i class="bi bi-check-circle-fill"></i></div>
                     <div class="stat-body">
                         <div class="stat-value"><?= $oltTotals['online'] ?></div>
-                        <div class="stat-label">Online</div>
+                        <div class="stat-label">OLT Online</div>
                     </div>
                 </div>
             </div>
@@ -224,16 +201,7 @@ $activePage = 'monitoring';
                     <div class="stat-icon" style="background-color: #d97706;"><i class="bi bi-exclamation-triangle-fill"></i></div>
                     <div class="stat-body">
                         <div class="stat-value"><?= $oltTotals['alerts'] ?></div>
-                        <div class="stat-label">Alerts (offline / LOS)</div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6 col-xl-3">
-                <div class="stat-tile">
-                    <div class="stat-icon" style="background-color: #7c3aed;"><i class="bi bi-person-x-fill"></i></div>
-                    <div class="stat-body">
-                        <div class="stat-value"><?= $oltTotals['unregistered'] ?></div>
-                        <div class="stat-label">Unregistered ONUs</div>
+                        <div class="stat-label">OLT Alerts</div>
                     </div>
                 </div>
             </div>
@@ -246,6 +214,33 @@ $activePage = 'monitoring';
                     </div>
                 </div>
             </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="stat-tile">
+                    <div class="stat-icon" style="background-color: #16a34a;"><i class="bi bi-wifi"></i></div>
+                    <div class="stat-body">
+                        <div class="stat-value"><?= $radiusOnline ?></div>
+                        <div class="stat-label">RADIUS Online</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="stat-tile">
+                    <div class="stat-icon" style="background-color: #dc2626;"><i class="bi bi-wifi-off"></i></div>
+                    <div class="stat-body">
+                        <div class="stat-value"><?= $radiusOffline ?></div>
+                        <div class="stat-label">RADIUS Offline</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="stat-tile">
+                    <div class="stat-icon" style="background-color: #7c3aed;"><i class="bi bi-person-x-fill"></i></div>
+                    <div class="stat-body">
+                        <div class="stat-value"><?= $oltTotals['unregistered'] ?></div>
+                        <div class="stat-label">Unregistered ONUs</div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <ul class="nav nav-tabs onu-tabs mb-3" id="monitorTabs" role="tablist">
@@ -255,14 +250,6 @@ $activePage = 'monitoring';
                     <span class="badge text-bg-success ms-1"><?= (int) $authorizedCount ?></span>
                 </button>
             </li>
-            <?php if ($unauthorizedTotal > 0): ?>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="tabUnauthorizedBtn" type="button" role="tab" data-tab="unauthorized">
-                        <i class="bi bi-person-x me-1"></i> Unauthorized
-                        <span class="badge bg-unregistered ms-1"><?= (int) $unauthorizedTotal ?></span>
-                    </button>
-                </li>
-            <?php endif; ?>
         </ul>
 
         <div id="sectionAuthorized">
@@ -290,7 +277,8 @@ $activePage = 'monitoring';
                                     <th>OLT</th>
                                     <th>PON / ONU</th>
                                     <th>Serial</th>
-                                    <th>ONU Status</th>
+                                    <th>RADIUS</th>
+                                    <th>OLT Link</th>
                                     <th>Last Regist</th>
                                     <th>Last Deregist</th>
                                     <th>Deregist Reason</th>
@@ -302,7 +290,7 @@ $activePage = 'monitoring';
                             </thead>
                             <tbody>
                                 <?php if ($authorizedCount === 0): ?>
-                                    <tr class="no-rows"><td colspan="15" class="text-center text-muted-c py-3">No active subscriber accounts.</td></tr>
+                                    <tr class="no-rows"><td colspan="16" class="text-center text-muted-c py-3">No active subscriber accounts.</td></tr>
                                 <?php endif; ?>
                                 <?php foreach ($authorizedSubscribers as $sub): ?>
                                     <?php
@@ -354,10 +342,17 @@ $activePage = 'monitoring';
                                                 <span class="text-muted-c">—</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td>
-                                            <?= $serialToShow !== '' ? '<code>' . htmlspecialchars($serialToShow) . '</code>' : '<span class="text-muted-c">—</span>' ?>
-                                        </td>
-                                        <td>
+                                    <td>
+                                        <?= $serialToShow !== '' ? '<code>' . htmlspecialchars($serialToShow) . '</code>' : '<span class="text-muted-c">&mdash;</span>' ?>
+                                    </td>
+                                    <td>
+                                        <?php if (!empty($sub['radius_online'])): ?>
+                                            <span class="badge bg-success" title="Subscriber has an active RADIUS session (FreeRADIUS online)"><i class="bi bi-wifi me-1"></i>Online</span>
+                                        <?php else: ?>
+                                            <span class="badge bg-danger" title="No active RADIUS session (FreeRADIUS offline)"><i class="bi bi-wifi-off me-1"></i>Offline</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
                                             <?php if (!$mapped): ?>
                                                 <span class="badge bg-secondary-subtle text-secondary border" title="No ONU is mapped to this subscriber.">No ONT</span>
                                             <?php elseif (!$hasLink): ?>
@@ -408,191 +403,8 @@ $activePage = 'monitoring';
             </div>
         </div>
 
-        <div id="sectionUnauthorized" class="d-none">
-            <?php if (count($oltsWithOnus) === 0): ?>
-                <div class="card">
-                    <div class="card-body text-center text-muted-c py-5">
-                        <i class="bi bi-hdd-stack" style="font-size: 2rem;"></i>
-                        <p class="mt-2 mb-0">Every polled ONU serial is mapped to a subscriber's ONT serial.</p>
-                    </div>
-                </div>
-            <?php endif; ?>
-
-            <?php foreach ($oltsWithOnus as $entry): ?>
-                <?php $olt = $entry['olt']; $onus = $entry['onus']; $summary = $entry['summary']; ?>
-                <div class="card mb-4 olt-card" id="oltCard-<?= (int) $olt['id'] ?>">
-                    <div class="card-header d-flex align-items-center justify-content-between">
-                        <span>
-                            <i class="bi bi-hdd-stack-fill me-1"></i>
-                            <?= htmlspecialchars((string) ($olt['device_code'] !== '' ? $olt['device_code'] : $olt['model'])) ?>
-                            <span class="badge ms-1 text-bg-secondary"><?= htmlspecialchars($olt['device_type']) ?></span>
-                            <span class="text-muted-c small ms-2"><?= htmlspecialchars($olt['model']) ?> · <code><?= htmlspecialchars($olt['management_ip']) ?></code></span>
-                        </span>
-                        <span class="d-flex align-items-center gap-2">
-                            <span class="text-muted-c small">
-                                <span class="badge bg-success"><?= $summary['online'] ?> online</span>
-                                <span class="badge bg-warning text-dark"><?= $summary['alerts'] ?> alerts</span>
-                                <span class="badge bg-unregistered"><?= $summary['unregistered'] ?> unregistered</span>
-                            </span>
-                            <?php if ($canManage): ?>
-                                <button class="btn btn-sm btn-outline-primary btn-poll-olt" data-id="<?= (int) $olt['id'] ?>" title="Poll this OLT now">
-                                    <i class="bi bi-arrow-repeat"></i> Poll
-                                </button>
-                            <?php endif; ?>
-                        </span>
-                    </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0 w-100 olt-onu-table" id="onuTable-<?= (int) $olt['id'] ?>"
-                                   data-olt-id="<?= (int) $olt['id'] ?>">
-                                <thead>
-                                    <tr>
-                                        <th style="width: 50px;">#</th>
-                                        <th>PON</th>
-                                        <th>ONU</th>
-                                        <th>Serial</th>
-                                        <th>Subscriber</th>
-                                        <th>State</th>
-                                        <th>Last Regist</th>
-                                        <th>Last Deregist</th>
-                                        <th>Deregist Reason</th>
-                                        <th>Alive Time</th>
-                                        <th>ONU Rx</th>
-                                        <th>OLT Rx</th>
-                                        <th style="width: 120px;">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php if (count($onus) === 0): ?>
-                                        <tr class="no-rows"><td colspan="13" class="text-center text-muted-c py-3">All ONUs on this OLT are mapped to a subscriber.</td></tr>
-                                    <?php endif; ?>
-                                    <?php foreach ($onus as $onu): ?>
-                                        <tr class="onu-row"
-                                            data-olt-id="<?= (int) $olt['id'] ?>"
-                                            data-pon-port="<?= (int) $onu['pon_port'] ?>"
-                                            data-onu-index="<?= (int) $onu['onu_index'] ?>"
-                                            data-ont-serial="<?= htmlspecialchars((string) ($onu['ont_serial'] ?? ''), ENT_QUOTES) ?>"
-                                            data-state="<?= htmlspecialchars((string) $onu['state'], ENT_QUOTES) ?>"
-                                            data-mapped="<?= $onu['subscriber_id'] !== null ? '1' : '0' ?>">
-                                            <td></td>
-                                            <td><?= (int) $onu['pon_port'] ?></td>
-                                            <td><?= (int) $onu['onu_index'] ?></td>
-                                            <td><code><?= htmlspecialchars((string) ($onu['ont_serial'] ?? '—')) ?></code></td>
-                                            <td>
-                                                <?php if ($onu['subscriber_id'] !== null): ?>
-                                                    <?php if ($canViewSubscriber): ?>
-                                                        <a href="<?= BASE_URL ?>/pages/subscribers/view.php?id=<?= (int) $onu['subscriber_id'] ?>"><?= htmlspecialchars((string) $onu['subscriber_name']) ?></a>
-                                                    <?php else: ?>
-                                                        <?= htmlspecialchars((string) $onu['subscriber_name']) ?>
-                                                    <?php endif; ?>
-                                                    <?php
-                                                    $sBadge = match ((string) ($onu['subscriber_status'] ?? '')) {
-                                                        'active' => 'bg-success',
-                                                        'suspended' => 'bg-warning text-dark',
-                                                        'disconnected' => 'bg-danger',
-                                                        default => 'bg-secondary',
-                                                    };
-                                                    ?>
-                                                    <span class="badge <?= $sBadge ?> ms-1"><?= htmlspecialchars(ucfirst((string) $onu['subscriber_status'])) ?></span>
-                                                <?php else: ?>
-                                                    <span class="badge bg-unregistered">Unregistered</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td>
-                                                <span class="badge" style="background-color: <?= olt_state_color((string) $onu['state']) ?>;"><?= htmlspecialchars(olt_state_label((string) $onu['state'])) ?></span>
-                                                <?php if ($onu['raw_state'] !== null && $onu['raw_state'] !== ''): ?>
-                                                    <span class="text-muted-c small">(<?= htmlspecialchars($onu['raw_state']) ?>)</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td><?= $onu['last_regist_at'] !== null ? htmlspecialchars($onu['last_regist_at']) : '<span class="text-muted-c">—</span>' ?></td>
-                                            <td><?= $onu['last_deregist_at'] !== null ? htmlspecialchars($onu['last_deregist_at']) : '<span class="text-muted-c">—</span>' ?></td>
-                                            <td><?= $onu['last_deregist_reason'] !== null && $onu['last_deregist_reason'] !== '' ? olt_deregist_badge((string) $onu['last_deregist_reason']) : '<span class="text-muted-c">—</span>' ?></td>
-                                            <td><?= $onu['alive_time'] !== null ? htmlspecialchars($onu['alive_time']) : '<span class="text-muted-c">—</span>' ?></td>
-                                            <td>
-                                                <?= $onu['onu_rx'] !== null && $onu['onu_rx'] !== '' ? '<code>' . htmlspecialchars($onu['onu_rx']) . ' dBm</code>' : '<span class="text-muted-c">—</span>' ?>
-                                            </td>
-                                            <td>
-                                                <?= $onu['olt_rx'] !== null && $onu['olt_rx'] !== '' ? '<code>' . htmlspecialchars($onu['olt_rx']) . ' dBm</code>' : '<span class="text-muted-c">—</span>' ?>
-                                            </td>
-                                            <td>
-                                                <?php if ($onu['subscriber_id'] !== null): ?>
-                                                    <div class="d-flex gap-1">
-                                                        <a class="icon-btn btn-view-onu"
-                                                           href="../../pages/networks/onu-info.php?olt_id=<?= (int) $olt['id'] ?>&pon_port=<?= (int) $onu['pon_port'] ?>&onu_index=<?= (int) $onu['onu_index'] ?><?= ($onu['ont_serial'] ?? '') !== '' ? '&ont_serial=' . rawurlencode((string) $onu['ont_serial']) : '' ?>"
-                                                           title="View ONU info">
-                                                            <i class="bi bi-hdd-stack"></i>
-                                                        </a>
-                                                        <?php if ($canViewSubscriber): ?>
-                                                            <a class="icon-btn btn-view" href="<?= BASE_URL ?>/pages/subscribers/view.php?id=<?= (int) $onu['subscriber_id'] ?>" title="View subscriber profile">
-                                                                <i class="bi bi-eye"></i>
-                                                            </a>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                <?php else: ?>
-                                                    <?php if ($canTag): ?>
-                                                        <button type="button" class="btn btn-sm btn-outline-primary btn-map-onu"
-                                                                data-olt-id="<?= (int) $olt['id'] ?>"
-                                                                data-pon-port="<?= (int) $onu['pon_port'] ?>"
-                                                                data-onu-index="<?= (int) $onu['onu_index'] ?>"
-                                                                data-ont-serial="<?= htmlspecialchars((string) ($onu['ont_serial'] ?? ''), ENT_QUOTES) ?>"
-                                                                title="Map this ONU to a subscriber profile using its ONT serial">
-                                                            <i class="bi bi-person-plus"></i> Map
-                                                        </button>
-                                                    <?php else: ?>
-                                                        <span class="text-muted-c small">Unregistered</span>
-                                                    <?php endif; ?>
-                                                <?php endif; ?>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-        </div>
-
     </div>
 </main>
-
-<div class="modal fade" id="tagModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <form class="modal-content" id="tagForm">
-            <?= csrf_field() ?>
-            <input type="hidden" name="olt_id" id="tagOltId" value="">
-            <input type="hidden" name="pon_port" id="tagPonPort" value="">
-            <input type="hidden" name="onu_index" id="tagOnuIndex" value="">
-            <input type="hidden" name="subscriber_id" id="tagSubscriberId" value="">
-            <input type="hidden" name="ont_serial" id="tagOntSerial" value="">
-            <div class="modal-header">
-                <h5 class="modal-title">Map ONU to Subscriber</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label">Connected ONU</label>
-                    <div class="border rounded-3 p-3 bg-light">
-                        <div class="small"><i class="bi bi-hdd-stack me-1"></i>PON <span id="tagPonLabel"></span> / ONU <span id="tagOnuLabel"></span></div>
-                        <div class="small text-muted-c" id="tagSerialLabel"></div>
-                    </div>
-                </div>
-                <div class="mb-3">
-                    <label for="tagSubscriberSearch" class="form-label">Subscriber <span class="text-danger">*</span></label>
-                    <div class="autocomplete-wrap">
-                        <input type="text" class="form-control" id="tagSubscriberSearch" placeholder="Type to search a subscriber..." list="tagSubscriberDatalist" autocomplete="off">
-                        <datalist id="tagSubscriberDatalist"></datalist>
-                    </div>
-                    <div class="form-text" id="tagSubscriberCurrent">No subscriber selected.</div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary">Map Subscriber</button>
-            </div>
-        </form>
-    </div>
-</div>
 
 <div id="nxToast"></div>
 
@@ -623,7 +435,7 @@ $activePage = 'monitoring';
                     pageLength: 10,
                     lengthChange: false,
                     order: [[2, "asc"]],
-                    columnDefs: [{ orderable: false, targets: [0, 14] }],
+                    columnDefs: [{ orderable: false, targets: [0, 15] }],
                     language: {
                         info: "Showing _START_ to _END_ of _TOTAL_ subscribers",
                         infoEmpty: "Showing 0 to 0 of 0 subscribers",
@@ -637,55 +449,6 @@ $activePage = 'monitoring';
                     }
                 });
             }
-        });
-
-        // Unauthorized: per-OLT ONU tables
-        $(".olt-onu-table").each(function () {
-            var table = $(this);
-            if ($.fn.DataTable && table.find("tbody tr.no-rows").length === 0) {
-                table.DataTable({
-                    pageLength: 10,
-                    lengthChange: false,
-                    order: [[1, "asc"], [2, "asc"]],
-                    columnDefs: [{ orderable: false, targets: [0, 6, 8, 9, 10, 12] }],
-                    language: {
-                        info: "Showing _START_ to _END_ of _TOTAL_ ONUs",
-                        infoEmpty: "Showing 0 to 0 of 0 ONUs",
-                        infoFiltered: "(filtered from _MAX_ total ONUs)"
-                    },
-                    drawCallback: function () {
-                        var api = this.api();
-                        api.column(0, { order: "applied" }).nodes().each(function (cell, i) {
-                            cell.innerHTML = api.page.info().start + i + 1;
-                        });
-                    }
-                });
-            }
-        });
-
-        function applyMonitorTab(tab) {
-            currentMonitorTab = tab;
-            $("#monitorTabs .nav-link").removeClass("active").filter("[data-tab='" + tab + "']").addClass("active");
-            if (tab === "authorized") {
-                $("#sectionAuthorized").removeClass("d-none");
-                $("#sectionUnauthorized").addClass("d-none");
-                if (authorizedDt) {
-                    try { authorizedDt.columns.adjust(); } catch (e) { /* not initialised */ }
-                }
-            } else {
-                $("#sectionAuthorized").addClass("d-none");
-                $("#sectionUnauthorized").removeClass("d-none");
-                $(".olt-onu-table").each(function () {
-                    var table = $(this);
-                    if ($.fn.DataTable && table.find("tbody tr.no-rows").length === 0) {
-                        try { table.DataTable().columns.adjust(); } catch (e) { /* not initialised */ }
-                    }
-                });
-            }
-        }
-
-        $("#monitorTabs .nav-link").on("click", function () {
-            applyMonitorTab($(this).data("tab"));
         });
 
         function pollOlt(id, btn) {
@@ -726,103 +489,6 @@ $activePage = 'monitoring';
                 .fail(function () {
                     nxToast("error", "Poll all request failed.");
                     btn.prop("disabled", false);
-                });
-        });
-
-        $(".onu-row").on("click", function (e) {
-            if ($(e.target).closest("button, a").length > 0) { return; }
-            var oltId = $(this).data("olt-id");
-            var ponPort = $(this).data("pon-port");
-            var onuIndex = $(this).data("onu-index");
-            var ontSerial = $(this).data("ont-serial") || "";
-            if (oltId && ponPort && onuIndex) {
-                var serialQ = ontSerial ? "&ont_serial=" + encodeURIComponent(ontSerial) : "";
-                window.location.href = "../../pages/networks/onu-info.php?olt_id=" + oltId + "&pon_port=" + ponPort + "&onu_index=" + onuIndex + serialQ;
-            }
-        });
-
-        // --- Map to subscriber by ONT serial ---
-        var tagModal = new bootstrap.Modal(document.getElementById("tagModal"));
-        var tagSubscriberMap = {};
-
-        function tagToast(icon, title, cb) {
-            Swal.fire({ icon: icon, title: title, toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true }).then(cb);
-        }
-
-        function tagResolve(term) {
-            var m = tagSubscriberMap[term.toLowerCase().trim()];
-            if (m) {
-                $("#tagSubscriberId").val(m.id);
-                $("#tagSubscriberCurrent").text("Selected: " + m.name + (m.pppoe_username ? " (" + m.pppoe_username + ")" : ""));
-            } else {
-                $("#tagSubscriberId").val("");
-                $("#tagSubscriberCurrent").text("No subscriber selected.");
-            }
-        }
-
-        $(".olt-onu-table").on("click", ".btn-map-onu", function () {
-            var $btn = $(this);
-            $("#tagOltId").val($btn.data("olt-id"));
-            $("#tagPonPort").val($btn.data("pon-port"));
-            $("#tagOnuIndex").val($btn.data("onu-index"));
-            $("#tagOntSerial").val($btn.data("ont-serial") || "");
-            $("#tagPonLabel").text($btn.data("pon-port"));
-            $("#tagOnuLabel").text($btn.data("onu-index"));
-            $("#tagSerialLabel").text($btn.data("ont-serial") ? ("ONT: " + $btn.data("ont-serial")) : "");
-            $("#tagSubscriberSearch").val("");
-            $("#tagSubscriberId").val("");
-            $("#tagSubscriberDatalist").empty();
-            $("#tagSubscriberCurrent").text("No subscriber selected.");
-            tagModal.show();
-        });
-
-        $("#tagSubscriberSearch").on("input", function () {
-            var term = $(this).val().trim();
-            if (term === "") {
-                $("#tagSubscriberId").val("");
-                $("#tagSubscriberCurrent").text("No subscriber selected.");
-                return;
-            }
-            $.getJSON(window.BASE_URL + "/ajax/subscribers/search.php", { term: term }, function (data) {
-                tagSubscriberMap = {};
-                var $dl = $("#tagSubscriberDatalist").empty();
-                (data || []).forEach(function (item) {
-                    tagSubscriberMap[item.name.toLowerCase()] = item;
-                    $dl.append('<option value="' + item.name + '">' + item.name + " (" + item.pppoe_username + ")</option>");
-                });
-            });
-        });
-
-        $("#tagSubscriberSearch").on("change", function () {
-            tagResolve($(this).val());
-        });
-
-        $("#tagForm").on("submit", function (e) {
-            e.preventDefault();
-            var $btn = $("#tagForm button[type=submit]");
-            if (!$("#tagSubscriberId").val()) {
-                tagToast("error", "Select a subscriber from the list.");
-                return;
-            }
-            $btn.prop("disabled", true);
-            $.ajax({
-                url: window.BASE_URL + "/ajax/networks/tag_onu.php",
-                method: "POST",
-                data: $(this).serialize(),
-                dataType: "json"
-            })
-                .done(function (res) {
-                    if (res && res.success) {
-                        tagModal.hide();
-                        tagToast("success", res.message, function () { location.reload(); });
-                    } else {
-                        tagToast("error", (res && res.message) || "Failed to map.");
-                        $btn.prop("disabled", false);
-                    }
-                })
-                .fail(function () {
-                    tagToast("error", "Request failed. Please try again.");
-                    $btn.prop("disabled", false);
                 });
         });
     });
