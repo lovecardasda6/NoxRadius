@@ -48,6 +48,22 @@ function tech_user_role(): ?string
 }
 
 /**
+ * Whether the technician portal session is a team login (teams table) rather
+ * than a user (field_leader) login. Team sessions carry a `team_id` marker.
+ */
+function tech_is_team(): bool
+{
+    return !empty($_SESSION[TECH_SESSION_USER]['team_id'] ?? null);
+}
+
+/** The team id for a team portal session, or null for a user session. */
+function tech_team_id(): ?int
+{
+    $tid = $_SESSION[TECH_SESSION_USER]['team_id'] ?? null;
+    return $tid !== null ? (int) $tid : null;
+}
+
+/**
  * Permission check for the technician portal session (mirrors auth_can but
  * evaluates the field leader's own session/role).
  */

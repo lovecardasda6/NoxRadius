@@ -20,6 +20,7 @@ $teamRole = trim((string) ($input['team_role'] ?? ''));
 $latitude = (float) ($input['latitude'] ?? 0);
 $longitude = (float) ($input['longitude'] ?? 0);
 $userId = tech_user_id();
+$teamId = tech_is_team() ? tech_team_id() : null;
 
 if ($latitude < -90 || $latitude > 90) {
     json_response(false, 'Invalid latitude.');
@@ -31,10 +32,37 @@ if (!in_array($teamRole, ['leader', 'member', ''], true)) {
     json_response(false, 'Invalid team role.');
 }
 
+// Team sessions (Team Portal signed in as a team) broadcast the team device's
+// position straight onto the team's own longitude/latitude columns, so we never
+// touch `team`/`technician_locations` (which hold a users.user_id FK).
+if ($teamId !== null) {
+    $exists = db_fetch_one('SELECT id FROM teams WHERE id = :id AND deleted_at IS NULL', ['id' => $teamId]);
+    if ($exists === null) {
+        json_response(false, 'Team does not exist.', [], 404);
+    }
+    db_update(
+        'teams',
+        ['longitude' => $longitude, 'latitude' => $latitude],
+        'id = :id',
+        ['id' => $teamId]
+    );
+    json_response(true, 'Location updated.', ['recorded_at' => date('Y-m-d H:i:s')]);
+}
+
+// branch_id is auto-filled from the user's information: the posted employee
+// record first, falling back to the employee linked to the logged-in user.
+$branchId = null;
 if ($employeeId > 0) {
-    $emp = db_fetch_one('SELECT id FROM employees WHERE id = :id AND deleted_at IS NULL', ['id' => $employeeId]);
+    $emp = db_fetch_one('SELECT id, branch_id FROM employees WHERE id = :id AND deleted_at IS NULL', ['id' => $employeeId]);
     if ($emp === null) {
         json_response(false, 'Employee does not exist.');
+    }
+    $branchId = $emp['branch_id'] !== null ? (int) $emp['branch_id'] : null;
+}
+if ($branchId === null) {
+    $emp = db_fetch_one('SELECT branch_id FROM employees WHERE user_id = :uid AND deleted_at IS NULL ORDER BY id DESC LIMIT 1', ['uid' => $userId]);
+    if ($emp !== null) {
+        $branchId = $emp['branch_id'] !== null ? (int) $emp['branch_id'] : null;
     }
 }
 
@@ -46,6 +74,17 @@ try {
         'latitude' => $latitude,
         'longitude' => $longitude,
         'by_user_id' => $userId,
+    ]);
+
+    // Dual-write the same fix into the `team` location table so the ticket-new
+    // "Locate Team" map (which reads from `team`) always sees the team's latest
+    // positions. branch_id is auto-filled from the user's branch so the map can
+    // filter to the selected branch only.
+    db_insert('team', [
+        'user_id' => $userId,
+        'branch_id' => $branchId,
+        'latitude' => $latitude,
+        'longitude' => $longitude,
     ]);
 
     json_response(true, 'Location updated.', ['recorded_at' => date('Y-m-d H:i:s')]);

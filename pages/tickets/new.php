@@ -11,9 +11,11 @@ require_once __DIR__ . '/../../helpers/csrf.php';
 
 auth_require_permission('tickets.create');
 
-// The Locate Team map (branch personnel + tickets) is used by the admin who
-// creates tickets and deploys teams; field leaders keep access too.
-$canLocateTeam = in_array(auth_user_role(), ['admin', 'field_leader'], true);
+// The Locate Team map shows the selected branch's teams (members from the
+// `teams` roster), each member's live position pulled from the `team` table,
+// and the branch's repair tickets pinned at their subscriber coordinates.
+// Locating is an admin-only capability (only admins create tickets).
+$canLocateTeam = auth_user_role() === 'admin';
 
 $subscribers = db_fetch_all(
     'SELECT s.id, s.first_name, s.middle_name, s.last_name, s.suffix, s.plan_id, p.name AS plan_name,
@@ -45,22 +47,8 @@ if (isset($_GET['affected']) && trim((string) $_GET['affected']) !== '') {
 }
 $preselectedDescription = trim((string) ($_GET['desc'] ?? ''));
 $employees = db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name, branch_id FROM employees WHERE deleted_at IS NULL ORDER BY first_name');
-$fieldLeaders = db_fetch_all(
-    'SELECT e.id, CONCAT(e.first_name, " ", e.last_name) AS name, e.branch_id
-     FROM employees e
-     INNER JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL AND u.is_active = 1
-     WHERE e.deleted_at IS NULL AND u.role = "field_leader"
-     ORDER BY e.first_name'
-);
 $branches = db_fetch_all('SELECT id, name FROM branches WHERE deleted_at IS NULL ORDER BY name');
 $teams = db_fetch_all('SELECT id, name, branch_id FROM teams WHERE deleted_at IS NULL AND is_active = 1 ORDER BY name');
-$teamMembers = db_fetch_all(
-    'SELECT team_id, employee_id FROM team_members WHERE deleted_at IS NULL'
-);
-$teamMemberMap = [];
-foreach ($teamMembers as $tm) {
-    $teamMemberMap[(int) $tm['team_id']][] = (int) $tm['employee_id'];
-}
 
 $pageTitle = 'New Ticket';
 $activePage = 'ticket-new';
@@ -78,27 +66,27 @@ $activePage = 'ticket-new';
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
     <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
     <style>
-        #technicianMapModal .modal-dialog {
+        #teamMapModal .modal-dialog {
             width: 75vw;
             max-width: 75vw;
             height: 75vh;
             max-height: 75vh;
             margin: auto;
         }
-        #technicianMapModal .modal-content {
+        #teamMapModal .modal-content {
             display: flex;
             flex-direction: column;
             height: 100%;
         }
-        #technicianMapModal .modal-body {
+        #teamMapModal .modal-body {
             flex: 1 1 auto;
             padding: 0;
             overflow: hidden;
         }
-        #technicianMapModal .modal-body .row {
+        #teamMapModal .modal-body .row {
             height: 100%;
         }
-        #technicianMap {
+        #teamMap {
             height: 100%;
             width: 100%;
             z-index: 1;
@@ -119,8 +107,15 @@ $activePage = 'ticket-new';
             font-weight: 600;
             font-size: 0.85rem;
         }
+        .member-row {
+            border-radius: 0.375rem;
+            cursor: pointer;
+        }
+        .member-row:hover {
+            background-color: rgba(37, 99, 235, 0.06);
+        }
         @media (max-width: 991.98px) {
-            #technicianMapModal .modal-dialog {
+            #teamMapModal .modal-dialog {
                 width: 90vw;
                 max-width: 90vw;
                 height: 90vh;
@@ -189,24 +184,17 @@ $activePage = 'ticket-new';
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label for="repair_team_id" class="form-label">Assigned Team</label>
-                                <select class="form-select" id="repair_team_id" name="repair_team_id">
-                                    <option value="">— No team —</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label for="repair_assigned_to" class="form-label">Assigned Field Leader</label>
-                                <select class="form-select" id="repair_assigned_to" name="repair_assigned_to">
-                                    <option value="">— Unassigned —</option>
-                                    <?php foreach ($fieldLeaders as $emp): ?>
-                                        <option value="<?= (int) $emp['id'] ?>"><?= htmlspecialchars($emp['name']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <?php if ($canLocateTeam): ?>
-                                <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="locateTechBtn">
-                                    <i class="bi bi-geo-alt-fill me-1"></i>Locate Team
-                                </button>
-                                <?php endif; ?>
+                                <label for="repair_team_id" class="form-label">Assign Team</label>
+                                <div class="d-flex gap-2">
+                                    <select class="form-select" id="repair_team_id" name="repair_team_id">
+                                        <option value="">— No team —</option>
+                                    </select>
+                                    <?php if ($canLocateTeam): ?>
+                                    <button type="button" class="btn btn-outline-primary text-nowrap" id="locateTeamBtn" title="View team locations on a map">
+                                        <i class="bi bi-geo-alt-fill me-1"></i>Locate Team
+                                    </button>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                             <div class="col-12">
                                 <label for="repair_description" class="form-label">Description</label>
@@ -244,24 +232,17 @@ $activePage = 'ticket-new';
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label for="team_id" class="form-label">Assigned Team</label>
-                                <select class="form-select" id="team_id" name="team_id">
-                                    <option value="">— No team —</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label for="assigned_to" class="form-label">Assigned Field Leader</label>
-                                <select class="form-select" id="assigned_to" name="assigned_to">
-                                    <option value="">— Unassigned —</option>
-                                    <?php foreach ($fieldLeaders as $emp): ?>
-                                        <option value="<?= (int) $emp['id'] ?>"><?= htmlspecialchars($emp['name']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <?php if ($canLocateTeam): ?>
-                                <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="locateTechBtnInstall">
-                                    <i class="bi bi-geo-alt-fill me-1"></i>Locate Team
-                                </button>
-                                <?php endif; ?>
+                                <label for="team_id" class="form-label">Assign Team</label>
+                                <div class="d-flex gap-2">
+                                    <select class="form-select" id="team_id" name="team_id">
+                                        <option value="">— No team —</option>
+                                    </select>
+                                    <?php if ($canLocateTeam): ?>
+                                    <button type="button" class="btn btn-outline-primary text-nowrap" id="locateTeamBtnInstall" title="View team locations on a map">
+                                        <i class="bi bi-geo-alt-fill me-1"></i>Locate Team
+                                    </button>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                             <div class="col-12">
                                 <label for="remarks" class="form-label">Remarks</label>
@@ -317,26 +298,26 @@ $activePage = 'ticket-new';
 <div id="nxToast"></div>
 
 <?php if ($canLocateTeam): ?>
-<div class="modal fade" id="technicianMapModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="teamMapModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <span class="modal-title"><i class="bi bi-geo-alt me-1"></i>Team Locations</span>
+                <span class="modal-title"><i class="bi bi-geo-alt me-1"></i>Locate Team</span>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <div class="row g-0">
                     <div class="col-10 position-relative">
-                        <div id="technicianMap"></div>
+                        <div id="teamMap"></div>
                     </div>
                     <div class="col-2 d-flex flex-column border-start">
                         <div class="tech-panel-title px-3 py-2 fw-semibold border-bottom">
-                            <i class="bi bi-people me-1"></i> Assigned Personnel
+                            <i class="bi bi-people me-1"></i> Teams
                         </div>
-                        <div class="flex-grow-1 overflow-auto" id="techListWrap">
-                            <div id="techList"></div>
+                        <div class="flex-grow-1 overflow-auto" id="teamListWrap">
+                            <div id="teamList"></div>
                         </div>
-                        <div class="p-2 border-top small text-muted-c">Click a personnel to highlight their assigned tickets in blue.</div>
+                        <div class="p-2 border-top small text-muted-c">Red pins are team members; orange/green pins are the branch's repair tickets at the subscriber location.</div>
                     </div>
                 </div>
             </div>
@@ -349,7 +330,7 @@ $activePage = 'ticket-new';
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="../../assets/js/technician-map.js"></script>
+<script src="../../assets/js/team-location-map.js"></script>
 <script src="../../assets/js/dashboard.js"></script>
 <script src="../../assets/js/crud.js"></script>
 <script>
@@ -375,13 +356,6 @@ $activePage = 'ticket-new';
             'branch_id' => (int) ($e['branch_id'] ?? 0),
         ];
     }, $employees)) ?>;
-    var TICKET_FIELD_LEADERS = <?= json_encode(array_map(function ($e) {
-        return [
-            'id' => (int) $e['id'],
-            'name' => $e['name'],
-            'branch_id' => (int) ($e['branch_id'] ?? 0),
-        ];
-    }, $fieldLeaders)) ?>;
     var TICKET_TEAMS = <?= json_encode(array_map(function ($t) {
         return [
             'id' => (int) $t['id'],
@@ -389,7 +363,6 @@ $activePage = 'ticket-new';
             'branch_id' => (int) ($t['branch_id'] ?? 0),
         ];
     }, $teams)) ?>;
-    var TICKET_TEAM_MEMBERS = <?= json_encode($teamMemberMap) ?>;
 
     $(function () {
         function renderSubscriberList(items) {
@@ -427,11 +400,6 @@ $activePage = 'ticket-new';
             var firstTeam = $("#repair_team_id option").not('[value=""]').first();
             if (firstTeam.length) {
                 $("#repair_team_id").val(firstTeam.val());
-            }
-            filterEmpByTeam($("#repair_team_id"), $("#repair_assigned_to"));
-            var first = $("#repair_assigned_to option").not('[value=""]').first();
-            if (first.length) {
-                $("#repair_assigned_to").val(first.val());
             }
         }
 
@@ -551,49 +519,28 @@ $activePage = 'ticket-new';
             });
         }
 
-        function filterEmpByTeam($teamSel, $empSel) {
-            var teamId = $teamSel.val() || "";
-            var memberIds = TICKET_TEAM_MEMBERS[String(teamId)] || [];
-            var $sel = $empSel.html('<option value="">— Unassigned —</option>');
-            $.each(TICKET_FIELD_LEADERS, function (i, emp) {
-                if (teamId === "" || $.inArray(emp.id, memberIds) !== -1) {
-                    $("<option>").attr("value", emp.id).text(emp.name).appendTo($sel);
-                }
-            });
-        }
-
         $("#branch_id").on("change", function () {
             filterTeamsByBranch($(this), $("#team_id"));
-            filterEmpByTeam($("#team_id"), $("#assigned_to"));
         });
 
         $("#repair_branch_id").on("change", function () {
             filterTeamsByBranch($(this), $("#repair_team_id"));
-            filterEmpByTeam($("#repair_team_id"), $("#repair_assigned_to"));
         });
 
-        $("#team_id").on("change", function () {
-            filterEmpByTeam($(this), $("#assigned_to"));
-        });
-
-        $("#repair_team_id").on("change", function () {
-            filterEmpByTeam($(this), $("#repair_assigned_to"));
-        });
-
-        $("#locateTechBtn").on("click", function () {
-            if (window.NXTechLocationMap && typeof window.NXTechLocationMap.open === "function") {
-                window.NXTechLocationMap.open({
+        $("#locateTeamBtn").on("click", function () {
+            if (window.NXTeamMap && typeof window.NXTeamMap.open === "function") {
+                window.NXTeamMap.open({
                     branchId: $("#repair_branch_id").val() || "",
-                    technicianId: $("#repair_assigned_to").val() || ""
+                    teamId: $("#repair_team_id").val() || ""
                 });
             }
         });
 
-        $("#locateTechBtnInstall").on("click", function () {
-            if (window.NXTechLocationMap && typeof window.NXTechLocationMap.open === "function") {
-                window.NXTechLocationMap.open({
+        $("#locateTeamBtnInstall").on("click", function () {
+            if (window.NXTeamMap && typeof window.NXTeamMap.open === "function") {
+                window.NXTeamMap.open({
                     branchId: $("#branch_id").val() || "",
-                    technicianId: $("#assigned_to").val() || ""
+                    teamId: $("#team_id").val() || ""
                 });
             }
         });

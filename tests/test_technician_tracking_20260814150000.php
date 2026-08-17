@@ -114,7 +114,7 @@ $new = file_get_contents($root . '/pages/tickets/new.php');
 check('ticket form has repair team select', strpos($new, 'id="repair_team_id"') !== false);
 check('ticket form has install team select', strpos($new, 'id="team_id"') !== false);
 check('ticket form embeds teams', strpos($new, 'TICKET_TEAMS') !== false);
-check('ticket form embeds team members', strpos($new, 'TICKET_TEAM_MEMBERS') !== false);
+check('ticket form no longer embeds team-member to leader payload', strpos($new, 'TICKET_TEAM_MEMBERS') === false && strpos($new, 'repair_assigned_to') === false);
 
 $save = file_get_contents($root . '/ajax/tickets/save.php');
 check('ticket save validates team', strpos($save, 'Selected team does not exist or is inactive.') !== false);

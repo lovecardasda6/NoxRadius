@@ -153,6 +153,61 @@
     });
   };
 
+  CRUD.initTeams = function () {
+    CRUD.initTable("#teamsTable");
+
+    $(".btn-edit").off("click").on("click", function () {
+      var $btn = $(this);
+      $("#teamModalTitle").text("Edit Team");
+      $("#teamId").val($btn.data("id"));
+      $("#name").val($btn.data("name"));
+      $("#description").val($btn.data("description"));
+      $("#branch_id").val($btn.data("branch-id") || "");
+      $("#username").val($btn.data("username"));
+      $("#password").val("");
+      $("#passwordHelp").text("Leave blank to keep the current password.");
+      $("#latitude").val($btn.data("latitude"));
+      $("#longitude").val($btn.data("longitude"));
+      $("#status").val($btn.data("status") === 0 ? "0" : "1");
+      $("#teamModal").modal("show");
+    });
+
+    $("#addTeamBtn").off("click").on("click", function () {
+      $("#teamModalTitle").text("Add Team");
+      $("#teamForm")[0].reset();
+      $("#teamId").val("");
+      $("#passwordHelp").text("Required when creating a new team.");
+      $("#status").val("1");
+    });
+
+    $("#teamForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var data = $(this).serialize();
+      crudPost("../../ajax/teams/save.php", data, "Team saved!", "Failed to save team.");
+    });
+
+    $(".btn-toggle").off("click").on("click", function () {
+      var $btn = $(this);
+      var id = $btn.data("id");
+      var name = $btn.data("name");
+      var active = parseInt($btn.data("active"), 10) === 1;
+      var action = active ? "disable" : "enable";
+      if (typeof Swal === "undefined") return;
+      Swal.fire({
+        title: "Are you sure?",
+        text: "Do you want to " + action + " team \"" + name + "\"?",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: active ? "#dc2626" : "#16a34a",
+        cancelButtonColor: "#6b7280",
+        confirmButtonText: "Yes, " + action
+      }).then(function (result) {
+        if (!result.isConfirmed) return;
+        crudPost("../../ajax/teams/toggle.php", { id: id, csrf_token: global.NX_CSRF }, "Team " + action + "d!", "Failed to " + action + " team.");
+      });
+    });
+  };
+
   CRUD.initUsers = function () {
     CRUD.initTable("#usersTable");
 
@@ -1367,6 +1422,24 @@
   CRUD.initTickets = function () {
     CRUD.initTable("#ticketsTable");
 
+    function teamsByBranch() {
+      var branchId = $("#branch_id").val() || "";
+      var current = $("#team_id").val() || "";
+      var $sel = $("#team_id");
+      var $currentOpt = $sel.find("option[value='" + current + "']");
+      var currentBranch = $currentOpt.length ? String($currentOpt.data("branch") || "") : "";
+      $sel.find("option").prop("disabled", false).each(function () {
+        if ($(this).val() === "") return;
+        var b = String($(this).data("branch") || "");
+        if (branchId !== "" && b !== branchId) {
+          $(this).prop("disabled", true);
+        }
+      });
+      if (branchId !== "" && current !== "" && currentBranch !== branchId) {
+        $sel.val("");
+      }
+    }
+
     $(".btn-edit").off("click").on("click", function () {
       var $btn = $(this);
       $("#ticketModalTitle").text("Edit Ticket");
@@ -1377,7 +1450,9 @@
       $("#status").val($btn.data("status"));
       $("#priority").val($btn.data("priority"));
       $("#category").val($btn.data("category"));
-      $("#assigned_to").val($btn.data("assigned-to") || "");
+      $("#branch_id").val($btn.data("branch-id") || "");
+      $("#team_id").val($btn.data("team-id") || "");
+      teamsByBranch();
       $("#ticketModal").modal("show");
     });
 
@@ -1388,6 +1463,8 @@
       $("#priority").val("medium");
       $("#status").val("open");
     });
+
+    $("#branch_id").off("change").on("change", teamsByBranch);
 
     $("#ticketForm").off("submit").on("submit", function (e) {
       e.preventDefault();
@@ -1485,7 +1562,7 @@
         data.affected_subscribers = $.map($("input[name='affected_subscribers[]']"), function (el) { return $(el).val(); });
         data.scheduled_at = $("#scheduled_at").val();
         data.branch_id = $("#repair_branch_id").val();
-        data.assigned_to = $("#repair_assigned_to").val();
+        data.team_id = $("#repair_team_id").val();
         data.description = $("#repair_description").val();
       } else {
         data.contact_person = $("#contact_person").val();
@@ -1493,7 +1570,7 @@
         data.address = $("#address").val();
         data.scheduled_at = $("#installation_date").val();
         data.branch_id = $("#branch_id").val();
-        data.assigned_to = $("#assigned_to").val();
+        data.team_id = $("#team_id").val();
         data.agent_name = $("#agent_name").val();
         data.remarks = $("#remarks").val();
       }

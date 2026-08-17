@@ -65,23 +65,21 @@ check('tech_user_role field_leader', tech_user_role() === 'field_leader');
 check('tech_user_id 41', tech_user_id() === 41);
 
 // ---------------------------------------------------------------- pins in DB
-// field_leader user should be green-lit by tech_pin_verify against DB hash
-$dbUser = db_fetch_one('SELECT id, username, role, pin_hash FROM users WHERE username = :u AND deleted_at IS NULL', ['u' => 'leader']);
-check('DB has field_leader user "leader"', $dbUser !== null && ($dbUser['role'] ?? '') === 'field_leader');
-check('DB pin_hash present for leader', ($dbUser['pin_hash'] ?? '') !== '');
-check('DB pin verifies 2468', tech_pin_verify('2468', $dbUser['pin_hash'] ?? null));
-
-// technician role must NOT be allowed by the portal login gate
-$dbTech = db_fetch_one('SELECT id, username, role FROM users WHERE role IN ("technician") AND deleted_at IS NULL LIMIT 1', []);
-check('a technician-role account exists to test rejection', $dbTech !== null);
+// The teams table carries the portal login credentials (username + password).
+$teamCols = db_fetch_all("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'teams'");
+$teamColNames = array_map(fn($r) => $r['COLUMN_NAME'], $teamCols);
+check('teams has username column', in_array('username', $teamColNames, true));
+check('teams has password_hash column', in_array('password_hash', $teamColNames, true));
+check('teams has longitude/latitude columns', in_array('longitude', $teamColNames, true) && in_array('latitude', $teamColNames, true));
 
 // ---------------------------------------------------------------- pages markup
 $loginPhp = file_get_contents($root . '/pages/technician/login.php');
-check('login page posts username + pin', strpos($loginPhp, 'name="username"') !== false && strpos($loginPhp, 'name="pin"') !== false);
+check('login page posts username + password', strpos($loginPhp, 'name="username"') !== false && strpos($loginPhp, 'name="password"') !== false);
 check('login page enforces CSRF', strpos($loginPhp, 'csrf_validate') !== false);
 check('login page loads manifest', strpos($loginPhp, 'manifest.json') !== false);
 check('login page loads pwa-register', strpos($loginPhp, 'pwa-register.js') !== false);
-check('login page allows only field_leader', strpos($loginPhp, "=== 'field_leader'") !== false);
+check('login page authenticates against teams', strpos($loginPhp, 'FROM teams') !== false && strpos($loginPhp, 'password_verify') !== false);
+check('login page branded as Team Portal', strpos($loginPhp, 'Team Portal') !== false);
 
 $dashPhp = file_get_contents($root . '/pages/technician/dashboard.php');
 check('dashboard includes tech sidebar', strpos($dashPhp, "include __DIR__ . '/_sidebar.php'") !== false);

@@ -43,6 +43,24 @@
 
   // ------------------------------------------------------------------ table
   function initCompositionTable() {
+    var teamTable = document.getElementById("teamMembersTable");
+    if (teamTable && typeof $.fn.DataTable !== "undefined") {
+      $("#teamMembersTable").DataTable({
+        responsive: true,
+        pageLength: 25,
+        lengthChange: false,
+        order: [],
+        columnDefs: [
+          { targets: 0, orderable: false, render: function (data, type, row, meta) { return meta.row + 1; } },
+          { targets: -1, orderable: false }
+        ],
+        language: {
+          emptyTable: "No members assigned to this team yet."
+        }
+      });
+      return;
+    }
+
     var tableEl = document.getElementById("todayCompositionTable");
     if (!tableEl || typeof $.fn.DataTable === "undefined") return;
 

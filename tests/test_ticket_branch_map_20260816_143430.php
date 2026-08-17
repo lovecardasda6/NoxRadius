@@ -3,15 +3,22 @@
 declare(strict_types=1);
 
 /**
- * Tests for the Locate Team branch ticket map (new ticket + map modal):
+ * Tests for the branch ticket map (ajax/tickets/technician_location.php) and
+ * the ticket-new Locate Team map:
  *   - ajax/tickets/technician_location.php returns EVERY ticket issued in the
  *     selected branch (all statuses, not just today's/overdue) together with
- *     all assigned personnel of the branch and their today/overdue counts
+ *     all assigned personnel of the branch and their today/overdue counts.
+ *     The endpoint is a locate capability, so it is restricted to the admin
+ *     role only.
  *   - assets/js/technician-map.js colors pins gray (still open), green
  *     (resolved/closed) and blue (tickets of the selected personnel)
- *   - pages/tickets/new.php lays out the map on the left and the Assigned
- *     Personnel panel on the right, gated to admin/field_leader, and only
- *     assigns field leaders
+ *   - ajax/tickets/team_location.php (the ticket-new Locate Team endpoint) is
+ *     also restricted to the admin role, lists the branch's teams with
+ *     their composition and pins each member from the `team` table plus the
+ *     branch's repair tickets at the subscriber location
+ *   - pages/tickets/new.php shows a single "Assign Team" picker with a
+ *     "Locate Team" button (gated to the admin role only) that opens
+ *     the team map, and no longer has an Assigned Field Leader field
  */
 
 error_reporting(E_ALL & ~E_NOTICE & ~E_WARNING & ~E_DEPRECATED);
@@ -103,7 +110,8 @@ check('endpoint personnel query returns all assigned personnel', in_array($emp1,
 // ---------------------------------------------------------- endpoint surface
 $endpoint = file_get_contents($root . '/ajax/tickets/technician_location.php');
 check('endpoint exists', $endpoint !== false);
-check('endpoint restricts to admin/field_leader roles', strpos((string) $endpoint, "auth_require_any_role(['admin', 'field_leader'])") !== false);
+check('endpoint restricts to admin only', strpos((string) $endpoint, "auth_require_role('admin')") !== false);
+check('endpoint no longer allows admin', strpos((string) $endpoint, "auth_require_any_role(['admin', 'field_leader'])") === false);
 check('endpoint no longer filters tickets to today/overdue', strpos((string) $endpoint, "DATE(t.created_at) = CURDATE()\n           OR") === false);
 check('endpoint returns all branch tickets ordered by created_at', strpos((string) $endpoint, 'ORDER BY t.created_at DESC') !== false);
 check('endpoint returns all personnel + counts', strpos((string) $endpoint, "'technicians'") !== false && strpos((string) $endpoint, "'overdue'") !== false);
@@ -118,19 +126,30 @@ check('map js applies color via markerColor', strpos((string) $js, 'fillColor: m
 check('map js click toggles personnel highlight', strpos((string) $js, '.on("click", ".tech-item"') !== false);
 check('map js loads into #techList, not #techListWrap', strpos((string) $js, '$("#techList").html') !== false && strpos((string) $js, '$("#techListWrap").html') === false);
 
+// ------------------------------------------------------- team-location endpoint
+$teamEndpoint = file_get_contents($root . '/ajax/tickets/team_location.php');
+check('team location endpoint exists', $teamEndpoint !== false);
+check('team location endpoint restricts to admin only', strpos((string) $teamEndpoint, "auth_require_role('admin')") !== false);
+check('team location endpoint lists teams + composition', strpos((string) $teamEndpoint, "'teams'") !== false && strpos((string) $teamEndpoint, "'members'") !== false);
+check('team location endpoint returns repair pins', strpos((string) $teamEndpoint, "'repairs'") !== false && strpos((string) $teamEndpoint, 'sub_lat') !== false);
+check('team location endpoint pins members from team table', strpos((string) $teamEndpoint, 'MAX(t2.id) FROM team t2') !== false);
+
 // ---------------------------------------------------------------- page surface
 $page = str_replace(["\r\n", "\r"], "\n", (string) file_get_contents($root . '/pages/tickets/new.php'));
-$mapPos = strpos((string) $page, '<div id="technicianMap"></div>');
-$panelPos = strpos((string) $page, 'id="techListWrap"');
-check('page panel is titled Assigned Personnel', strpos((string) $page, 'Assigned Personnel') !== false);
-check('page places map left of personnel panel', $mapPos !== false && $panelPos !== false && $mapPos < $panelPos);
+$mapPos = strpos((string) $page, '<div id="teamMap"></div>');
+$panelPos = strpos((string) $page, 'id="teamListWrap"');
+check('page panel is titled Teams', strpos((string) $page, 'Teams') !== false);
+check('page places map left of team panel', $mapPos !== false && $panelPos !== false && $mapPos < $panelPos);
 check('page panel sits on the right border', strpos((string) $page, 'border-start') !== false);
-check('page shows blue highlight hint', strpos((string) $page, 'highlight their assigned tickets in blue') !== false);
-check('page gates map behind admin/field_leader roles', strpos((string) $page, '$canLocateTeam = in_array(auth_user_role()') !== false);
-check('page gates locate buttons by admin/field_leader', strpos((string) $page, '<?php if ($canLocateTeam): ?>') !== false && strpos((string) $page, 'id="locateTechBtn"') !== false);
-check('page gates modal by admin/field_leader', strpos((string) $page, "<?php if (\$canLocateTeam): ?>\n<div class=\"modal fade\" id=\"technicianMapModal\"") !== false);
-check('page renames button to Locate Team', strpos((string) $page, 'Locate Team') !== false);
-check('page assigns only field leaders', strpos((string) $page, 'Assigned Field Leader') !== false && strpos((string) $page, 'u.role = "field_leader"') !== false);
+check('page gates map behind admin role only', strpos((string) $page, "$canLocateTeam = auth_user_role() === 'admin'") !== false);
+check('page gates locate buttons by field_leader', strpos((string) $page, '<?php if ($canLocateTeam): ?>') !== false && strpos((string) $page, 'id="locateTeamBtn"') !== false);
+check('page gates modal by field_leader', strpos((string) $page, "<?php if (\$canLocateTeam): ?>\n<div class=\"modal fade\" id=\"teamMapModal\"") !== false);
+check('page labels the picker Assign Team', strpos((string) $page, 'Assign Team') !== false);
+check('page labels button Locate Team', strpos((string) $page, 'Locate Team') !== false);
+check('page removed Assigned Field Leader / Locate Field Leader', strpos((string) $page, 'Assigned Field Leader') === false && strpos((string) $page, 'Locate Field Leader') === false);
+check('page no longer offers a separate Locate Team button id from old map', strpos((string) $page, 'id="locateTechBtn"') === false);
+check('page loads team-location-map.js', strpos((string) $page, 'team-location-map.js') !== false && strpos((string) $page, 'field-leader-map.js') === false);
+check('page no longer loads technician-map.js', strpos((string) $page, 'technician-map.js') === false);
 
 // ------------------------------------------------------------- cleanup
 $pdo->exec('DELETE FROM tickets WHERE id IN (' . $tOpen . ', ' . $tInProgress . ', ' . $tResolved . ', ' . $tClosed . ', ' . $tOther . ')');

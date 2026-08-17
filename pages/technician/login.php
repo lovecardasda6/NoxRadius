@@ -25,49 +25,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Invalid session token. Please try again.';
     } else {
         $username = $input['username'] ?? '';
-        $pin = (string) ($input['pin'] ?? '');
+        $password = (string) ($input['password'] ?? '');
 
-        $errors = validate_required($input, ['username', 'pin']);
+        $errors = validate_required($input, ['username', 'password']);
 
         if (!empty($errors)) {
-            $error = 'Username and PIN are required.';
+            $error = 'Username and password are required.';
         } else {
-            $user = db_fetch_one(
-                'SELECT id, username, password_hash, pin_hash, full_name, email, role, is_active
-                 FROM users
-                 WHERE (username = :username OR email = :username)
+            // The Team Portal is signed into with a team account (teams table),
+            // not a user/PIN account. Each team has its own username + password.
+            $team = db_fetch_one(
+                'SELECT id, branch_id, name, username, password_hash, is_active
+                 FROM teams
+                 WHERE username = :username
                    AND deleted_at IS NULL
                  LIMIT 1',
                 ['username' => $username]
             );
 
-            // The technician portal is dedicated to field leaders. Technicians
-            // are not allowed through this door.
-            $allowedRole = ($user['role'] ?? '') === 'field_leader';
-
             if (
-                $user === null
-                || !$allowedRole
-                || !$user['is_active']
-                || $user['pin_hash'] === null
-                || !tech_pin_verify($pin, $user['pin_hash'])
+                $team === null
+                || !$team['is_active']
+                || $team['password_hash'] === null
+                || !password_verify($password, $team['password_hash'])
             ) {
-                $error = 'Invalid credentials, no PIN configured, or not a field leader account.';
+                $error = 'Invalid team credentials, no password set, or inactive team account.';
             } else {
-                db_update(
-                    'users',
-                    ['last_login_at' => date('Y-m-d H:i:s')],
-                    'id = :id',
-                    ['id' => $user['id']]
-                );
-
                 session_regenerate_id(true);
                 tech_login([
-                    'id' => (int) $user['id'],
-                    'username' => $user['username'],
-                    'full_name' => $user['full_name'],
-                    'email' => $user['email'],
-                    'role' => $user['role'],
+                    'id' => (int) $team['id'],
+                    'username' => $team['username'],
+                    'full_name' => $team['name'],
+                    'email' => '',
+                    'role' => 'field_leader',
+                    'team_id' => (int) $team['id'],
+                    'branch_id' => $team['branch_id'] !== null ? (int) $team['branch_id'] : null,
                 ]);
 
                 header('Location: ' . BASE_URL . '/pages/technician/dashboard.php');
@@ -82,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Field Leader Sign In - NoxRadius</title>
+    <title>Team Portal Sign In - NoxRadius</title>
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="../../assets/pwa/manifest.json">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -98,9 +90,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="auth-card tech-auth-card">
         <div class="auth-brand">
             <span class="brand-icon tech-brand-icon">N</span>
-            <span>NoxRadius Field</span>
+            <span>NoxRadius Team</span>
         </div>
-        <p class="auth-sub">Field Leader Portal &middot; Ticket Operations</p>
+        <p class="auth-sub">Team Portal &middot; Ticket Operations</p>
 
         <?php if ($error !== ''): ?>
             <div class="auth-alert" role="alert">
@@ -112,15 +104,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <form method="post" action="login.php" novalidate>
             <?= csrf_field() ?>
             <div class="mb-3">
-                <label for="username" class="form-label">Username</label>
+                <label for="username" class="form-label">Team Username</label>
                 <input type="text" class="form-control" id="username" name="username"
                        value="<?= htmlspecialchars($username) ?>" autocomplete="username" autofocus required>
             </div>
             <div class="mb-3">
-                <label for="pin" class="form-label">PIN</label>
-                <input type="password" class="form-control" id="pin" name="pin" required
-                       inputmode="numeric" pattern="[0-9]*" autocomplete="current-password"
-                       maxlength="6" placeholder="• • • •">
+                <label for="password" class="form-label">Password</label>
+                <input type="password" class="form-control" id="password" name="password" required
+                       autocomplete="current-password" placeholder="••••••••">
             </div>
             <button type="submit" class="btn btn-primary w-100" id="loginBtn">
                 <i class="bi bi-box-arrow-in-right"></i> Sign In
