@@ -5,6 +5,7 @@ $activePage = $activePage ?? '';
 $techNav = [
     ['page' => 'tech-dashboard', 'label' => 'Dashboard', 'href' => BASE_URL . '/pages/technician/dashboard.php', 'icon' => 'bi bi-grid-1x2-fill'],
     ['page' => 'tech-tickets', 'label' => 'Tickets', 'href' => BASE_URL . '/pages/technician/tickets.php', 'icon' => 'bi bi-life-preserver'],
+    ['page' => 'live-maps', 'label' => 'Live Maps', 'href' => BASE_URL . '/pages/technician/live-maps.php', 'icon' => 'bi bi-map'],
     ['section' => 'Finance', 'icon' => 'bi bi-cash-stack', 'items' => [
         ['page' => 'tech-billing', 'label' => 'Payment Received', 'href' => BASE_URL . '/pages/technician/billing.php', 'icon' => 'bi bi-wallet2', 'permission' => 'payments.collect'],
     ]],

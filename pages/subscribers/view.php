@@ -994,9 +994,59 @@ $row = function (string $label, string $value): string {
             </div>
 
             <div class="tab-pane fade<?= $activeTab === 'documents' ? ' show active' : '' ?>" id="pane-documents" role="tabpanel" tabindex="0">
+                <?php
+                $subscriberDocs = db_fetch_all(
+                    'SELECT sd.*, t.subject AS ticket_subject
+                     FROM subscriber_documents sd
+                     LEFT JOIN tickets t ON t.id = sd.ticket_id AND t.deleted_at IS NULL
+                     WHERE sd.subscriber_id = :sid AND sd.deleted_at IS NULL
+                     ORDER BY sd.created_at DESC',
+                    ['sid' => (int) $s['id']]
+                );
+                ?>
                 <div class="card mb-4">
                     <div class="card-header"><i class="bi bi-folder2"></i> Documents &amp; Files</div>
-                    <div class="card-body text-muted-c">No data yet.</div>
+                    <div class="card-body">
+                        <?php if (empty($subscriberDocs)): ?>
+                            <div class="text-muted-c">No data yet.</div>
+                        <?php else: ?>
+                            <div class="row g-3">
+                                <?php foreach ($subscriberDocs as $doc): ?>
+                                    <div class="col-sm-6 col-lg-4">
+                                        <div class="card h-100">
+                                            <a href="#" class="text-decoration-none" onclick="event.preventDefault(); window.open(this.href, '_blank'); var img = this.querySelector('img'); if(img){ document.getElementById('docModalImg').src = img.src; document.getElementById('docModalLabel').textContent = <?= json_encode($doc['file_name']) ?>; new bootstrap.Modal(document.getElementById('docModal')).show(); }" data-bs-toggle="modal" data-bs-target="#docModal">
+                                                <img src="<?= htmlspecialchars((string) $doc['image_data']) ?>" class="card-img-top object-fit-cover" style="max-height:180px;" alt="<?= htmlspecialchars((string) $doc['file_name']) ?>">
+                                            </a>
+                                            <div class="card-body py-2 px-3">
+                                                <div class="small fw-semibold text-truncate"><?= htmlspecialchars((string) $doc['file_name']) ?></div>
+                                                <div class="text-muted-c small">
+                                                    <span class="badge bg-<?= $doc['document_type'] === 'application_form' ? 'info' : 'secondary' ?>"><?= htmlspecialchars((string) $doc['document_type']) ?></span>
+                                                    <?php if (($doc['ticket_subject'] ?? '') !== ''): ?>
+                                                        <span class="ms-1">Ticket #<?= (int) $doc['ticket_id'] ?></span>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <div class="text-muted-c small"><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $doc['created_at']))) ?></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal fade" id="docModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header py-2">
+                            <h6 class="modal-title" id="docModalLabel">Document</h6>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body text-center p-0">
+                            <img id="docModalImg" src="" class="img-fluid" alt="Document">
+                        </div>
+                    </div>
                 </div>
             </div>
 

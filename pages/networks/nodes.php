@@ -112,7 +112,18 @@ $activePage = 'nodes';
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
+    <style>
+        #nodeMapModal .modal-dialog { width: 80vw; max-width: 80vw; height: 80vh; max-height: 80vh; margin: auto; }
+        #nodeMapModal .modal-content { display: flex; flex-direction: column; height: 100%; }
+        #nodeMapModal .modal-body { flex: 1 1 auto; padding: 0; overflow: hidden; }
+        #nodeMap { height: 100%; width: 100%; z-index: 1; }
+        .nx-map-pin { background: none; border: none; }
+        @media (max-width: 991.98px) {
+            #nodeMapModal .modal-dialog { width: 95vw; max-width: 95vw; height: 90vh; max-height: 90vh; margin: 0; }
+        }
+    </style>
 </head>
 <body>
 
@@ -122,18 +133,23 @@ $activePage = 'nodes';
     <?php include __DIR__ . '/../../templates/partials/topbar.php'; ?>
 
     <div class="page-content">
-        <div class="d-flex align-items-center justify-content-between mb-3">
+            <div class="d-flex align-items-center justify-content-between mb-3">
             <div>
                 <span class="text-muted-c small">Manage network nodes</span>
                 <?php if ($canManage && auth_user_role() !== 'admin'): ?>
                     <div class="text-muted-c small mt-1">Nodes you create will appear under Unconfirmed until an admin approves them.</div>
                 <?php endif; ?>
             </div>
-            <?php if ($canManage): ?>
-                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#nodeModal" id="addNodeBtn">
-                    <i class="bi bi-plus-lg"></i> Add Node
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-primary" id="btnNodeMap" title="Show all nodes on map">
+                    <i class="bi bi-map me-1"></i> Node Map
                 </button>
-            <?php endif; ?>
+                <?php if ($canManage): ?>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#nodeModal" id="addNodeBtn">
+                        <i class="bi bi-plus-lg"></i> Add Node
+                    </button>
+                <?php endif; ?>
+            </div>
         </div>
 
         <ul class="nav nav-pills mb-3" role="tablist">
@@ -332,11 +348,26 @@ $activePage = 'nodes';
 
 <div id="nxToast"></div>
 
+<div class="modal fade" id="nodeMapModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title" id="nodeMapModalLabel">Node Map</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="nodeMap"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="../../assets/js/dashboard.js"></script>
 <script src="../../assets/js/crud.js"></script>
 <script>
@@ -352,6 +383,97 @@ $activePage = 'nodes';
     }
     $("#type").on("change", syncZoneField);
     syncZoneField();
+</script>
+<script>
+    (function () {
+        var map = null;
+        var markersGroup = null;
+
+        function ensureMap() {
+            if (map || typeof L === "undefined") return;
+            map = L.map("nodeMap", { zoomControl: true });
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                maxZoom: 19,
+                attribution: "&copy; OpenStreetMap contributors"
+            }).addTo(map);
+            markersGroup = L.featureGroup();
+            markersGroup.addTo(map);
+        }
+
+        function esc(v) {
+            if (v === null || v === undefined) return "";
+            return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        $("#btnNodeMap").on("click", function () {
+            ensureMap();
+            markersGroup.clearLayers();
+
+            var nodeMap = {};
+            var bounds = [];
+
+            $("#nodesTable tbody tr").each(function () {
+                var row = $(this);
+                var id = row.data("id");
+                var name = row.data("name");
+                var type = row.data("type");
+                var lat = parseFloat(row.data("lat"));
+                var lng = parseFloat(row.data("lng"));
+                var color = row.data("color") || "#2563eb";
+                var parentId = row.data("parent-id");
+                var ports = row.data("ports");
+                var coverage = row.data("coverage");
+
+                if (isNaN(lat) || isNaN(lng)) return;
+
+                nodeMap[id] = { id: id, name: name, type: type, lat: lat, lng: lng, color: color, parent_id: parentId };
+
+                var icon = L.divIcon({
+                    className: "nx-map-pin",
+                    html: '<i class="bi bi-geo-alt-fill" style="font-size:1.4rem;color:' + color + ';filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));"></i>',
+                    iconSize: [22, 30],
+                    iconAnchor: [11, 30],
+                    popupAnchor: [0, -26]
+                });
+
+                var popup = '<div class="fw-bold mb-1">' + esc(name) + '</div>';
+                popup += '<div><strong>Type:</strong> ' + esc(type) + '</div>';
+                if (ports) popup += '<div><strong>Ports:</strong> ' + esc(ports) + '</div>';
+                if (coverage) popup += '<div><strong>Coverage:</strong> ' + esc(coverage) + 'm</div>';
+                popup += '<div class="text-muted small">' + esc(lat) + ', ' + esc(lng) + '</div>';
+
+                var m = L.marker([lat, lng], { icon: icon });
+                m.bindPopup(popup, { minWidth: 180 });
+                m.addTo(markersGroup);
+                bounds.push([lat, lng]);
+            });
+
+            Object.values(nodeMap).forEach(function (node) {
+                if (!node.parent_id || !nodeMap[node.parent_id]) return;
+                var parent = nodeMap[node.parent_id];
+                L.polyline([[node.lat, node.lng], [parent.lat, parent.lng]], {
+                    color: node.color || "#6366f1",
+                    weight: 3,
+                    opacity: 0.8
+                }).addTo(markersGroup);
+                bounds.push([parent.lat, parent.lng]);
+            });
+
+            $("#nodeMapModalLabel").text("Node Map");
+            var bsModal = bootstrap.Modal.getInstance($("#nodeMapModal")[0]) || new bootstrap.Modal($("#nodeMapModal")[0]);
+            bsModal.show();
+            setTimeout(function () {
+                map.invalidateSize();
+                if (bounds.length === 0) {
+                    map.setView([14.6, 121.0], 11);
+                } else if (bounds.length === 1) {
+                    map.setView(bounds[0], 15);
+                } else {
+                    map.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
+                }
+            }, 200);
+        });
+    })();
 </script>
 </body>
 </html>

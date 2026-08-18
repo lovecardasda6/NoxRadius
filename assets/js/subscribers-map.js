@@ -33,11 +33,27 @@
       var lat = parseFloat(nap.latitude);
       var lng = parseFloat(nap.longitude);
       if (isNaN(lat) || isNaN(lng)) return;
+      if (parseInt(nap.is_active, 10) !== 1) return;
 
       napsById[nap.id] = { lat: lat, lng: lng, line_color: nap.line_color || "#2563eb" };
 
-      var active = parseInt(nap.is_active, 10) === 1;
       var color = nap.line_color || "#2563eb";
+      var coverage = parseFloat(nap.coverage_m);
+
+      if (!isNaN(coverage) && coverage > 0) {
+        L.circle([lat, lng], {
+          radius: coverage,
+          color: "#16a34a",
+          weight: 1.5,
+          fillColor: "#16a34a",
+          fillOpacity: 0.08,
+          opacity: 0.5
+        }).bindPopup(
+          '<div class="nap-name">' + escHtml(nap.name) + " Coverage</div>" +
+          "<div><strong>Radius:</strong> " + escHtml(nap.coverage_m) + "m</div>",
+          { minWidth: 160 }
+        ).addTo(map);
+      }
 
       L.marker([lat, lng], {
         icon: L.divIcon({
@@ -50,7 +66,8 @@
       }).bindPopup(
         '<div class="nap-name">' + escHtml(nap.name) + "</div>" +
         "<div><strong>Type:</strong> " + escHtml(nap.type) + "</div>" +
-        "<div><strong>Status:</strong> <span class='badge bg-" + (active ? "success" : "secondary") + "'>" + (active ? "Active" : "Inactive") + "</span></div>" +
+        "<div><strong>Status:</strong> <span class='badge bg-success'>Active</span></div>" +
+        (!isNaN(coverage) && coverage > 0 ? "<div><strong>Coverage:</strong> " + escHtml(nap.coverage_m) + "m</div>" : "") +
         "<div><strong>Coords:</strong> " + lat.toFixed(6) + ", " + lng.toFixed(6) + "</div>",
         { minWidth: 200 }
       ).addTo(map);
@@ -63,7 +80,7 @@
         L.polyline([[lat, lng], [parentLat, parentLng]], {
           color: nap.line_color || "#2563eb",
           weight: 2,
-          opacity: active ? 0.8 : 0.35
+          opacity: 0.8
         }).addTo(map);
         bounds.push([parentLat, parentLng]);
       }
@@ -101,13 +118,14 @@
         onlineBadge = pt.offline_cause === "offline/po" ? "secondary" : "danger";
       }
 
-      var marker = L.circleMarker([lat, lng], {
-        radius: 9,
-        color: "#fff",
-        weight: 2,
-        fillColor: color,
-        fillOpacity: 0.9,
-        className: "nap-marker"
+      var marker = L.marker([lat, lng], {
+        icon: L.divIcon({
+          className: "nx-map-pin",
+          html: '<i class="bi bi-geo-alt-fill" style="font-size:1.5rem;color:' + color + ';filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));"></i>',
+          iconSize: [24, 32],
+          iconAnchor: [12, 32],
+          popupAnchor: [0, -28]
+        })
       });
 
       var popupHtml =

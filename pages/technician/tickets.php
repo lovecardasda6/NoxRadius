@@ -13,10 +13,13 @@ tech_require();
 $tickets = db_fetch_all(
     'SELECT t.*, CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
             s.latitude, s.longitude,
+            n.name AS nap_name, n.latitude AS nap_latitude, n.longitude AS nap_longitude,
+            s.port_number AS nap_port,
             (SELECT COUNT(*) FROM ticket_subscribers ts
              WHERE ts.ticket_id = t.id AND ts.deleted_at IS NULL) AS affected_count
      FROM tickets t
      LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
+     LEFT JOIN nodes n ON n.id = s.node_id
      WHERE t.deleted_at IS NULL
      ORDER BY t.created_at DESC'
 );
@@ -41,7 +44,7 @@ $activePage = 'tech-tickets';
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
     <link href="../../assets/css/technician.css" rel="stylesheet">
     <style>
-        #techTicketMapModal .modal-dialog { width: 75vw; max-width: 75vw; height: 75vh; max-height: 75vh; margin: auto; }
+        #techTicketMapModal .modal-dialog { width: 80vw; max-width: 80vw; height: 80vh; max-height: 80vh; margin: auto; }
         #techTicketMapModal .modal-content { display: flex; flex-direction: column; height: 100%; }
         #techTicketMapModal .modal-body { flex: 1 1 auto; padding: 0; overflow: hidden; }
         #techTicketMap { height: 100%; width: 100%; z-index: 1; }
@@ -81,6 +84,9 @@ $activePage = 'tech-tickets';
                                 <th>Type</th>
                                 <th>Subject</th>
                                 <th>Subscriber</th>
+                                <th>NAP Name</th>
+                                <th>NAP Location</th>
+                                <th>NAP Port</th>
                                 <th>Location</th>
                                 <th>Status</th>
                                 <th>Priority</th>
@@ -92,7 +98,19 @@ $activePage = 'tech-tickets';
                         </thead>
                         <tbody>
                             <?php foreach ($tickets as $t): ?>
-                                <tr>
+                                <?php
+                                $sLat = $t['latitude'] !== null ? (string) $t['latitude'] : '';
+                                $sLng = $t['longitude'] !== null ? (string) $t['longitude'] : '';
+                                $nLat = $t['nap_latitude'] !== null ? (string) $t['nap_latitude'] : '';
+                                $nLng = $t['nap_longitude'] !== null ? (string) $t['nap_longitude'] : '';
+                                $hasBoth = ($sLat !== '' && $sLng !== '' && $nLat !== '' && $nLng !== '');
+                                $hasSub = ($sLat !== '' && $sLng !== '');
+                                $hasNap = ($nLat !== '' && $nLng !== '');
+                                ?>
+                                <tr data-slat="<?= htmlspecialchars($sLat) ?>" data-slng="<?= htmlspecialchars($sLng) ?>"
+                                    data-nlat="<?= htmlspecialchars($nLat) ?>" data-nlng="<?= htmlspecialchars($nLng) ?>"
+                                    data-sname="<?= htmlspecialchars($t['subscriber_name'] ?? '') ?>"
+                                    data-nname="<?= htmlspecialchars($t['nap_name'] ?? '') ?>">
                                     <td></td>
                                     <td>
                                         <span class="badge bg-<?= ($t['type'] ?? 'repair') === 'install' ? 'info' : 'secondary' ?>">
@@ -110,14 +128,29 @@ $activePage = 'tech-tickets';
                                             <span class="text-muted-c">—</span>
                                         <?php endif; ?>
                                     </td>
+                                    <td><?= $t['nap_name'] !== null ? htmlspecialchars($t['nap_name']) : '<span class="text-muted-c">—</span>' ?></td>
                                     <td>
-                                        <?php
-                                        $lat = $t['latitude'] !== null ? (string) $t['latitude'] : '';
-                                        $lng = $t['longitude'] !== null ? (string) $t['longitude'] : '';
-                                        ?>
-                                        <?php if ($lat !== '' && $lng !== ''): ?>
-                                            <a href="#" class="gps-clickable" onclick="event.preventDefault(); NXTicketMap.openPin('<?= htmlspecialchars($lat) ?>', '<?= htmlspecialchars($lng) ?>', '<?= htmlspecialchars($t['subject']) ?>');">
-                                                <code class="small"><?= htmlspecialchars($lng) ?>, <?= htmlspecialchars($lat) ?></code>
+                                        <?php if ($hasNap): ?>
+                                            <?php if ($hasBoth): ?>
+                                                <a href="#" class="gps-clickable" onclick="event.preventDefault(); NXTicketMap.openLine('<?= htmlspecialchars($sLat) ?>', '<?= htmlspecialchars($sLng) ?>', '<?= htmlspecialchars($t['subscriber_name'] ?? '') ?>', '<?= htmlspecialchars($nLat) ?>', '<?= htmlspecialchars($nLng) ?>', '<?= htmlspecialchars($t['nap_name'] ?? '') ?>');">
+                                            <?php else: ?>
+                                                <a href="#" class="gps-clickable" onclick="event.preventDefault(); NXTicketMap.openPin('<?= htmlspecialchars($nLat) ?>', '<?= htmlspecialchars($nLng) ?>', '<?= htmlspecialchars($t['nap_name'] ?? 'NAP') ?>');">
+                                            <?php endif; ?>
+                                                <code class="small"><?= htmlspecialchars($nLng) ?>, <?= htmlspecialchars($nLat) ?></code>
+                                            </a>
+                                        <?php else: ?>
+                                            <span class="text-muted-c">—</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><?= $t['nap_port'] !== null ? htmlspecialchars($t['nap_port']) : '<span class="text-muted-c">—</span>' ?></td>
+                                    <td>
+                                        <?php if ($hasSub): ?>
+                                            <?php if ($hasBoth): ?>
+                                                <a href="#" class="gps-clickable" onclick="event.preventDefault(); NXTicketMap.openLine('<?= htmlspecialchars($sLat) ?>', '<?= htmlspecialchars($sLng) ?>', '<?= htmlspecialchars($t['subscriber_name'] ?? '') ?>', '<?= htmlspecialchars($nLat) ?>', '<?= htmlspecialchars($nLng) ?>', '<?= htmlspecialchars($t['nap_name'] ?? '') ?>');">
+                                            <?php else: ?>
+                                                <a href="#" class="gps-clickable" onclick="event.preventDefault(); NXTicketMap.openPin('<?= htmlspecialchars($sLat) ?>', '<?= htmlspecialchars($sLng) ?>', '<?= htmlspecialchars($t['subject']) ?>');">
+                                            <?php endif; ?>
+                                                <code class="small"><?= htmlspecialchars($sLng) ?>, <?= htmlspecialchars($sLat) ?></code>
                                             </a>
                                         <?php else: ?>
                                             <span class="text-muted-c">—</span>
@@ -151,7 +184,12 @@ $activePage = 'tech-tickets';
                                     <td><?= $t['scheduled_at'] !== null ? htmlspecialchars(date('d/m/Y H:i', strtotime((string) $t['scheduled_at']))) : '<span class="text-muted-c">—</span>' ?></td>
                                     <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $t['created_at']))) ?></td>
                                     <td>
-                                        <a href="ticket.php?id=<?= (int) $t['id'] ?>" class="btn btn-sm btn-outline-primary" title="Execute">
+                                        <?php
+                                            $tType = $t['type'] ?? 'repair';
+                                            $tCategory = $t['category'] ?? '';
+                                            $ticketPage = $tCategory === 'internal' ? 'ticket-internal.php' : ($tType === 'install' ? 'ticket-install.php' : 'ticket-repair.php');
+                                        ?>
+                                        <a href="<?= $ticketPage ?>?id=<?= (int) $t['id'] ?>" class="btn btn-sm btn-outline-primary" title="Execute">
                                             <i class="bi bi-box-arrow-up-right"></i>
                                         </a>
                                     </td>
@@ -194,7 +232,7 @@ $activePage = 'tech-tickets';
 <script src="../../assets/js/pwa-register.js"></script>
 <script>
     $(function () {
-        CRUD.initTable("#techTicketsTable", { order: [[9, "desc"]], columnDefs: [{ orderable: false, targets: [0, 4, 10] }] });
+        CRUD.initTable("#techTicketsTable", { order: [[12, "desc"]], columnDefs: [{ orderable: false, targets: [0, 5, 7, 13] }] });
 
         $("#btnTicketLocationMap").on("click", function () {
             var tickets = [];
@@ -203,14 +241,30 @@ $activePage = 'tech-tickets';
                 var cells = row.find("td");
                 var subject = cells.eq(2).text().trim();
                 var subscriber = cells.eq(3).text().trim();
-                var locText = cells.eq(4).text().trim();
-                var status = cells.eq(5).text().trim();
-                var priority = cells.eq(6).text().trim();
-                var parts = locText.split(",").map(function (s) { return s.trim(); });
-                var lng = parseFloat(parts[0]);
-                var lat = parseFloat(parts[1]);
-                if (parts.length === 2 && !isNaN(lat) && !isNaN(lng)) {
-                    tickets.push({ latitude: lat, longitude: lng, subject: subject, subscriber_name: subscriber, status: status, priority: priority });
+                var locText = cells.eq(7).text().trim();
+                var status = cells.eq(8).text().trim();
+                var priority = cells.eq(9).text().trim();
+                var sLat = parseFloat(row.data("slat"));
+                var sLng = parseFloat(row.data("slng"));
+                var nLat = parseFloat(row.data("nlat"));
+                var nLng = parseFloat(row.data("nlng"));
+                var subName = row.data("sname") || "";
+                var napName = row.data("nname") || "";
+                var entry = { subject: subject, subscriber_name: subscriber, status: status, priority: priority };
+                if (!isNaN(sLat) && !isNaN(sLng)) {
+                    entry.latitude = sLat;
+                    entry.longitude = sLng;
+                    entry.sub_lat = sLat;
+                    entry.sub_lng = sLng;
+                    entry.sub_name = subName;
+                }
+                if (!isNaN(nLat) && !isNaN(nLng)) {
+                    entry.nap_lat = nLat;
+                    entry.nap_lng = nLng;
+                    entry.nap_name = napName;
+                }
+                if (entry.latitude !== undefined) {
+                    tickets.push(entry);
                 }
             });
             if (tickets.length === 0) {

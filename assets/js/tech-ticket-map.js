@@ -106,9 +106,33 @@
             m.bindPopup(popup, { minWidth: 200 });
             m.addTo(markersGroup);
             bounds.push([lat, lng]);
+
+            if (!isNaN(t.nap_lat) && !isNaN(t.nap_lng)) {
+                var napIconDiv = L.divIcon({
+                    className: "nx-map-pin",
+                    html: '<i class="bi bi-geo-alt-fill" style="font-size:1.1rem;color:#e11d48;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4));"></i>',
+                    iconSize: [18, 24],
+                    iconAnchor: [9, 24],
+                    popupAnchor: [0, -20]
+                });
+                var nm = L.marker([t.nap_lat, t.nap_lng], { icon: napIconDiv });
+                var napPopup = '<div class="fw-bold mb-1">' + esc(t.nap_name || "NAP") + "</div>";
+                napPopup += "<div class='text-muted small'>" + esc(t.nap_lat) + ", " + esc(t.nap_lng) + "</div>";
+                nm.bindPopup(napPopup, { minWidth: 160 });
+                nm.addTo(markersGroup);
+
+                var line = L.polyline([[lat, lng], [t.nap_lat, t.nap_lng]], {
+                    color: "#6366f1",
+                    weight: 2.5,
+                    opacity: 0.7,
+                    dashArray: "8, 6"
+                });
+                line.addTo(markersGroup);
+                bounds.push([t.nap_lat, t.nap_lng]);
+            }
         });
         $("#techTicketMapModalLabel").text("Ticket Locations Map");
-        modalEl.querySelector(".modal-dialog").className = "modal-dialog modal-xl modal-dialog-centered";
+        modalEl.querySelector(".modal-dialog").className = "modal-dialog modal-dialog-centered";
         var bsModal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
         bsModal.show();
         setTimeout(function () {
@@ -118,13 +142,73 @@
             } else if (bounds.length === 1) {
                 map.setView(bounds[0], 15);
             } else {
-                map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+                map.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
             }
         }, 200);
     }
 
+    function subscriberIcon() {
+        return L.divIcon({
+            className: "nx-map-pin",
+            html: '<i class="bi bi-geo-alt-fill" style="font-size:1.6rem;color:#2563eb;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));"></i>',
+            iconSize: [24, 32],
+            iconAnchor: [12, 32],
+            popupAnchor: [0, -28]
+        });
+    }
+
+    function napIcon() {
+        return L.divIcon({
+            className: "nx-map-pin",
+            html: '<i class="bi bi-geo-alt-fill" style="font-size:1.6rem;color:#e11d48;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));"></i>',
+            iconSize: [24, 32],
+            iconAnchor: [12, 32],
+            popupAnchor: [0, -28]
+        });
+    }
+
+    function openLine(subLat, subLng, subLabel, napLat, napLng, napLabel) {
+        ensureMap();
+        clearMarkers();
+        var subLatN = parseFloat(subLat);
+        var subLngN = parseFloat(subLng);
+        var napLatN = parseFloat(napLat);
+        var napLngN = parseFloat(napLng);
+        if (isNaN(subLatN) || isNaN(subLngN) || isNaN(napLatN) || isNaN(napLngN)) {
+            return;
+        }
+
+        var subMarker = L.marker([subLatN, subLngN], { icon: subscriberIcon() });
+        subMarker.bindPopup("<strong>Subscriber</strong><br>" + esc(subLabel || "") + "<br>" + esc(subLat) + ", " + esc(subLng), { minWidth: 180 });
+        subMarker.addTo(markersGroup);
+
+        var napMarker = L.marker([napLatN, napLngN], { icon: napIcon() });
+        napMarker.bindPopup("<strong>NAP</strong><br>" + esc(napLabel || "") + "<br>" + esc(napLat) + ", " + esc(napLng), { minWidth: 180 });
+        napMarker.addTo(markersGroup);
+
+        var line = L.polyline([[subLatN, subLngN], [napLatN, napLngN]], {
+            color: "#6366f1",
+            weight: 3,
+            opacity: 0.8,
+            dashArray: "8, 6"
+        });
+        line.addTo(markersGroup);
+
+        var bounds = L.latLngBounds([[subLatN, subLngN], [napLatN, napLngN]]);
+        map.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
+
+        $("#techTicketMapModalLabel").text("Subscriber \u2194 NAP Connection");
+        modalEl.querySelector(".modal-dialog").className = "modal-dialog modal-dialog-centered";
+        var bsModal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        bsModal.show();
+        setTimeout(function () { map.invalidateSize(); }, 200);
+
+        setTimeout(function () { subMarker.openPopup(); }, 350);
+    }
+
     window.NXTicketMap = {
         openPin: openSinglePin,
-        openAllTickets: openAllTickets
+        openAllTickets: openAllTickets,
+        openLine: openLine
     };
 })();

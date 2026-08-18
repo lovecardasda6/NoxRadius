@@ -44,7 +44,7 @@ $subColor = function (string $status, bool $online, ?string $linkState): string 
 };
 
 $naps = db_fetch_all(
-    'SELECT n.id, n.name, n.type, n.latitude, n.longitude, n.is_active, n.line_color,
+    'SELECT n.id, n.name, n.type, n.latitude, n.longitude, n.is_active, n.line_color, n.coverage_m,
             p.name AS parent_name, p.latitude AS parent_latitude, p.longitude AS parent_longitude
      FROM nodes n
      LEFT JOIN nodes p ON p.id = n.parent_id
@@ -147,6 +147,7 @@ $activePage = 'live-maps';
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
             display: inline-block;
         }
+        .nx-map-pin { background: none; border: none; }
     </style>
 </head>
 <body>
