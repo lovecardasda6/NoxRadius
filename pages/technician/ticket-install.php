@@ -12,7 +12,7 @@
                         <p class="text-muted-c small mb-3">Fill in the installation details below to complete this ticket.</p>
 
                         <div class="mb-3">
-                            <label class="form-label">Tag Subscriber <span class="text-danger">*</span></label>
+                            <label class="form-label">Account ID Number <span class="text-danger">*</span></label>
                             <input type="hidden" name="tag_subscriber_id" id="completeTagSubscriberId" value="<?= $ticket['subscriber_id'] !== null ? (int) $ticket['subscriber_id'] : '' ?>">
                             <div id="completeTagSubscriberTagged" <?= $ticket['subscriber_id'] === null ? 'class="d-none"' : '' ?>>
                                 <div class="p-2 rounded border bg-success-subtle d-flex align-items-center justify-content-between">
@@ -26,7 +26,7 @@
                             </div>
                             <div id="completeTagSubscriberSearchWrap" <?= $ticket['subscriber_id'] !== null ? 'class="d-none"' : '' ?>>
                                 <div class="position-relative">
-                                    <input type="text" class="form-control" id="completeTagSubscriberSearch" placeholder="Type name or account ID (ACCT-xxxxx) to search..." autocomplete="off">
+                                    <input type="text" class="form-control" id="completeTagSubscriberSearch" placeholder="e.g. ACCT-00001 or 00001" autocomplete="off">
                                     <ul class="list-group position-absolute w-100 d-none" id="completeTagSubscriberList" style="z-index:1050;max-height:220px;overflow-y:auto;"></ul>
                                 </div>
                                 <div id="completeTagSubscriberResult" class="mt-2"></div>
@@ -126,6 +126,7 @@
             $("#completeTagSubscriberSearchWrap").removeClass("d-none");
             $("#completeTagSubscriberSearch").val("").focus();
             $("#completeTagSubscriberResult").empty();
+            $("#completeTagSubscriberFeedback").text("").removeClass("text-danger text-success");
             window.NX_HAS_SUBSCRIBER = false;
         }
         function tagShowTagged(id, name, accountId) {
@@ -137,74 +138,17 @@
             window.NX_HAS_SUBSCRIBER = true;
         }
 
-        $("#completeTagSubscriberClear").on("click", function () {
-            tagShowSearch();
-        });
-
-        var tagTimer = null;
-        var tagSelected = null;
-
-        $("#completeTagSubscriberSearch").on("input", function () {
-            var term = $(this).val().trim();
-            clearTimeout(tagTimer);
-            tagSelected = null;
-            $("#completeTagSubscriberId").val("");
-            $("#completeTagSubscriberResult").empty();
-            if (term === "") { $("#completeTagSubscriberList").addClass("d-none"); return; }
-            tagTimer = setTimeout(function () {
-                    $.getJSON(window.NX_TICKET_SEARCH_URL, { term: term, limit: 20, ticket_id: window.NX_TICKET_ID }, function (res) {
-                    var $list = $("#completeTagSubscriberList").empty();
-                    var items = (res && res.success && res.subscribers) ? res.subscribers : [];
-                    if (!items.length) {
-                        $("<li>").addClass("list-group-item text-muted-c").text("No subscribers found.").appendTo($list);
-                    } else {
-                        $.each(items, function (i, s) {
-                            $("<li>").addClass("list-group-item list-group-item-action tag-sub-option")
-                                .attr("data-id", String(s.id))
-                                .attr("data-name", s.name)
-                                .attr("data-account", 'ACCT-' + (s.account_id || ''))
-                                .attr("data-node-id", s.node_id || 0)
-                                .attr("data-nap-name", s.nap_name || '')
-                                .attr("data-port-number", s.port_number || '')
-                                .attr("data-ont-serial", s.ont_serial || '')
-                                .attr("data-documents", JSON.stringify(s.documents || []))
-                                .html('<span class="fw-semibold">' + s.name + '</span> <span class="text-muted-c small">ACCT-' + (s.account_id || '') + '</span>')
-                                .appendTo($list);
-                        });
-                    }
-                    $list.removeClass("d-none");
-                });
-            }, 200);
-        });
-
-        $("#completeTagSubscriberList").on("click", ".tag-sub-option", function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-            var optId = String($(this).data("id"));
-            var optName = $(this).data("name") || $(this).find(".fw-semibold").text();
-            var optAccount = $(this).data("account") || '';
-            tagSelected = { id: optId, label: optName };
-            tagShowTagged(optId, optName, optAccount);
-            $("#completeTagSubscriberList").addClass("d-none");
-            $("#completeTagSubscriberFeedback").text("").removeClass("text-danger text-success");
-
-            var nodeId = parseInt($(this).attr("data-node-id"), 10) || 0;
-            var napName = $(this).attr("data-nap-name") || '';
-            var portNumber = $(this).attr("data-port-number") || '';
-            var ontSerial = $(this).attr("data-ont-serial") || '';
-            var documents = [];
-            try { documents = JSON.parse($(this).attr("data-documents") || "[]"); } catch (ex) {}
-
-            if (nodeId > 0) {
-                $("#completeNapId").val(String(nodeId));
+        function tagAutoFillSubscriber(sub) {
+            if (sub.node_id > 0) {
+                $("#completeNapId").val(String(sub.node_id));
             }
-            if (portNumber) {
-                $("#completeNapPort").val(portNumber);
+            if (sub.port_number) {
+                $("#completeNapPort").val(sub.port_number);
             }
-            if (ontSerial) {
-                $("#completeOnuSerial").val(ontSerial);
+            if (sub.ont_serial) {
+                $("#completeOnuSerial").val(sub.ont_serial);
             }
-
+            var documents = sub.documents || [];
             var existingImages = documents.filter(function (d) { return d.document_type === "image"; });
             if (existingImages.length > 0 && window.__ticketImages.length === 0) {
                 existingImages.forEach(function (doc) {
@@ -222,11 +166,37 @@
                     });
                 });
             }
+        }
+
+        $("#completeTagSubscriberClear").on("click", function () {
+            tagShowSearch();
         });
 
-        $(document).on("mousedown", function (e) {
-            if (!$(e.target).closest("#completeTagSubscriberSearch, #completeTagSubscriberList").length) {
-                $("#completeTagSubscriberList").addClass("d-none");
+        $("#completeTagSubscriberSearch").on("keydown", function (e) {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                var raw = $(this).val().trim();
+                if (raw === "") return;
+                var normalized = raw.replace(/^ACCT-/i, '').replace(/^0+/, '');
+                var num = parseInt(normalized, 10);
+                if (isNaN(num) || num <= 0) {
+                    $("#completeTagSubscriberFeedback").addClass("text-danger").text("Enter a valid Account ID (e.g. ACCT-00001 or 00001).");
+                    return;
+                }
+                var acctId = "ACCT-" + String(num).padStart(5, '0');
+                $("#completeTagSubscriberFeedback").removeClass("text-danger text-success").text("Looking up " + acctId + "...");
+                $.getJSON(window.NX_TICKET_ACCOUNT_LOOKUP_URL, { account_id: String(num) }, function (res) {
+                    if (res && res.success && res.subscriber) {
+                        var sub = res.subscriber;
+                        tagShowTagged(sub.id, sub.name, sub.account_id);
+                        tagAutoFillSubscriber(sub);
+                        $("#completeTagSubscriberFeedback").addClass("text-success").text("Subscriber mapped: " + sub.name + " (" + sub.account_id + ")");
+                    } else {
+                        $("#completeTagSubscriberFeedback").addClass("text-danger").text((res && res.message) || "Subscriber not found.");
+                    }
+                }).fail(function () {
+                    $("#completeTagSubscriberFeedback").addClass("text-danger").text("Request failed. Please try again.");
+                });
             }
         });
 

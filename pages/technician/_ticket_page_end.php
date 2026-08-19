@@ -35,6 +35,7 @@
     window.NX_TICKET_PROCESS_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/ticket_process.php";
     window.NX_TICKET_HEALTH_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/ticket_health.php";
     window.NX_TICKET_SEARCH_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/ticket_subscriber_search.php";
+    window.NX_TICKET_ACCOUNT_LOOKUP_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/ticket_account_lookup.php";
     window.NX_TICKET_TAG_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/ticket_tag_subscriber.php";
     window.NX_TICKET_BASE_URL = "<?= htmlspecialchars(BASE_URL) ?>";
     window.NX_IS_INSTALL = <?= ($ticket['type'] ?? 'repair') === 'install' ? 'true' : 'false' ?>;

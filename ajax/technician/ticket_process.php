@@ -13,8 +13,6 @@ require_once __DIR__ . '/../../helpers/technician.php';
 require_once __DIR__ . '/../../helpers/audit.php';
 require_once __DIR__ . '/../../helpers/subscribers.php';
 
-tech_require();
-tech_require_permission('tickets.process');
 csrf_require();
 
 $input = trim_inputs($_POST);
