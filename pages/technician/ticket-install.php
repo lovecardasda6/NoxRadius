@@ -52,7 +52,7 @@
 
                         <div class="mb-2">
                             <label for="completeOnuSerial" class="form-label">ONU Serial Number <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" id="completeOnuSerial" name="complete_onu_serial" placeholder="e.g. VSOL0123456789">
+                            <input type="text" class="form-control" id="completeOnuSerial" name="complete_onu_serial" placeholder="e.g. VSOL0123456789" value="<?= $h((string) ($subscriberOnu['ont_serial'] ?? '')) ?>">
                         </div>
 
                         <hr>
@@ -70,6 +70,20 @@
                             <input type="number" class="form-control" id="completeRxPower" name="complete_rx_power" step="0.01" placeholder="e.g. -18.50">
                         </div>
 
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-5">
+                                <label for="completeLatitude" class="form-label">Latitude <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="completeLatitude" name="complete_latitude" placeholder="e.g. 14.5995124" required>
+                            </div>
+                            <div class="col-md-5">
+                                <label for="completeLongitude" class="form-label">Longitude <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="completeLongitude" name="complete_longitude" placeholder="e.g. 120.9842224" required>
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button type="button" class="btn btn-outline-primary w-100" id="getGpsBtn" title="Get current location"><i class="bi bi-crosshair"></i></button>
+                            </div>
+                        </div>
+
                         <hr>
 
                         <div class="mb-3">
@@ -82,6 +96,15 @@
                             <label class="form-label">Application Form <span class="text-danger">*</span></label>
                             <input type="file" class="form-control" id="completeAppFormInput" accept="image/*">
                             <div id="completeAppFormPreview" class="mt-2"></div>
+                        </div>
+
+                        <hr>
+
+                        <div class="mb-3">
+                            <label class="form-label">Team Composition <span class="text-muted-c small">(personnel who performed the work)</span></label>
+                            <input type="hidden" name="team_composition" id="teamComposition" value="">
+                            <div id="teamCompositionRows"></div>
+                            <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="addTeamMemberBtn"><i class="bi bi-plus-lg me-1"></i>Add Personnel</button>
                         </div>
 
                         <div class="d-flex gap-2 mt-3">
@@ -129,7 +152,7 @@
             $("#completeTagSubscriberResult").empty();
             if (term === "") { $("#completeTagSubscriberList").addClass("d-none"); return; }
             tagTimer = setTimeout(function () {
-                $.getJSON(window.NX_TICKET_SEARCH_URL, { term: term, limit: 20, ticket_id: window.NX_TICKET_ID }, function (res) {
+                    $.getJSON(window.NX_TICKET_SEARCH_URL, { term: term, limit: 20, ticket_id: window.NX_TICKET_ID }, function (res) {
                     var $list = $("#completeTagSubscriberList").empty();
                     var items = (res && res.success && res.subscribers) ? res.subscribers : [];
                     if (!items.length) {
@@ -140,6 +163,11 @@
                                 .attr("data-id", String(s.id))
                                 .attr("data-name", s.name)
                                 .attr("data-account", 'ACCT-' + (s.account_id || ''))
+                                .attr("data-node-id", s.node_id || 0)
+                                .attr("data-nap-name", s.nap_name || '')
+                                .attr("data-port-number", s.port_number || '')
+                                .attr("data-ont-serial", s.ont_serial || '')
+                                .attr("data-documents", JSON.stringify(s.documents || []))
                                 .html('<span class="fw-semibold">' + s.name + '</span> <span class="text-muted-c small">ACCT-' + (s.account_id || '') + '</span>')
                                 .appendTo($list);
                         });
@@ -159,6 +187,41 @@
             tagShowTagged(optId, optName, optAccount);
             $("#completeTagSubscriberList").addClass("d-none");
             $("#completeTagSubscriberFeedback").text("").removeClass("text-danger text-success");
+
+            var nodeId = parseInt($(this).attr("data-node-id"), 10) || 0;
+            var napName = $(this).attr("data-nap-name") || '';
+            var portNumber = $(this).attr("data-port-number") || '';
+            var ontSerial = $(this).attr("data-ont-serial") || '';
+            var documents = [];
+            try { documents = JSON.parse($(this).attr("data-documents") || "[]"); } catch (ex) {}
+
+            if (nodeId > 0) {
+                $("#completeNapId").val(String(nodeId));
+            }
+            if (portNumber) {
+                $("#completeNapPort").val(portNumber);
+            }
+            if (ontSerial) {
+                $("#completeOnuSerial").val(ontSerial);
+            }
+
+            var existingImages = documents.filter(function (d) { return d.document_type === "image"; });
+            if (existingImages.length > 0 && window.__ticketImages.length === 0) {
+                existingImages.forEach(function (doc) {
+                    $.ajax({
+                        url: window.NX_TICKET_BASE_URL + "/ajax/technician/document_image.php",
+                        method: "GET",
+                        data: { id: doc.id },
+                        dataType: "json",
+                        success: function (res) {
+                            if (res && res.success && res.image_data && window.__ticketImages.length < 5) {
+                                window.__ticketImages.push({ data: res.image_data, name: doc.file_name });
+                                renderTicketImagePreviews();
+                            }
+                        }
+                    });
+                });
+            }
         });
 
         $(document).on("mousedown", function (e) {
@@ -274,6 +337,8 @@
             if (!$("#completeOnuSerial").val().trim()) missing.push("ONU Serial");
             if (!$("#completeResolution").val().trim()) missing.push("Resolution Summary");
             if (!$("#completeRxPower").val()) missing.push("Rx Power");
+            if (!$("#completeLatitude").val().trim()) missing.push("Latitude");
+            if (!$("#completeLongitude").val().trim()) missing.push("Longitude");
             if (!window.__appFormImage) missing.push("Application Form");
             if (missing.length) {
                 CRUD.toast("error", "Required: " + missing.join(", "));
@@ -319,5 +384,23 @@
                     btn.prop("disabled", false);
                 });
         });
+
+        var existingDocs = <?= json_encode(array_values(array_filter($subscriberDocs, fn($d) => $d['document_type'] === 'image'))) ?>;
+        if (existingDocs.length > 0 && window.__ticketImages.length === 0) {
+            existingDocs.forEach(function (doc) {
+                $.ajax({
+                    url: window.NX_TICKET_BASE_URL + "/ajax/technician/document_image.php",
+                    method: "GET",
+                    data: { id: doc.id },
+                    dataType: "json",
+                    success: function (res) {
+                        if (res && res.success && res.image_data && window.__ticketImages.length < 5) {
+                            window.__ticketImages.push({ data: res.image_data, name: doc.file_name });
+                            renderTicketImagePreviews();
+                        }
+                    }
+                });
+            });
+        }
     });
 </script>

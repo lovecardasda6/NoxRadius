@@ -634,6 +634,15 @@
       $("#note").val(row.data("note"));
       $("#is_active").prop("checked", parseInt(row.data("active"), 10) === 1);
       if (typeof syncZoneField === "function") { syncZoneField(); }
+      window.__nodeImages = [];
+      window.__nodeDeletedImageIds = [];
+      renderNodeImagePreviews();
+      $.getJSON("../../ajax/networks/node_images.php", { node_id: row.data("id") }, function (imgs) {
+        (imgs || []).forEach(function (img) {
+          window.__nodeImages.push({ data: img.image_data, name: img.file_name, existing_id: img.id });
+          renderNodeImagePreviews();
+        });
+      });
       $("#nodeModal").modal("show");
     });
 
@@ -646,13 +655,103 @@
       $("#zone_id").val("");
       $("#is_active").prop("checked", true);
       setParent("", "");
+      window.__nodeImages = [];
+      window.__nodeDeletedImageIds = [];
+      renderNodeImagePreviews();
       if (typeof syncZoneField === "function") { syncZoneField(); }
+    });
+
+    window.__nodeImages = [];
+    window.__nodeDeletedImageIds = [];
+
+    function renderNodeImagePreviews() {
+      var row = document.getElementById("nodeImagePreview");
+      if (!row) return;
+      row.innerHTML = "";
+      window.__nodeImages.forEach(function (img, i) {
+        var wrap = document.createElement("div");
+        wrap.style.position = "relative";
+        wrap.className = "d-inline-block";
+        var el = document.createElement("img");
+        el.src = img.data;
+        el.width = 72; el.height = 72;
+        el.className = "border rounded object-fit-cover";
+        var rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "btn btn-sm btn-danger";
+        rm.style.cssText = "position:absolute;top:-6px;right:-6px;border-radius:50%;line-height:1;";
+        rm.innerHTML = '<i class="bi bi-x"></i>';
+        rm.setAttribute("data-index", String(i));
+        wrap.appendChild(el);
+        wrap.appendChild(rm);
+        row.appendChild(wrap);
+      });
+    }
+
+    var nodeImgInput = document.getElementById("nodeImageInput");
+    if (nodeImgInput) {
+      nodeImgInput.addEventListener("change", function () {
+        var files = Array.prototype.slice.call(nodeImgInput.files || []);
+        var remaining = 5 - window.__nodeImages.length;
+        if (files.length > remaining) {
+          CRUD.toast("error", "Maximum 5 images allowed.");
+          files = files.slice(0, remaining);
+        }
+        files.forEach(function (file) {
+          if (!/^image\//.test(file.type)) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            if (window.__nodeImages.length >= 5) return;
+            window.__nodeImages.push({ data: reader.result, name: file.name });
+            renderNodeImagePreviews();
+          };
+          reader.readAsDataURL(file);
+        });
+        nodeImgInput.value = "";
+      });
+    }
+    $(document).off("click", "#nodeImagePreview .btn-danger").on("click", "#nodeImagePreview .btn-danger", function () {
+      var idx = parseInt($(this).attr("data-index"), 10);
+      var removed = window.__nodeImages.splice(idx, 1)[0];
+      if (removed && removed.existing_id) {
+        window.__nodeDeletedImageIds.push(removed.existing_id);
+      }
+      renderNodeImagePreviews();
     });
 
     $("#nodeForm").off("submit").on("submit", function (e) {
       e.preventDefault();
-      var data = $(this).serialize();
-      crudPost("../../ajax/networks/save.php", data, "Node saved!", "Failed to save node.");
+      var fd = new FormData(this);
+      fd.append("csrf_token", window.NX_CSRF);
+      if (window.__nodeImages && window.__nodeImages.length) {
+        window.__nodeImages.forEach(function (img) {
+          fd.append("node_images[]", img.data);
+        });
+      }
+      if (window.__nodeDeletedImageIds && window.__nodeDeletedImageIds.length) {
+        window.__nodeDeletedImageIds.forEach(function (did) {
+          fd.append("deleted_image_ids[]", did);
+        });
+      }
+      $.ajax({
+        url: "../../ajax/networks/save.php",
+        method: "POST",
+        data: fd,
+        processData: false,
+        contentType: false,
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", "Node saved!");
+            setTimeout(function () { location.reload(); }, 700);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to save node.");
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to save node.");
+        });
     });
 
     $(".btn-approve-node").off("click").on("click", function () {
@@ -957,6 +1056,101 @@
       $("#smsDetailResponse").text($(this).data("response") || "— no response —");
       $("#smsDetailError").text($(this).data("error") || "— no error —");
       $("#smsDetailsModal").modal("show");
+    });
+  };
+
+  CRUD.initEmailGateway = function () {
+    CRUD.initTable("#emailLogTable");
+
+    var configBtn = $("#emailConfigSaveBtn");
+    var testBtn = $("#sendTestSubmitBtn");
+
+    $("#toggleSmtpPassword").off("click").on("click", function () {
+      var input = $("#smtp_password");
+      var icon = $(this).find("i");
+      if (input.attr("type") === "password") {
+        input.attr("type", "text");
+        icon.removeClass("bi-eye").addClass("bi-eye-slash");
+      } else {
+        input.attr("type", "password");
+        icon.removeClass("bi-eye-slash").addClass("bi-eye");
+      }
+    });
+
+    $("#emailConfigForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      if (configBtn.length) {
+        configBtn.prop("disabled", true);
+      }
+      $.ajax({
+        url: "../../ajax/email-gateway/config_save.php",
+        method: "POST",
+        data: $(this).serialize(),
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Configuration saved!");
+            setTimeout(function () { location.reload(); }, 700);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to save configuration.");
+            if (configBtn.length) {
+              configBtn.prop("disabled", false);
+            }
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to save configuration.");
+          if (configBtn.length) {
+            configBtn.prop("disabled", false);
+          }
+        });
+    });
+
+    $("#sendTestForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      if (testBtn.length) {
+        testBtn.prop("disabled", true);
+      }
+      $.ajax({
+        url: "../../ajax/email-gateway/send_test.php",
+        method: "POST",
+        data: $(this).serialize(),
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Test email sent!");
+            setTimeout(function () { location.reload(); }, 900);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to send test email.");
+            if (testBtn.length) {
+              testBtn.prop("disabled", false);
+            }
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to send test email.");
+          if (testBtn.length) {
+            testBtn.prop("disabled", false);
+          }
+        });
+    });
+
+    $(".btn-view-log").off("click").on("click", function () {
+      $("#logDetailRecipient").text($(this).data("recipient"));
+      $("#logDetailSubject").text($(this).data("subject") || "—");
+
+      var status = $(this).data("status");
+      var statusEl = $("#logDetailStatus");
+      statusEl.empty();
+      var badge = $('<span class="badge"></span>');
+      badge.addClass(status === "sent" ? "bg-success" : "bg-danger").text(status);
+      statusEl.append(badge);
+
+      $("#logDetailResponse").text($(this).data("response") || "— no response —");
+      $("#logDetailError").text($(this).data("error") || "— no error —");
+      $("#emailLogDetailsModal").modal("show");
     });
   };
 
@@ -1558,9 +1752,9 @@
       var data = {
         csrf_token: window.NX_CSRF || "",
         type: type,
-        status: type === "install" ? "open" : $("#status").val(),
+        status: (type === "install" || type === "internal") ? "open" : $("#status").val(),
         priority: $("#priority").val(),
-        category: type === "install" ? "installation" : $("#category").val()
+        category: type === "install" ? "installation" : (type === "internal" ? "internal" : $("#category").val())
       };
 
       if (type === "repair") {
@@ -1570,6 +1764,20 @@
         data.branch_id = $("#repair_branch_id").val();
         data.team_id = $("#repair_team_id").val();
         data.description = $("#repair_description").val();
+      } else if (type === "internal") {
+        var iMissing = [];
+        if (!$("#internal_subject").val().trim()) iMissing.push("Subject");
+        if (!$("#internal_description").val().trim()) iMissing.push("Description");
+        if (iMissing.length) {
+          CRUD.toast("error", "Required: " + iMissing.join(", "));
+          if (btn.length) btn.prop("disabled", false);
+          return;
+        }
+        data.subject = $("#internal_subject").val();
+        data.description = $("#internal_description").val();
+        data.scheduled_at = $("#internal_date").val();
+        data.branch_id = $("#internal_branch_id").val();
+        data.team_id = $("#internal_team_id").val();
       } else {
         data.contact_person = $("#contact_person").val();
         data.contact_number = $("#contact_number").val();

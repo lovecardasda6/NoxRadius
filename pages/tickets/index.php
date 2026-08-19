@@ -113,6 +113,7 @@ $activePage = 'ticket-list';
                                             'open' => 'primary',
                                             'in_progress' => 'warning',
                                             'resolved' => 'success',
+                                            'complete' => 'success',
                                             'closed' => 'secondary',
                                             default => 'secondary',
                                         };
@@ -218,6 +219,7 @@ $activePage = 'ticket-list';
                         <select class="form-select" id="category" name="category">
                             <option value="billing">Billing</option>
                             <option value="technical">Technical</option>
+                            <option value="qos">Quality Of Service - QoS</option>
                             <option value="installation">Installation</option>
                             <option value="internal">Internal</option>
                             <option value="other">Other</option>

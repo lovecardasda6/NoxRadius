@@ -80,6 +80,55 @@ $napList = db_fetch_all(
     'SELECT id, name FROM nodes WHERE deleted_at IS NULL AND is_active = 1 AND type IN ("NAP", "Access Point") ORDER BY name'
 );
 
+$employeeList = db_fetch_all(
+    'SELECT id, CONCAT(first_name, " ", last_name) AS name FROM employees WHERE deleted_at IS NULL ORDER BY first_name'
+);
+
+$employeeMap = [];
+foreach ($employeeList as $emp) {
+    $employeeMap[(int) $emp['id']] = $emp['name'];
+}
+
+$currentTeamMembers = [];
+if (tech_is_team()) {
+    $currentTeamMembers = db_fetch_all(
+        'SELECT c.employee_id, CONCAT(e.first_name, " ", e.last_name) AS name,
+                c.team_role
+         FROM team_compositions c
+         INNER JOIN employees e ON e.id = c.employee_id AND e.deleted_at IS NULL
+         WHERE c.deleted_at IS NULL
+         ORDER BY (c.team_role = "team_leader") DESC, e.first_name, e.last_name'
+    );
+} else {
+    $myUser = db_fetch_one(
+        'SELECT e.id FROM employees e WHERE e.user_id = :uid AND e.deleted_at IS NULL LIMIT 1',
+        ['uid' => (int) tech_user_id()]
+    );
+    if ($myUser !== null) {
+        $roleName = 'Technician';
+        $currentTeamMembers = [
+            ['employee_id' => (int) $myUser['id'], 'name' => $employeeMap[(int) $myUser['id']] ?? '', 'team_role' => $roleName]
+        ];
+    }
+}
+
+$subscriberOnu = null;
+$subscriberDocs = [];
+if (!empty($ticket['subscriber_id'])) {
+    $subscriberOnu = db_fetch_one(
+        'SELECT ont_serial FROM subscriber_onu WHERE subscriber_id = :sid LIMIT 1',
+        ['sid' => (int) $ticket['subscriber_id']]
+    );
+    $subscriberDocs = db_fetch_all(
+        'SELECT id, document_type, file_name, mime_type
+         FROM subscriber_documents
+         WHERE subscriber_id = :sid AND deleted_at IS NULL
+         ORDER BY created_at DESC
+         LIMIT 10',
+        ['sid' => (int) $ticket['subscriber_id']]
+    );
+}
+
 $h = function (mixed $value): string {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 };
@@ -103,6 +152,7 @@ $statusBadge = match ($ticket['status']) {
     'open' => 'primary',
     'in_progress' => 'warning',
     'resolved' => 'success',
+    'complete' => 'success',
     'closed' => 'secondary',
     default => 'secondary',
 };

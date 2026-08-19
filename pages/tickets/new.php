@@ -159,6 +159,10 @@ $activePage = 'ticket-new';
                         <label class="btn btn-outline-primary px-4" for="typeInstall">
                             <i class="bi bi-plus-square me-1"></i> Install
                         </label>
+                        <input type="radio" class="btn-check" name="type" id="typeInternal" value="internal">
+                        <label class="btn btn-outline-primary px-4" for="typeInternal">
+                            <i class="bi bi-building me-1"></i> Internal
+                        </label>
                     </div>
 
                     <!-- REPAIR TAB -->
@@ -260,12 +264,53 @@ $activePage = 'ticket-new';
                         </div>
                     </div>
 
+                    <!-- INTERNAL TAB -->
+                    <div id="tabInternal" class="service-tab d-none">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="internal_subject" class="form-label">Subject <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="internal_subject" name="internal_subject" placeholder="e.g. Office network maintenance" autocomplete="off" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="internal_date" class="form-label">Scheduled Date</label>
+                                <input type="datetime-local" class="form-control" id="internal_date" name="internal_date">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="internal_branch_id" class="form-label">Assigned Branch</label>
+                                <select class="form-select" id="internal_branch_id" name="internal_branch_id">
+                                    <option value="">— Select branch —</option>
+                                    <?php foreach ($branches as $b): ?>
+                                        <option value="<?= (int) $b['id'] ?>"><?= htmlspecialchars($b['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="internal_team_id" class="form-label">Assign Team</label>
+                                <div class="d-flex gap-2">
+                                    <select class="form-select" id="internal_team_id" name="internal_team_id">
+                                        <option value="">— No team —</option>
+                                    </select>
+                                    <?php if ($canLocateTeam): ?>
+                                    <button type="button" class="btn btn-outline-primary text-nowrap" id="locateTeamBtnInternal" title="View team locations on a map">
+                                        <i class="bi bi-geo-alt-fill me-1"></i>Locate Team
+                                    </button>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label for="internal_description" class="form-label">Description <span class="text-danger">*</span></label>
+                                <textarea class="form-control" id="internal_description" name="internal_description" rows="5" placeholder="Describe the internal task or issue..." required></textarea>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="row g-3 mt-1">
                         <div class="col-md-3" id="categoryFieldCol">
                             <label for="category" class="form-label">Category</label>
                             <select class="form-select" id="category" name="category">
                                 <option value="billing">Billing</option>
                                 <option value="technical" selected>Technical</option>
+                                <option value="qos">Quality Of Service - QoS</option>
                                 <option value="installation">Installation</option>
                                 <option value="internal">Internal</option>
                             </select>
@@ -511,11 +556,12 @@ $activePage = 'ticket-new';
         });
 
         $("input[name='type']").on("change", function () {
-            var isInstall = $(this).val() === "install";
-            $("#tabInstall").toggleClass("d-none", !isInstall);
-            $("#tabRepair").toggleClass("d-none", isInstall);
-            $("#categoryFieldCol").toggleClass("d-none", isInstall);
-            $("#statusFieldCol").toggleClass("d-none", isInstall);
+            var val = $(this).val();
+            $("#tabRepair").toggleClass("d-none", val !== "repair");
+            $("#tabInstall").toggleClass("d-none", val !== "install");
+            $("#tabInternal").toggleClass("d-none", val !== "internal");
+            $("#categoryFieldCol").toggleClass("d-none", val === "install" || val === "internal");
+            $("#statusFieldCol").toggleClass("d-none", val === "install" || val === "internal");
         });
 
         function filterTeamsByBranch($branchSel, $teamSel) {
@@ -555,6 +601,22 @@ $activePage = 'ticket-new';
                     onAssign: function (teamId, teamName) {
                         filterTeamsByBranch($("#branch_id"), $("#team_id"));
                         $("#team_id").val(teamId);
+                    }
+                });
+            }
+        });
+
+        $("#internal_branch_id").on("change", function () {
+            filterTeamsByBranch($(this), $("#internal_team_id"));
+        });
+
+        $("#locateTeamBtnInternal").on("click", function () {
+            if (window.NXTeamMap && typeof window.NXTeamMap.open === "function") {
+                window.NXTeamMap.open({
+                    branchId: $("#internal_branch_id").val() || "",
+                    onAssign: function (teamId, teamName) {
+                        filterTeamsByBranch($("#internal_branch_id"), $("#internal_team_id"));
+                        $("#internal_team_id").val(teamId);
                     }
                 });
             }

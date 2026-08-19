@@ -36,11 +36,87 @@
     window.NX_TICKET_HEALTH_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/ticket_health.php";
     window.NX_TICKET_SEARCH_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/ticket_subscriber_search.php";
     window.NX_TICKET_TAG_URL = "<?= htmlspecialchars(BASE_URL) ?>/ajax/technician/ticket_tag_subscriber.php";
+    window.NX_TICKET_BASE_URL = "<?= htmlspecialchars(BASE_URL) ?>";
     window.NX_IS_INSTALL = <?= ($ticket['type'] ?? 'repair') === 'install' ? 'true' : 'false' ?>;
     window.NX_HAS_SUBSCRIBER = <?= $ticket['subscriber_id'] !== null ? 'true' : 'false' ?>;
+    window.NX_EMPLOYEES = <?= json_encode(array_map(fn($e) => ['id' => (int) $e['id'], 'name' => $e['name']], $employeeList)) ?>;
+    window.NX_DEFAULT_TEAM = <?= json_encode(array_map(fn($m) => ['employee_id' => (int) $m['employee_id'], 'role' => $m['team_role'] === 'team_leader' ? 'Team Leader' : 'Technician'], $currentTeamMembers)) ?>;
 </script>
 <script>
     $(function () {
+        window.__teamMembers = [];
+        function renderTeamComposition() {
+            var $wrap = $("#teamCompositionRows").empty();
+            window.__teamMembers.forEach(function (m, i) {
+                var $row = $('<div class="d-flex gap-2 mb-2 align-items-center"></div>');
+                var $sel = $('<select class="form-select form-select-sm" style="max-width:250px;"></select>');
+                $sel.append('<option value="">— Select personnel —</option>');
+                $.each(window.NX_EMPLOYEES || [], function (j, emp) {
+                    $sel.append('<option value="' + emp.id + '" ' + (String(emp.id) === String(m.employee_id) ? 'selected' : '') + '>' + emp.name + '</option>');
+                });
+                var $role = $('<select class="form-select form-select-sm" style="max-width:180px;"></select>');
+                var roles = ['Team Leader', 'Technician', 'Assistant', 'Driver'];
+                $.each(roles, function (j, r) {
+                    $role.append('<option value="' + r + '" ' + (m.role === r ? 'selected' : '') + '>' + r + '</option>');
+                });
+                var $rm = $('<button type="button" class="btn btn-sm btn-outline-danger flex-shrink-0"><i class="bi bi-x-lg"></i></button>');
+                $rm.attr("data-index", i);
+                $row.append($sel, $role, $rm);
+                $wrap.append($row);
+            });
+            syncTeamComposition();
+        }
+        function syncTeamComposition() {
+            var arr = [];
+            $("#teamCompositionRows .d-flex").each(function () {
+                var empId = $(this).find("select").eq(0).val();
+                var role = $(this).find("select").eq(1).val();
+                if (empId) arr.push({ employee_id: parseInt(empId, 10), role: role });
+            });
+            window.__teamMembers = arr;
+            $("#teamComposition").val(JSON.stringify(arr));
+        }
+        $(document).on("change", "#teamCompositionRows select", syncTeamComposition);
+        $(document).on("click", "#teamCompositionRows .btn-outline-danger", function () {
+            var idx = parseInt($(this).data("index"), 10);
+            window.__teamMembers.splice(idx, 1);
+            renderTeamComposition();
+        });
+        $("#addTeamMemberBtn").on("click", function () {
+            window.__teamMembers.push({ employee_id: 0, role: 'Technician' });
+            renderTeamComposition();
+            var $lastRow = $("#teamCompositionRows .d-flex").last();
+            $lastRow.find("select").eq(0).focus();
+        });
+
+        if (window.NX_DEFAULT_TEAM && window.NX_DEFAULT_TEAM.length > 0 && window.__teamMembers.length === 0) {
+            window.__teamMembers = window.NX_DEFAULT_TEAM.map(function (m) {
+                return { employee_id: m.employee_id, role: m.role };
+            });
+            renderTeamComposition();
+        }
+
+        $("#getGpsBtn").on("click", function () {
+            var btn = $(this);
+            if (!navigator.geolocation) {
+                CRUD.toast("error", "Geolocation is not supported by your browser.");
+                return;
+            }
+            btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm"></span>');
+            navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                    $("#completeLatitude").val(pos.coords.latitude.toFixed(7));
+                    $("#completeLongitude").val(pos.coords.longitude.toFixed(7));
+                    btn.prop("disabled", false).html('<i class="bi bi-crosshair"></i>');
+                    CRUD.toast("success", "GPS coordinates captured.");
+                },
+                function (err) {
+                    CRUD.toast("error", "Failed to get location: " + err.message);
+                    btn.prop("disabled", false).html('<i class="bi bi-crosshair"></i>');
+                },
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+            );
+        });
         var descEl = document.getElementById("description");
         var counterEl = document.getElementById("descriptionCounter");
         function updateCounter() {
@@ -135,6 +211,27 @@
             if (map[val]) $(map[val]).removeClass("d-none");
         }
         toggleStatusCards($("#ticketStatus").val());
+
+        function applyReadOnly() {
+            var isComplete = $("#ticketStatus").val() === "complete";
+            if (isComplete) {
+                $(".page-content input, .page-content textarea, .page-content select").each(function () {
+                    if (this.id !== "ticketStatus") {
+                        $(this).prop("disabled", true);
+                    }
+                });
+                $(".page-content .btn").not(".btn-close").each(function () {
+                    $(this).prop("disabled", true).addClass("disabled");
+                });
+                $(".page-content .icon-btn").each(function () {
+                    $(this).prop("disabled", true).addClass("disabled");
+                });
+                var banner = $("<div>").addClass("alert alert-success d-flex align-items-center mb-3")
+                    .html('<i class="bi bi-check-circle-fill me-2"></i><strong>This ticket is complete.</strong> All fields are read-only.');
+                banner.insertBefore($(".page-content .row.g-3").first());
+            }
+        }
+        applyReadOnly();
 
         $("#ticketStatus").on("change", function () {
             var val = $(this).val();

@@ -17,7 +17,9 @@ $ticket = db_fetch_one(
     'SELECT t.*, CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
             CONCAT(e.first_name, " ", e.last_name) AS assigned_name,
             tm.name AS team_name,
-            s.latitude, s.longitude, n.latitude AS node_latitude, n.longitude AS node_longitude
+            s.latitude, s.longitude, s.port_number AS nap_port,
+            n.name AS nap_name, n.latitude AS node_latitude, n.longitude AS node_longitude,
+            n.type AS nap_type, n.coverage_m AS nap_coverage
      FROM tickets t
      LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
      LEFT JOIN nodes n ON n.id = s.node_id AND n.deleted_at IS NULL
@@ -96,6 +98,7 @@ $statusBadge = match ($ticket['status']) {
     'open' => 'primary',
     'in_progress' => 'warning',
     'resolved' => 'success',
+    'complete' => 'success',
     'closed' => 'secondary',
     default => 'secondary',
 };
@@ -133,6 +136,12 @@ $gpsPair = function (?string $lat, ?string $lng, ?string $nodeLat = null, ?strin
     return [$lat, $lng];
 };
 
+$employeeMap = [];
+$empRows = db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name FROM employees WHERE deleted_at IS NULL');
+foreach ($empRows as $er) {
+    $employeeMap[(int) $er['id']] = $er['name'];
+}
+
 $pageTitle = 'Ticket #' . $id;
 $activePage = 'ticket-list';
 ?>
@@ -147,6 +156,7 @@ $activePage = 'ticket-list';
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
 </head>
 <body>
@@ -177,6 +187,13 @@ $activePage = 'ticket-list';
                 <div class="d-flex gap-2">
                     <span class="badge bg-<?= $statusBadge ?>"><?= htmlspecialchars(str_replace('_', ' ', (string) $ticket['status'])) ?></span>
                     <span class="badge bg-<?= $priBadge ?>"><?= htmlspecialchars((string) $ticket['priority']) ?></span>
+                    <?php
+                    $hasSubGps = $ticket['latitude'] !== null && $ticket['longitude'] !== null;
+                    $hasNapGps = $ticket['node_latitude'] !== null && $ticket['node_longitude'] !== null;
+                    ?>
+                    <?php if ($hasSubGps || $hasNapGps): ?>
+                        <button class="btn btn-sm btn-outline-primary" id="showMapBtn"><i class="bi bi-map me-1"></i>Show in Map</button>
+                    <?php endif; ?>
                     <?php if ($isAdminType && $canManage): ?>
                         <button class="btn btn-sm btn-outline-danger" id="deleteTicketBtn" data-id="<?= (int) $ticket['id'] ?>" data-subject="<?= $h($ticket['subject']) ?>">
                             <i class="bi bi-trash"></i> Delete
@@ -200,20 +217,42 @@ $activePage = 'ticket-list';
                             <span class="text-muted-c">—</span>
                         <?php endif; ?>
                     </dd>
-                    <?php
-                        [$gpsLat, $gpsLng] = $gpsPair(
-                            $ticket['latitude'] === null ? null : (string) $ticket['latitude'],
-                            $ticket['longitude'] === null ? null : (string) $ticket['longitude'],
-                            $ticket['node_latitude'] === null ? null : (string) $ticket['node_latitude'],
-                            $ticket['node_longitude'] === null ? null : (string) $ticket['node_longitude']
-                        );
-                    ?>
-                    <?php if (!$isGroupRepair && $ticket['subscriber_id'] !== null && $gpsLat !== null && $gpsLng !== null): ?>
-                        <dt class="col-sm-3">GPS Coordinates</dt>
+                    <?php if (!$isGroupRepair && $ticket['subscriber_id'] !== null): ?>
+                        <dt class="col-sm-3">Subscriber GPS</dt>
                         <dd class="col-sm-9">
-                            <a href="<?= BASE_URL ?>/pages/live-maps/index.php?focus_lat=<?= rawurlencode((string) $gpsLat) ?>&amp;focus_lng=<?= rawurlencode((string) $gpsLng) ?>&amp;focus_name=<?= rawurlencode((string) $ticket['subscriber_name']) ?>" target="_blank">
-                                <i class="bi bi-geo-alt me-1"></i><?= $h($gpsText($gpsLat, $gpsLng)) ?>
-                            </a>
+                            <?php if ($ticket['latitude'] !== null && $ticket['longitude'] !== null): ?>
+                                <a href="<?= BASE_URL ?>/pages/live-maps/index.php?focus_lat=<?= rawurlencode((string) $ticket['latitude']) ?>&amp;focus_lng=<?= rawurlencode((string) $ticket['longitude']) ?>&amp;focus_name=<?= rawurlencode((string) $ticket['subscriber_name']) ?>" target="_blank">
+                                    <i class="bi bi-geo-alt me-1"></i><?= $h($gpsText((string) $ticket['latitude'], (string) $ticket['longitude'])) ?>
+                                </a>
+                            <?php else: ?>
+                                <span class="text-muted-c">—</span>
+                            <?php endif; ?>
+                        </dd>
+                    <?php endif; ?>
+                    <?php if ($ticket['nap_name'] !== null && $ticket['nap_name'] !== ''): ?>
+                        <dt class="col-sm-3">NAP Name</dt>
+                        <dd class="col-sm-9">
+                            <?php if ($ticket['node_latitude'] !== null && $ticket['node_longitude'] !== null): ?>
+                                <a href="<?= BASE_URL ?>/pages/live-maps/index.php?focus_lat=<?= rawurlencode((string) $ticket['node_latitude']) ?>&amp;focus_lng=<?= rawurlencode((string) $ticket['node_longitude']) ?>&amp;focus_name=<?= rawurlencode((string) $ticket['nap_name']) ?>" target="_blank">
+                                    <i class="bi bi-hdd-rack me-1"></i><?= $h($ticket['nap_name']) ?>
+                                    <span class="badge bg-secondary ms-1"><?= $h($ticket['nap_type'] ?? 'NAP') ?></span>
+                                </a>
+                            <?php else: ?>
+                                <i class="bi bi-hdd-rack me-1"></i><?= $h($ticket['nap_name']) ?>
+                                <span class="badge bg-secondary ms-1"><?= $h($ticket['nap_type'] ?? 'NAP') ?></span>
+                            <?php endif; ?>
+                        </dd>
+                        <dt class="col-sm-3">NAP Port</dt>
+                        <dd class="col-sm-9"><?= $ticket['nap_port'] !== null && $ticket['nap_port'] !== '' ? $h((string) $ticket['nap_port']) : '<span class="text-muted-c">—</span>' ?></dd>
+                        <dt class="col-sm-3">NAP Location</dt>
+                        <dd class="col-sm-9">
+                            <?php if ($ticket['node_latitude'] !== null && $ticket['node_longitude'] !== null): ?>
+                                <a href="<?= BASE_URL ?>/pages/live-maps/index.php?focus_lat=<?= rawurlencode((string) $ticket['node_latitude']) ?>&amp;focus_lng=<?= rawurlencode((string) $ticket['node_longitude']) ?>&amp;focus_name=<?= rawurlencode((string) $ticket['nap_name']) ?>" target="_blank">
+                                    <i class="bi bi-geo-alt me-1"></i><?= $h($gpsText((string) $ticket['node_latitude'], (string) $ticket['node_longitude'])) ?>
+                                </a>
+                            <?php else: ?>
+                                <span class="text-muted-c">—</span>
+                            <?php endif; ?>
                         </dd>
                     <?php endif; ?>
                     <dt class="col-sm-3">Category</dt>
@@ -262,6 +301,32 @@ $activePage = 'ticket-list';
                     <dd class="col-sm-9"><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $ticket['created_at']))) ?></dd>
                     <dt class="col-sm-3">Resolved</dt>
                     <dd class="col-sm-9"><?= $ticket['resolved_at'] !== null ? htmlspecialchars(date('d/m/Y H:i', strtotime((string) $ticket['resolved_at']))) : '<span class="text-muted-c">—</span>' ?></dd>
+                    <?php
+                    $teamComp = json_decode((string) ($ticket['team_composition'] ?? ''), true);
+                    if (is_array($teamComp) && count($teamComp) > 0):
+                    ?>
+                        <dt class="col-sm-3">Team Composition</dt>
+                        <dd class="col-sm-9">
+                            <?php foreach ($teamComp as $m):
+                                $empId = (int) ($m['employee_id'] ?? 0);
+                                $empName = $employeeMap[$empId] ?? ($m['name'] ?? 'Employee #' . $empId);
+                            ?>
+                                <div><span class="fw-semibold"><?= htmlspecialchars($empName) ?></span> <span class="text-muted-c">· <?= htmlspecialchars($m['role'] ?? '') ?></span></div>
+                            <?php endforeach; ?>
+                        </dd>
+                    <?php endif; ?>
+                    <?php if (($ticket['close_notes'] ?? '') !== ''): ?>
+                        <dt class="col-sm-3">QoS Notes</dt>
+                        <dd class="col-sm-9"><p class="mb-0 text-pre-wrap"><?= nl2br($h((string) $ticket['close_notes'])) ?></p></dd>
+                    <?php endif; ?>
+                    <?php if (($ticket['technician_rating'] ?? null) !== null): ?>
+                        <dt class="col-sm-3">Technician Rating</dt>
+                        <dd class="col-sm-9">
+                            <?php for ($i = 1; $i <= 5; $i++): ?>
+                                <i class="bi bi-star-fill" style="color:<?= $i <= (int) $ticket['technician_rating'] ? '#f59e0b' : '#d1d5db' ?>;"></i>
+                            <?php endfor; ?>
+                        </dd>
+                    <?php endif; ?>
                     <dt class="col-sm-3">Description</dt>
                     <dd class="col-sm-9"><p class="mb-0 text-pre-wrap"><?= nl2br($h((string) $ticket['description'])) ?></p></dd>
                 </dl>
@@ -430,16 +495,52 @@ $activePage = 'ticket-list';
 
 <div id="nxToast"></div>
 
+<div class="modal fade" id="ticketMapModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered ticket-map-dialog">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title"><i class="bi bi-map me-1"></i> Ticket Location Map</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div id="ticketMap" style="height:450px;"></div>
+            </div>
+            <div class="modal-footer py-1">
+                <small class="text-muted-c">
+                    <i class="bi bi-pin-map-fill text-warning me-1"></i>Subscriber
+                    <i class="bi bi-hdd-rack text-primary ms-3 me-1"></i>NAP
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .ticket-map-dialog { max-width: 50vw; }
+    @media (max-width: 767.98px) {
+        .ticket-map-dialog { max-width: 100vw; margin: 0; }
+        .ticket-map-dialog .modal-content { border-radius: 0; height: 100vh; }
+        .ticket-map-dialog .modal-body { flex: 1; }
+        .ticket-map-dialog .modal-body #ticketMap { height: 100%; }
+        .ticket-map-dialog .modal-content { display: flex; flex-direction: column; }
+    }
+</style>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="../../assets/js/dashboard.js"></script>
 <script src="../../assets/js/crud.js"></script>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     window.NX_TICKET = <?= json_encode(['id' => (int) $ticket['id'], 'isAdminType' => $isAdminType]) ?>;
+    window.NX_MAP_DATA = {
+        subGps: <?= $hasSubGps ? json_encode(['lat' => (float) $ticket['latitude'], 'lng' => (float) $ticket['longitude'], 'name' => $ticket['subscriber_name'] ?? 'Subscriber']) : 'null' ?>,
+        napGps: <?= $hasNapGps ? json_encode(['lat' => (float) $ticket['node_latitude'], 'lng' => (float) $ticket['node_longitude'], 'name' => $ticket['nap_name'] ?? 'NAP']) : 'null' ?>
+    };
     initCrud('ticket');
 </script>
 <script>
@@ -490,6 +591,78 @@ $activePage = 'ticket-list';
                     btn.prop("disabled", false);
                 });
         });
+
+        var ticketMap = null;
+        $("#ticketMapModal").on("shown.bs.modal", function () {
+            if (ticketMap) {
+                ticketMap.invalidateSize();
+            }
+        });
+        $("#showMapBtn").on("click", function () {
+            var modal = new bootstrap.Modal(document.getElementById("ticketMapModal"));
+            modal.show();
+            setTimeout(function () {
+                if (ticketMap) {
+                    ticketMap.invalidateSize();
+                } else {
+                    ticketMap = L.map("ticketMap");
+                    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                        maxZoom: 19,
+                        attribution: "&copy; OpenStreetMap contributors"
+                    }).addTo(ticketMap);
+                }
+                ticketMap.eachLayer(function (layer) {
+                    if (layer instanceof L.Marker || layer instanceof L.Polyline) {
+                        ticketMap.removeLayer(layer);
+                    }
+                });
+                var bounds = [];
+                var d = window.NX_MAP_DATA || {};
+                if (d.subGps) {
+                    var subIcon = L.divIcon({
+                        className: "nx-map-pin",
+                        html: '<i class="bi bi-pin-map-fill" style="font-size:1.8rem;color:#f59e0b;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));"></i>',
+                        iconSize: [28, 36],
+                        iconAnchor: [14, 36],
+                        popupAnchor: [0, -32]
+                    });
+                    L.marker([d.subGps.lat, d.subGps.lng], { icon: subIcon })
+                        .bindPopup('<div class="fw-semibold">' + escHtml(d.subGps.name) + '</div><div class="small text-muted-c">Subscriber Location</div><div class="small"><strong>Coords:</strong> ' + d.subGps.lat.toFixed(7) + ', ' + d.subGps.lng.toFixed(7) + '</div>', { minWidth: 180 })
+                        .addTo(ticketMap);
+                    bounds.push([d.subGps.lat, d.subGps.lng]);
+                }
+                if (d.napGps) {
+                    var napIcon = L.divIcon({
+                        className: "nap-square",
+                        html: '<div style="width:16px;height:16px;background:#2563eb;border:2px solid #fff;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.45);"></div>',
+                        iconSize: [16, 16],
+                        iconAnchor: [8, 8]
+                    });
+                    L.marker([d.napGps.lat, d.napGps.lng], { icon: napIcon })
+                        .bindPopup('<div class="fw-semibold">' + escHtml(d.napGps.name) + '</div><div class="small text-muted-c">NAP Location</div><div class="small"><strong>Coords:</strong> ' + d.napGps.lat.toFixed(7) + ', ' + d.napGps.lng.toFixed(7) + '</div>', { minWidth: 180 })
+                        .addTo(ticketMap);
+                    bounds.push([d.napGps.lat, d.napGps.lng]);
+                }
+                if (d.subGps && d.napGps) {
+                    L.polyline([[d.subGps.lat, d.subGps.lng], [d.napGps.lat, d.napGps.lng]], {
+                        color: "#ef4444",
+                        weight: 2.5,
+                        opacity: 0.8,
+                        dashArray: "8,6"
+                    }).addTo(ticketMap);
+                }
+                if (bounds.length === 1) {
+                    ticketMap.setView(bounds[0], 16);
+                } else if (bounds.length > 1) {
+                    ticketMap.fitBounds(bounds, { padding: [50, 50] });
+                }
+            }, 200);
+        });
+
+        function escHtml(str) {
+            if (str === null || str === undefined) return "";
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
     });
 </script>
 </body>

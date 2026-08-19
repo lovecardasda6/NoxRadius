@@ -58,6 +58,32 @@ $rows = db_fetch_all(
 
 foreach ($rows as $i => $row) {
     $rows[$i]['account_id'] = subscriber_account_id((int) $row['id']);
+    $subId = (int) $row['id'];
+
+    $netRow = db_fetch_one(
+        'SELECT s.node_id, s.port_number,
+                n.name AS nap_name,
+                so.ont_serial
+         FROM subscribers s
+         LEFT JOIN nodes n ON n.id = s.node_id AND n.deleted_at IS NULL
+         LEFT JOIN subscriber_onu so ON so.subscriber_id = s.id
+         WHERE s.id = :id AND s.deleted_at IS NULL',
+        ['id' => $subId]
+    );
+    $rows[$i]['node_id'] = $netRow ? (int) ($netRow['node_id'] ?? 0) : 0;
+    $rows[$i]['nap_name'] = $netRow ? ($netRow['nap_name'] ?? '') : '';
+    $rows[$i]['port_number'] = $netRow ? ($netRow['port_number'] ?? '') : '';
+    $rows[$i]['ont_serial'] = $netRow ? ($netRow['ont_serial'] ?? '') : '';
+
+    $docs = db_fetch_all(
+        'SELECT id, document_type, file_name, mime_type
+         FROM subscriber_documents
+         WHERE subscriber_id = :sid AND deleted_at IS NULL
+         ORDER BY created_at DESC
+         LIMIT 10',
+        ['sid' => $subId]
+    );
+    $rows[$i]['documents'] = $docs;
 }
 
 json_response(true, '', ['subscribers' => $rows]);

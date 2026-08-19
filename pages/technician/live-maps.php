@@ -140,6 +140,7 @@ $activePage = 'live-maps';
             display: inline-block;
         }
         .nx-map-pin { background: none; border: none; }
+        .nap-square { background-color: #2563eb; border: 2px solid #fff; border-radius: 2px; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
     </style>
 </head>
 <body>

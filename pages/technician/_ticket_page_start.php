@@ -161,6 +161,21 @@
                                 <dt class="col-sm-5 col-xl-4">Description</dt>
                                 <dd class="col-sm-7 col-xl-8"><p class="mb-0 text-pre-wrap"><?= nl2br($h((string) $ticket['description'])) ?></p></dd>
                             <?php endif; ?>
+
+                            <?php
+                            $teamCompJson = json_decode((string) ($ticket['team_composition'] ?? ''), true);
+                            if (is_array($teamCompJson) && count($teamCompJson) > 0):
+                            ?>
+                                <dt class="col-sm-5 col-xl-4">Team Composition</dt>
+                                <dd class="col-sm-7 col-xl-8">
+                                    <?php foreach ($teamCompJson as $m):
+                                        $empId = (int) ($m['employee_id'] ?? 0);
+                                        $empName = $employeeMap[$empId] ?? ($m['name'] ?? 'Employee #' . $empId);
+                                    ?>
+                                        <div class="small"><span class="fw-semibold"><?= $h($empName) ?></span> <span class="text-muted-c">· <?= $h($m['role'] ?? '') ?></span></div>
+                                    <?php endforeach; ?>
+                                </dd>
+                            <?php endif; ?>
                         </dl>
                     </div>
                 </div>

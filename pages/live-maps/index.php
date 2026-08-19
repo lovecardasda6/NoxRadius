@@ -187,7 +187,7 @@ $activePage = 'live-maps';
                 </div>
             </div>
             <div class="col-6 col-md-2">
-                <div class="stat-tile">
+                <div class="stat-tile" style="cursor:pointer;" data-filter="los" title="Click to show only LOS subscribers">
                     <div class="stat-icon" style="background-color: #dc2626;"><i class="bi bi-activity"></i></div>
                     <div class="stat-body">
                         <div class="stat-value"><?= $offlineLosCount ?></div>

@@ -20,6 +20,15 @@
                             <textarea class="form-control" id="completeFindings" name="complete_findings" rows="2" placeholder="Any findings or observations during the work..."></textarea>
                         </div>
 
+                        <hr>
+
+                        <div class="mb-3">
+                            <label class="form-label">Team Composition <span class="text-muted-c small">(personnel who performed the work)</span></label>
+                            <input type="hidden" name="team_composition" id="teamComposition" value="">
+                            <div id="teamCompositionRows"></div>
+                            <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="addTeamMemberBtn"><i class="bi bi-plus-lg me-1"></i>Add Personnel</button>
+                        </div>
+
                         <div class="d-flex gap-2 mt-3">
                             <button type="button" class="btn btn-success" id="completeTicketBtn"><i class="bi bi-check-circle me-1"></i> Complete Ticket</button>
                         </div>

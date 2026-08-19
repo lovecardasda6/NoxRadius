@@ -119,14 +119,18 @@ $priority = in_array($input['priority'] ?? '', $validPriorities, true) ? $input[
 $validCategories = ['billing', 'technical', 'installation', 'internal', 'other'];
 $category = in_array($input['category'] ?? '', $validCategories, true) ? $input['category'] : 'other';
 
-$validTypes = ['repair', 'install'];
+$validTypes = ['repair', 'install', 'internal'];
 $type = in_array($input['type'] ?? '', $validTypes, true) ? $input['type'] : 'repair';
 
 // Install tickets have no Status / Category fields in the UI: they default to
 // Open and are stored under the Installation category.
+// Internal tickets default to Open under the Internal category.
 if ($type === 'install') {
     $status = 'open';
     $category = 'installation';
+} elseif ($type === 'internal') {
+    $status = 'open';
+    $category = 'internal';
 }
 
 $assignedTo = (int) ($input['assigned_to'] ?? 0);
@@ -161,6 +165,10 @@ if ($type === 'install') {
     if ($subject === '') {
         $installContact = trim((string) ($input['contact_person'] ?? ''));
         $subject = $installContact !== '' ? 'Install - ' . $installContact : 'Install ticket';
+    }
+} elseif ($type === 'internal') {
+    if ($subject === '') {
+        $subject = 'Internal ticket';
     }
 } else {
     // Repair tickets don't have a subject field; derive one from the subscriber.

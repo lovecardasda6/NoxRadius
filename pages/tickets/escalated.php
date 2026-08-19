@@ -91,7 +91,7 @@ $activePage = 'ticket-escalated';
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <?php $statusBadge = match ($t['status']) { 'open' => 'primary', 'in_progress' => 'warning', 'resolved' => 'success', 'closed' => 'secondary', default => 'secondary' }; ?>
+                                        <?php $statusBadge = match ($t['status']) { 'open' => 'primary', 'in_progress' => 'warning', 'resolved' => 'success', 'complete' => 'success', 'closed' => 'secondary', default => 'secondary' }; ?>
                                         <span class="badge bg-<?= $statusBadge ?>"><?= htmlspecialchars(str_replace('_', ' ', $t['status'])) ?></span>
                                     </td>
                                     <td><?= htmlspecialchars($t['category']) ?></td>
@@ -166,6 +166,7 @@ $activePage = 'ticket-escalated';
                         <select class="form-select" id="category" name="category">
                             <option value="billing">Billing</option>
                             <option value="technical">Technical</option>
+                            <option value="qos">Quality Of Service - QoS</option>
                             <option value="installation">Installation</option>
                             <option value="internal">Internal</option>
                             <option value="other">Other</option>

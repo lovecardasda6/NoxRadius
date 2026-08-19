@@ -30,7 +30,7 @@ if ($existing === null) {
     json_response(false, 'Ticket not found.');
 }
 
-$validStatuses = ['open', 'in_progress', 'resolved', 'closed'];
+$validStatuses = ['open', 'in_progress', 'resolved', 'closed', 'complete'];
 $status = isset($input['status']) && in_array($input['status'], $validStatuses, true) ? $input['status'] : $existing['status'];
 
 $validPriorities = ['low', 'medium', 'high', 'urgent'];
@@ -46,7 +46,7 @@ $data = [
     'status' => $status,
     'priority' => $priority,
     'description' => $input['description'] ?? $existing['description'],
-    'resolved_at' => $status === 'resolved' ? date('Y-m-d H:i:s') : ($status !== 'resolved' && $existing['status'] === 'resolved' ? null : $existing['resolved_at']),
+    'resolved_at' => in_array($status, ['resolved', 'complete'], true) ? date('Y-m-d H:i:s') : ($status !== 'resolved' && $existing['status'] === 'resolved' ? null : $existing['resolved_at']),
 ];
 
 if ($hasTicketStatus) {
@@ -54,6 +54,12 @@ if ($hasTicketStatus) {
 }
 
 $isComplete = ($ticketStatus ?? '') === 'complete';
+
+if ($isComplete && $status !== 'complete' && $status !== 'resolved' && $status !== 'closed') {
+    $data['status'] = 'complete';
+    $data['resolved_at'] = date('Y-m-d H:i:s');
+    $status = 'complete';
+}
 $isInstall = ($existing['type'] ?? '') === 'install';
 
 try {
@@ -107,6 +113,13 @@ try {
             }
             if ($napPort !== '') {
                 $subUpdate['port_number'] = $napPort;
+            }
+
+            $completeLat = ($input['complete_latitude'] ?? '') === '' ? null : (float) $input['complete_latitude'];
+            $completeLng = ($input['complete_longitude'] ?? '') === '' ? null : (float) $input['complete_longitude'];
+            if ($completeLat !== null && $completeLng !== null) {
+                $subUpdate['latitude'] = $completeLat;
+                $subUpdate['longitude'] = $completeLng;
             }
 
             if ($pppoeUser !== '' && $pppoeUser !== ($sub['pppoe_username'] ?? '')) {
@@ -223,6 +236,29 @@ try {
                 'mime_type' => $mimeType,
                 'created_by' => $userId,
             ]);
+        }
+    }
+
+    if ($isComplete) {
+        $completeLatitude = ($input['complete_latitude'] ?? '') === '' ? null : (float) $input['complete_latitude'];
+        $completeLongitude = ($input['complete_longitude'] ?? '') === '' ? null : (float) $input['complete_longitude'];
+        $gpsUpdate = [];
+        if ($completeLatitude !== null) {
+            $gpsUpdate['complete_latitude'] = $completeLatitude;
+        }
+        if ($completeLongitude !== null) {
+            $gpsUpdate['complete_longitude'] = $completeLongitude;
+        }
+
+        $teamCompRaw = trim((string) ($input['team_composition'] ?? ''));
+        if ($teamCompRaw !== '') {
+            $teamComp = json_decode($teamCompRaw, true);
+            if (is_array($teamComp)) {
+                $gpsUpdate['team_composition'] = json_encode($teamComp);
+            }
+        }
+        if (!empty($gpsUpdate)) {
+            db_update('tickets', audit_update_columns($gpsUpdate), 'id = :id', ['id' => $id]);
         }
     }
 

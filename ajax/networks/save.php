@@ -82,6 +82,39 @@ try {
 
         db_update('nodes', audit_update_columns($data), 'id = :id', ['id' => $id]);
 
+        $deletedImageIds = $_POST['deleted_image_ids'] ?? [];
+        if (!is_array($deletedImageIds)) $deletedImageIds = [];
+        foreach ($deletedImageIds as $delImgId) {
+            $delImgId = (int) $delImgId;
+            if ($delImgId > 0) {
+                db_update('node_images', [
+                    'deleted_at' => date('Y-m-d H:i:s'),
+                    'deleted_by' => auth_user_id(),
+                    'deleted_remarks' => 'Removed during node edit',
+                ], 'id = :id AND node_id = :node_id', ['id' => $delImgId, 'node_id' => $id]);
+            }
+        }
+
+        $nodeImages = $_POST['node_images'] ?? [];
+        if (!is_array($nodeImages)) $nodeImages = [];
+        $nodeImages = array_slice($nodeImages, 0, 5);
+        $userId = auth_user_id();
+        foreach ($nodeImages as $imgData) {
+            $imgData = trim((string) $imgData);
+            if ($imgData === '') continue;
+            $mimeType = 'image/jpeg';
+            if (preg_match('/^data:([^;]+);/', $imgData, $m)) {
+                $mimeType = $m[1];
+            }
+            db_insert('node_images', [
+                'node_id' => $id,
+                'image_data' => $imgData,
+                'file_name' => 'node_' . $id . '_' . microtime(true),
+                'mime_type' => $mimeType,
+                'created_by' => $userId,
+            ]);
+        }
+
         $new = db_fetch_one('SELECT * FROM nodes WHERE id = :id', ['id' => $id]);
         audit_log('nodes', 'update', 'Updated node ' . $new['name'], audit_encode($existing), audit_encode($new));
 
@@ -92,6 +125,26 @@ try {
     $newId = db_insert('nodes', audit_add_columns($data));
     $new = db_fetch_one('SELECT * FROM nodes WHERE id = :id', ['id' => $newId]);
     audit_log('nodes', 'add', 'Added node ' . $new['name'], null, audit_encode($new));
+
+    $nodeImages = $_POST['node_images'] ?? [];
+    if (!is_array($nodeImages)) $nodeImages = [];
+    $nodeImages = array_slice($nodeImages, 0, 5);
+    $userId = auth_user_id();
+    foreach ($nodeImages as $imgData) {
+        $imgData = trim((string) $imgData);
+        if ($imgData === '') continue;
+        $mimeType = 'image/jpeg';
+        if (preg_match('/^data:([^;]+);/', $imgData, $m)) {
+            $mimeType = $m[1];
+        }
+        db_insert('node_images', [
+            'node_id' => $newId,
+            'image_data' => $imgData,
+            'file_name' => 'node_' . $newId . '_' . microtime(true),
+            'mime_type' => $mimeType,
+            'created_by' => $userId,
+        ]);
+    }
 
     json_response(true, 'Node added successfully.', ['id' => $newId]);
 } catch (Throwable $e) {

@@ -85,6 +85,7 @@ $sidebarNav = [
         ['page' => 'ticket-new', 'label' => 'New', 'href' => BASE_URL . '/pages/tickets/new.php', 'icon' => 'bi bi-plus-circle', 'permission' => 'tickets.create'],
         ['page' => 'ticket-list', 'label' => 'List', 'href' => BASE_URL . '/pages/tickets/index.php', 'icon' => 'bi bi-list-ul', 'permission' => 'tickets.view'],
         ['page' => 'ticket-escalated', 'label' => 'Escalated', 'href' => BASE_URL . '/pages/tickets/escalated.php', 'icon' => 'bi bi-arrow-up-circle', 'permission' => 'tickets.view'],
+        ['page' => 'ticket-qos', 'label' => 'Quality of Service', 'href' => BASE_URL . '/pages/tickets/qos.php', 'icon' => 'bi bi-speedometer', 'permission' => 'tickets.view'],
         ['page' => 'team-list', 'label' => 'Team', 'href' => BASE_URL . '/pages/teams/index.php', 'icon' => 'bi bi-people', 'permission' => 'teams.view'],
     ]],
     ['section' => 'Team', 'icon' => 'bi bi-people-fill', 'items' => [
@@ -92,6 +93,7 @@ $sidebarNav = [
     ]],
     ['section' => 'System', 'icon' => 'bi bi-gear-fill', 'items' => [
         ['page' => 'sms-gateway', 'label' => 'SMS Gateway', 'href' => BASE_URL . '/pages/sms-gateway/index.php', 'icon' => 'bi bi-chat-dots', 'permission' => 'sms_gateway.view'],
+        ['page' => 'email-gateway', 'label' => 'Email Gateway', 'href' => BASE_URL . '/pages/email-gateway/index.php', 'icon' => 'bi bi-envelope', 'permission' => 'email_gateway.view'],
         ['page' => 'cron-jobs', 'label' => 'CRON Job', 'href' => BASE_URL . '/pages/cron-jobs/index.php', 'icon' => 'bi bi-clock', 'permission' => 'cron_jobs.view'],
         ['page' => 'database-backup', 'label' => 'Database Backup', 'href' => BASE_URL . '/pages/database-backup/index.php', 'icon' => 'bi bi-database-down', 'permission' => 'backups.view'],
         ['page' => 'branches', 'label' => 'Branch', 'href' => BASE_URL . '/pages/branches/index.php', 'icon' => 'bi bi-building', 'permission' => 'branches.view'],

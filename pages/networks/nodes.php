@@ -79,6 +79,9 @@ $renderNodeRow = static function (array $node, bool $canManage, bool $showApprov
         <?php if ($canManage): ?>
             <td>
                 <div class="d-flex gap-1">
+                    <a href="node-view.php?id=<?= (int) $node['id'] ?>" class="icon-btn" title="View">
+                        <i class="bi bi-eye"></i>
+                    </a>
                     <?php if ($showApprove): ?>
                         <button class="icon-btn text-success btn-approve-node" data-id="<?= (int) $node['id'] ?>" data-name="<?= htmlspecialchars($node['name']) ?>" title="Approve">
                             <i class="bi bi-check-circle"></i>
@@ -207,7 +210,12 @@ $activePage = 'nodes';
                 <div class="card border-warning">
                     <div class="card-header d-flex align-items-center justify-content-between">
                         <span><i class="bi bi-clock-history"></i> Unconfirmed Nodes</span>
-                        <span class="text-muted-c small">Created by field leaders / staff. Approve to move to the Nodes list.</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <button class="btn btn-sm btn-outline-primary" id="btnUnconfirmedMap" title="Show unconfirmed nodes on map">
+                                <i class="bi bi-map me-1"></i> Show Maps
+                            </button>
+                            <span class="text-muted-c small">Created by field leaders / staff. Approve to move to the Nodes list.</span>
+                        </div>
                     </div>
                     <div class="card-body p-4">
                         <div class="table-responsive">
@@ -333,6 +341,17 @@ $activePage = 'nodes';
                         </div>
                     </div>
                     <div class="col-12">
+                        <label class="form-label">Photos</label>
+                        <div class="d-flex flex-wrap gap-2 mb-2" id="nodeImagePreview"></div>
+                        <div>
+                            <label for="nodeImageInput" class="btn btn-outline-secondary btn-sm mb-0">
+                                <i class="bi bi-camera"></i> Add Images
+                            </label>
+                            <input type="file" id="nodeImageInput" class="d-none" accept="image/*" multiple>
+                            <div class="form-text">Max 5 images. JPG, PNG, GIF.</div>
+                        </div>
+                    </div>
+                    <div class="col-12">
                         <label for="note" class="form-label">Note</label>
                         <textarea class="form-control" id="note" name="note" rows="2"></textarea>
                     </div>
@@ -388,6 +407,9 @@ $activePage = 'nodes';
     (function () {
         var map = null;
         var markersGroup = null;
+        var COLOR_ACTIVE   = "#16a348";
+        var COLOR_INACTIVE = "#dc2626";
+        var COLOR_UNCONFIRMED = "#9ca3af";
 
         function ensureMap() {
             if (map || typeof L === "undefined") return;
@@ -405,14 +427,13 @@ $activePage = 'nodes';
             return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
 
-        $("#btnNodeMap").on("click", function () {
-            ensureMap();
-            markersGroup.clearLayers();
+        function getNodeColor(row, isUnconfirmed) {
+            if (isUnconfirmed) return COLOR_UNCONFIRMED;
+            return row.data("active") === 1 ? COLOR_ACTIVE : COLOR_INACTIVE;
+        }
 
-            var nodeMap = {};
-            var bounds = [];
-
-            $("#nodesTable tbody tr").each(function () {
+        function buildMapRows(selector, nodeMap, bounds) {
+            $(selector).each(function () {
                 var row = $(this);
                 var id = row.data("id");
                 var name = row.data("name");
@@ -423,6 +444,9 @@ $activePage = 'nodes';
                 var parentId = row.data("parent-id");
                 var ports = row.data("ports");
                 var coverage = row.data("coverage");
+                var isUnconfirmed = row.closest("table").attr("id") === "unconfirmedTable";
+                var isActive = row.data("active") === 1;
+                var pinColor = getNodeColor(row, isUnconfirmed);
 
                 if (isNaN(lat) || isNaN(lng)) return;
 
@@ -430,13 +454,15 @@ $activePage = 'nodes';
 
                 var icon = L.divIcon({
                     className: "nx-map-pin",
-                    html: '<i class="bi bi-geo-alt-fill" style="font-size:1.4rem;color:' + color + ';filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));"></i>',
+                    html: '<i class="bi bi-geo-alt-fill" style="font-size:1.4rem;color:' + pinColor + ';filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));"></i>',
                     iconSize: [22, 30],
                     iconAnchor: [11, 30],
                     popupAnchor: [0, -26]
                 });
 
-                var popup = '<div class="fw-bold mb-1">' + esc(name) + '</div>';
+                var statusLabel = isUnconfirmed ? "Unconfirmed" : (row.data("active") === 1 ? "Active" : "Inactive");
+                var statusBadge = '<span class="badge" style="background:' + pinColor + ';color:#fff;font-size:.65rem;">' + statusLabel + '</span> ';
+                var popup = '<div class="fw-bold mb-1">' + statusBadge + esc(name) + '</div>';
                 popup += '<div><strong>Type:</strong> ' + esc(type) + '</div>';
                 if (ports) popup += '<div><strong>Ports:</strong> ' + esc(ports) + '</div>';
                 if (coverage) popup += '<div><strong>Coverage:</strong> ' + esc(coverage) + 'm</div>';
@@ -446,8 +472,21 @@ $activePage = 'nodes';
                 m.bindPopup(popup, { minWidth: 180 });
                 m.addTo(markersGroup);
                 bounds.push([lat, lng]);
-            });
 
+                if (coverage && isActive) {
+                    L.circle([lat, lng], {
+                        radius: parseFloat(coverage),
+                        color: pinColor,
+                        fillColor: pinColor,
+                        fillOpacity: 0.06,
+                        weight: 1.5,
+                        dashArray: "6 4"
+                    }).addTo(markersGroup);
+                }
+            });
+        }
+
+        function drawLines(nodeMap, bounds) {
             Object.values(nodeMap).forEach(function (node) {
                 if (!node.parent_id || !nodeMap[node.parent_id]) return;
                 var parent = nodeMap[node.parent_id];
@@ -458,8 +497,10 @@ $activePage = 'nodes';
                 }).addTo(markersGroup);
                 bounds.push([parent.lat, parent.lng]);
             });
+        }
 
-            $("#nodeMapModalLabel").text("Node Map");
+        function openMapModal(title, bounds) {
+            $("#nodeMapModalLabel").text(title);
             var bsModal = bootstrap.Modal.getInstance($("#nodeMapModal")[0]) || new bootstrap.Modal($("#nodeMapModal")[0]);
             bsModal.show();
             setTimeout(function () {
@@ -472,6 +513,26 @@ $activePage = 'nodes';
                     map.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
                 }
             }, 200);
+        }
+
+        $("#btnNodeMap").on("click", function () {
+            ensureMap();
+            markersGroup.clearLayers();
+            var nodeMap = {};
+            var bounds = [];
+            buildMapRows("#nodesTable tbody tr, #unconfirmedTable tbody tr", nodeMap, bounds);
+            drawLines(nodeMap, bounds);
+            openMapModal("Node Map", bounds);
+        });
+
+        $("#btnUnconfirmedMap").on("click", function () {
+            ensureMap();
+            markersGroup.clearLayers();
+            var nodeMap = {};
+            var bounds = [];
+            buildMapRows("#unconfirmedTable tbody tr", nodeMap, bounds);
+            drawLines(nodeMap, bounds);
+            openMapModal("Unconfirmed Nodes Map", bounds);
         });
     })();
 </script>

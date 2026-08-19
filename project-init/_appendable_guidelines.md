@@ -322,6 +322,36 @@ Every business table MUST include these columns:
 
 ---
 
+## 20. Node Map Display Rules
+
+### Pin Markers & Status Colors
+| Status | Pin Color | Hex | Meaning |
+|--------|-----------|-----|---------|
+| Active | Green | `#16a348` | Confirmed node, `is_active = 1` |
+| Inactive | Red | `#dc2626` | Confirmed node, `is_active = 0` |
+| Unconfirmed | Gray | `#9ca3af` | Pending admin approval |
+
+- Pin popups must include a **status badge** (Active / Inactive / Unconfirmed) using the same color
+
+### Radius / Coverage Circle
+- If `coverage_m` is set, draw a **circle** around the node using the same status color (green / red / gray)
+- Circle style: `fillOpacity: 0.06`, `weight: 1.5`, `dashArray: "6 4"`
+- Applies to **all nodes** whenever `coverage_m` has a value
+
+### Connection Lines
+- **Every node** that has a `parent_id` whose parent is also on the map MUST have a **polyline** connecting child → parent
+- Line color = the child node's `line_color` (status color is only for pin + radius)
+- Line style: `weight: 3`, `opacity: 0.8`
+
+### Shared Helper Pattern
+To avoid duplication across map handlers (`btnNodeMap`, `btnUnconfirmedMap`, etc.), extract shared JS functions:
+- `getNodeColor(row, isUnconfirmed)` — returns the correct color based on status
+- `buildMapRows(selector, nodeMap, bounds)` — iterates rows, adds pins + radius circles
+- `drawLines(nodeMap, bounds)` — draws connection polylines
+- `openMapModal(title, bounds)` — fits bounds and opens modal
+
+---
+
 ## Changelog
 
 | Date | Added By | Section | Summary |
@@ -341,3 +371,4 @@ Every business table MUST include these columns:
 | 2026-08-06 | User request | 18. Searchable Subscriber Combobox | Added searchable subscriber combobox convention: Account ID is ACCT- + (100000 + id), searchable by name or Account ID, Account ID always appended to subscriber name in pickers |
 | 2026-08-06 | User request | 16. Authorization & Roles | Roles & permissions are now database-driven (roles + role_permissions tables, `auth_can()` reads the DB with a hardcoded fallback). Added roles.view/roles.manage; admin role is always `*`. Custom roles are created/assigned under System → Roles |
 | 2026-08-07 | User request | 19. Documentation Hold (SUSPENDED) | Documentation creation is suspended until further notice. Do not create walkthroughs, changes, prompts, or feature changelogs. Code, migrations, and PHP tests still required. |
+| 2026-08-19 | User request | 20. Node Map Display Rules | Added node map display conventions: green pin for active, red for inactive, gray for unconfirmed; radius circles use the same status color; connection lines always drawn with node's line_color. |
