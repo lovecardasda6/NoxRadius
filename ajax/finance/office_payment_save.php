@@ -31,7 +31,7 @@ if ($subscriberId <= 0) {
 
 $subscriber = db_fetch_one(
     'SELECT s.id, s.first_name, s.plan_id, s.branch_id, s.phone,
-            s.mobile_number, s.secondary_mobile_number,
+            s.mobile_number, s.secondary_mobile_number, s.email,
             s.expiration_date, s.status,
             p.name AS plan_name,
             p.category AS plan_category, p.duration_days AS plan_duration_days
@@ -93,24 +93,42 @@ try {
     // move the subscriber's expiration forward (and reactivate if expired).
     $extension = prepaid_apply_extension($subscriber, $receivedBy);
 
+    // Postpaid plans: extend the billing period by 1 calendar month.
+    $postpaidExtension = postpaid_apply_extension($subscriber, $receivedBy);
+
     $accountId = subscriber_account_id($subscriberId);
-    $message = payment_receipt_message(
-        (string) $subscriber['first_name'],
-        $accountId,
-        (string) ($subscriber['plan_name'] ?? ''),
-        $amount
-    );
+    $planName = (string) ($subscriber['plan_name'] ?? '');
+    $firstName = (string) $subscriber['first_name'];
+
+    // SMS receipt — use postpaid-aware message when applicable.
+    $expiresAt = $postpaidExtension !== null ? $postpaidExtension['to'] : ($extension !== null ? $extension['to'] : '');
+    if ($postpaidExtension !== null) {
+        $smsMessage = payment_postpaid_receipt_message($firstName, $accountId, $planName, $amount, $expiresAt);
+    } elseif ($extension !== null) {
+        $smsMessage = payment_receipt_message($firstName, $accountId, $planName, $amount);
+    } else {
+        $smsMessage = payment_receipt_message($firstName, $accountId, $planName, $amount);
+    }
     $phones = payment_recipient_phones($subscriber);
-    $sms = payment_send_receipts($phones, $message, $receivedBy);
+    $sms = payment_send_receipts($phones, $smsMessage, $receivedBy);
+
+    // Email receipt.
+    $emailParts = $postpaidExtension !== null
+        ? payment_postpaid_email_parts($firstName, $accountId, $planName, $amount, $expiresAt)
+        : payment_prepaid_email_parts($firstName, $accountId, $planName, $amount, $expiresAt);
+    $email = payment_send_email_receipt($subscriber, $emailParts['subject'], $emailParts['body']);
 
     audit_log(
         'payments',
         'add',
-        'Recorded office payment of PHP ' . number_format($amount, 2)
+        'Recorded payment of PHP ' . number_format($amount, 2)
             . ' (' . strtoupper($mode) . ') from ' . $accountId
             . ' (subscriber #' . $subscriberId . ')'
             . ($extension !== null
                 ? '; prepaid +' . $extension['days'] . ' day(s), expires ' . $extension['to']
+                : '')
+            . ($postpaidExtension !== null
+                ? '; postpaid renewed until ' . $postpaidExtension['to']
                 : ''),
         null,
         audit_encode([
@@ -123,14 +141,20 @@ try {
             'card_holder' => $cardHolder,
             'received_by' => $receivedBy,
             'prepaid_extension' => $extension,
+            'postpaid_extension' => $postpaidExtension,
             'sms_sent' => $sms['sent'],
             'sms_failed' => $sms['failed'],
+            'email_attempted' => $email['attempted'],
+            'email_success' => $email['success'],
         ])
     );
 
-    $message = 'Office payment recorded. ';
+    $message = 'Payment recorded. ';
     if ($extension !== null) {
         $message .= 'Prepaid: +' . $extension['days'] . ' day(s), expires ' . $extension['to'] . '. ';
+    }
+    if ($postpaidExtension !== null) {
+        $message .= 'Next due date: ' . date('M j, Y', strtotime($postpaidExtension['to'])) . '. ';
     }
     if ($sms['skipped']) {
         $message .= 'No registered contact number for SMS.';
@@ -139,13 +163,22 @@ try {
     } else {
         $message .= 'Receipt SMS sent to ' . $sms['sent'] . ' number(s).';
     }
+    if ($email['skipped']) {
+        $message .= ' No email sent (' . $email['error'] . ').';
+    } elseif ($email['success']) {
+        $message .= ' Email receipt sent.';
+    } else {
+        $message .= ' Email receipt failed.';
+    }
 
     json_response(true, $message, [
         'payment_id' => $paymentId,
         'amount' => $amount,
         'payment_mode' => $mode,
         'prepaid_extension' => $extension,
+        'postpaid_extension' => $postpaidExtension,
         'sms' => $sms,
+        'email' => $email,
     ]);
 } catch (Throwable $e) {
     json_response(false, 'Database error occurred.', [], 500);

@@ -998,3 +998,264 @@ if (!function_exists('payment_remit')) {
         ];
     }
 }
+
+if (!function_exists('postpaid_next_expiration')) {
+    /**
+     * Compute the next monthly expiration date from a base date. Adds exactly
+     * 1 calendar month to the same day-of-month. When the target month has
+     * fewer days (e.g. Jan 31 -> Feb 28/29), the last day of the target month
+     * is used instead.
+     *
+     * @return string Y-m-d H:i:s
+     */
+    function postpaid_next_expiration(string $currentExpiration): string
+    {
+        $base = new DateTimeImmutable($currentExpiration);
+        $next = $base->modify('+1 month');
+
+        // Handle month-end overflow: if adding 1 month rolled over to a
+        // different day than requested, clamp to the last day of the target
+        // month (e.g. Jan 31 -> Feb 28 instead of Mar 3).
+        if ((int) $next->format('j') !== (int) $base->format('j')) {
+            $next = new DateTimeImmutable($next->format('Y-m-t') . ' ' . $next->format('H:i:s'));
+        }
+
+        return $next->format('Y-m-d H:i:s');
+    }
+}
+
+if (!function_exists('postpaid_apply_extension')) {
+    /**
+     * Extend a postpaid subscriber's expiration by exactly 1 calendar month
+     * from their current expiration date (or from today when no expiration
+     * is set). Reactivates the account, re-syncs FreeRADIUS and audit-logs
+     * the change.
+     *
+     * @return array{from: string, to: string}|null null when the plan is
+     *         prepaid (nothing was changed — prepaid has its own flow).
+     */
+    function postpaid_apply_extension(array $subscriber, ?int $actedBy = null): ?array
+    {
+        // Prepaid plans use their own extension logic — skip here.
+        if (($subscriber['plan_category'] ?? '') === 'Prepaid') {
+            return null;
+        }
+
+        $id = (int) $subscriber['id'];
+        $actor = $actedBy ?? (function_exists('auth_user_id') ? auth_user_id() : null);
+
+        $currentExp = trim((string) ($subscriber['expiration_date'] ?? ''));
+        $from = $currentExp !== '' ? $currentExp : date('Y-m-d H:i:s');
+        $to = postpaid_next_expiration($from);
+
+        $before = db_fetch_one(
+            'SELECT status, expiration_date FROM subscribers WHERE id = :id AND deleted_at IS NULL',
+            ['id' => $id]
+        );
+
+        $now = date('Y-m-d H:i:s');
+
+        db_update(
+            'subscribers',
+            [
+                'expiration_date' => $to,
+                'status' => 'active',
+                'updated_by' => $actor !== null && $actor > 0 ? (int) $actor : null,
+                'updated_at' => $now,
+            ],
+            'id = :id',
+            ['id' => $id]
+        );
+
+        $after = db_fetch_one('SELECT * FROM subscribers WHERE id = :id', ['id' => $id]);
+        if ($after !== null) {
+            freeradius_sync_subscriber($after);
+        }
+
+        audit_log(
+            'subscribers',
+            'update',
+            'Postpaid renewal: ' . substr($from, 0, 10) . ' -> ' . substr($to, 0, 10)
+                . ' (subscriber #' . $id . ')',
+            $before !== null ? audit_encode($before) : null,
+            $after !== null ? audit_encode(['expiration_date' => $after['expiration_date'], 'status' => $after['status']]) : null
+        );
+
+        return ['from' => $from, 'to' => $to];
+    }
+}
+
+if (!function_exists('payment_postpaid_receipt_message')) {
+    /**
+     * Short SMS receipt text (<= 160 chars) for a postpaid payment.
+     */
+    function payment_postpaid_receipt_message(string $firstName, string $accountId, string $planName, float $amount, string $expiresAt): string
+    {
+        $expiry = date('M j, Y', strtotime($expiresAt));
+        $prefix = $firstName !== '' ? 'Hi ' . $firstName . ', ' : '';
+        $core = 'NoxRadius: Payment of PHP ' . number_format($amount, 2)
+            . ' received for ' . $planName . ' (Acct ' . $accountId . ').'
+            . ' Next due: ' . $expiry . '. Thank you!';
+
+        if (mb_strlen($prefix . $core) > 160) {
+            return mb_substr($core, 0, 160);
+        }
+
+        return $prefix . $core;
+    }
+}
+
+if (!function_exists('payment_postpaid_email_parts')) {
+    /**
+     * Subject + body for the postpaid receipt email.
+     *
+     * @return array{subject: string, body: string}
+     */
+    function payment_postpaid_email_parts(string $firstName, string $accountId, string $planName, float $amount, string $expiresAt): array
+    {
+        $expiry = date('M j, Y', strtotime($expiresAt));
+        $subject = 'NoxRadius Payment Confirmation - ' . $accountId;
+
+        $body = 'Hello ' . ($firstName !== '' ? $firstName : 'Valued Subscriber') . ",\n\n"
+            . 'Your payment has been successfully recorded.' . "\n\n"
+            . 'Account: ' . $accountId . "\n"
+            . 'Plan: ' . $planName . "\n"
+            . 'Amount paid: PHP ' . number_format($amount, 2) . "\n"
+            . 'Next due date: ' . $expiry . "\n\n"
+            . 'Thank you for choosing NoxRadius!';
+
+        return ['subject' => $subject, 'body' => $body];
+    }
+}
+
+if (!function_exists('soa_data')) {
+    /**
+     * Build the Statement of Account data for a subscriber. Returns the
+     * subscriber info, plan details, current billing period, and payment
+     * history (office + technician payments, newest first).
+     *
+     * @return array{subscriber: array, plan: ?array, billing_period: array, payments: array}|null
+     */
+    function soa_data(int $subscriberId): ?array
+    {
+        $subscriber = db_fetch_one(
+            'SELECT s.*, p.name AS plan_name, p.speed AS plan_speed,
+                    p.monthly_fee AS plan_fee, p.category AS plan_category,
+                    p.duration_days AS plan_duration_days
+             FROM subscribers s
+             LEFT JOIN internet_plans p ON p.id = s.plan_id AND p.deleted_at IS NULL
+             WHERE s.id = :id AND s.deleted_at IS NULL',
+            ['id' => $subscriberId]
+        );
+
+        if ($subscriber === null) {
+            return null;
+        }
+
+        $subscriber['account_id'] = subscriber_account_id($subscriberId);
+
+        $expirationDate = (string) ($subscriber['expiration_date'] ?? '');
+        $plan = $subscriber['plan_name'] !== null ? [
+            'name' => (string) $subscriber['plan_name'],
+            'speed' => (string) ($subscriber['plan_speed'] ?? ''),
+            'monthly_fee' => round((float) ($subscriber['plan_fee'] ?? 0), 2),
+            'category' => (string) ($subscriber['plan_category'] ?? ''),
+            'duration_days' => (int) ($subscriber['plan_duration_days'] ?? 0),
+        ] : null;
+
+        // Billing period: last payment date -> expiration date
+        $lastPayment = db_fetch_one(
+            'SELECT MIN(payment_date) AS period_start
+             FROM (
+                 SELECT payment_date FROM office_payments
+                 WHERE subscriber_id = :id AND deleted_at IS NULL
+                 UNION ALL
+                 SELECT payment_date FROM technician_payments
+                 WHERE subscriber_id = :id AND deleted_at IS NULL
+             ) combined
+             WHERE DATE(payment_date) >= DATE_SUB(:exp, INTERVAL 1 MONTH)',
+            ['id' => $subscriberId, 'exp' => $expirationDate !== '' ? $expirationDate : date('Y-m-d H:i:s')]
+        );
+
+        $periodStart = $lastPayment !== null && $lastPayment['period_start'] !== null
+            ? (string) $lastPayment['period_start']
+            : ($expirationDate !== '' ? date('Y-m-d H:i:s', strtotime($expirationDate . ' -1 month')) : date('Y-m-d H:i:s'));
+        $periodEnd = $expirationDate !== '' ? $expirationDate : date('Y-m-d H:i:s');
+
+        $billingPeriod = [
+            'start' => $periodStart,
+            'end' => $periodEnd,
+            'due_date' => $periodEnd,
+        ];
+
+        // Payment history within the billing period (and slightly before for context)
+        $officePayments = db_fetch_all(
+            'SELECT o.id, o.amount, o.payment_date, o.payment_mode,
+                    o.payment_reference, o.provider_name, o.notes, o.status,
+                    "office" AS source
+             FROM office_payments o
+             WHERE o.subscriber_id = :id AND o.deleted_at IS NULL
+               AND o.payment_date >= :period_start
+             ORDER BY o.payment_date DESC',
+            ['id' => $subscriberId, 'period_start' => $periodStart]
+        );
+
+        $techPayments = db_fetch_all(
+            'SELECT t.id, t.amount, t.payment_date, t.status,
+                    t.notes, t.remittance_ref,
+                    "technician" AS source
+             FROM technician_payments t
+             WHERE t.subscriber_id = :id AND t.deleted_at IS NULL
+               AND t.payment_date >= :period_start
+             ORDER BY t.payment_date DESC',
+            ['id' => $subscriberId, 'period_start' => $periodStart]
+        );
+
+        $payments = [];
+        foreach ($officePayments as $p) {
+            $payments[] = [
+                'id' => (int) $p['id'],
+                'amount' => round((float) $p['amount'], 2),
+                'payment_date' => (string) $p['payment_date'],
+                'payment_mode' => (string) ($p['payment_mode'] ?? 'cash'),
+                'payment_reference' => (string) ($p['payment_reference'] ?? ''),
+                'provider_name' => (string) ($p['provider_name'] ?? ''),
+                'notes' => (string) ($p['notes'] ?? ''),
+                'status' => (string) $p['status'],
+                'source' => 'office',
+                'source_label' => 'In Office',
+            ];
+        }
+        foreach ($techPayments as $p) {
+            $payments[] = [
+                'id' => (int) $p['id'],
+                'amount' => round((float) $p['amount'], 2),
+                'payment_date' => (string) $p['payment_date'],
+                'payment_mode' => 'cash',
+                'payment_reference' => (string) ($p['remittance_ref'] ?? ''),
+                'provider_name' => '',
+                'notes' => (string) ($p['notes'] ?? ''),
+                'status' => (string) $p['status'],
+                'source' => 'technician',
+                'source_label' => 'By Technician',
+            ];
+        }
+
+        usort($payments, static fn (array $a, array $b): int => strtotime($b['payment_date']) <=> strtotime($a['payment_date']));
+
+        $totalPaid = round((float) array_sum(array_column($payments, 'amount')), 2);
+        $monthlyFee = $plan !== null ? $plan['monthly_fee'] : 0;
+
+        return [
+            'subscriber' => $subscriber,
+            'plan' => $plan,
+            'billing_period' => $billingPeriod,
+            'payments' => $payments,
+            'summary' => [
+                'monthly_fee' => $monthlyFee,
+                'total_paid' => $totalPaid,
+                'balance' => round($monthlyFee - $totalPaid, 2),
+            ],
+        ];
+    }
+}

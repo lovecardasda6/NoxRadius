@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/onu_alert.php';
+
 /**
  * Registry of the application's scheduled cron scripts.
  * Each entry maps a script key to its file path, display title, purpose
@@ -23,6 +25,12 @@ function cron_jobs_list(): array
             'title' => 'OLT ONU Status Poller',
             'description' => 'Polls OLT ONU status and alerts on offline ONUs caused by LOS (Onu Los) via webhook / SMS and the in-app alert log.',
             'schedule' => 'Every 5 minutes',
+        ],
+        'olt_poll' => [
+            'file' => __DIR__ . '/../cron/olt_poll.php',
+            'title' => 'OLT Auto-Poll',
+            'description' => 'Polls all active OLTs and refreshes per-ONU link status. Alerting (webhook/SMS) is handled by the OLT ONU Status job separately.',
+            'schedule' => 'Every ' . max(1, min((int) ((onu_alert_config())['poll_interval_minutes'] ?? onu_alert_config_defaults()['poll_interval_minutes'] ?? 3), 60)) . ' minutes',
         ],
         'reminders' => [
             'file' => __DIR__ . '/../cron/reminders.php',

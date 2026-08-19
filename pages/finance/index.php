@@ -133,7 +133,7 @@ $activePage = 'finance';
                         <i class="bi bi-sim me-1"></i>Prepaid Payment
                     </button>
                     <button type="button" class="btn btn-sm btn-primary" id="recordOfficePaymentBtn">
-                        <i class="bi bi-plus-lg me-1"></i>Record Office Payment
+                        <i class="bi bi-receipt me-1"></i>PostPaid Payment
                     </button>
                 </div>
             </div>
@@ -183,6 +183,7 @@ $activePage = 'finance';
                                     <th>Date Time</th>
                                     <th>Created By</th>
                                     <th>Status</th>
+                                    <th style="width: 80px;">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -221,6 +222,11 @@ $activePage = 'finance';
                                                 <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Pending</span>
                                             <?php endif; ?>
                                         </td>
+                                        <td>
+                                            <a class="icon-btn" href="<?= BASE_URL ?>/pages/finance/soa.php?subscriber_id=<?= (int) $p['subscriber_id'] ?>" target="_blank" title="Statement of Account">
+                                                <i class="bi bi-file-earmark-text"></i>
+                                            </a>
+                                        </td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
@@ -238,7 +244,7 @@ $activePage = 'finance';
         <div class="modal-content">
             <form id="officePaymentForm" novalidate>
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="bi bi-shop me-1"></i> Record Office Payment</h5>
+                    <h5 class="modal-title"><i class="bi bi-receipt me-1"></i> PostPaid Payment</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
@@ -514,8 +520,12 @@ $activePage = 'finance';
     window.NX_OFFICE_SEARCH_URL = '<?= BASE_URL ?>/ajax/finance/subscriber_search.php';
     window.NX_OFFICE_PAYMENT_SAVE_URL = '<?= BASE_URL ?>/ajax/finance/office_payment_save.php';
     window.NX_PREPAID_SAVE_URL = '<?= BASE_URL ?>/ajax/finance/prepaid_payment_save.php';
+    window.NX_SOA_URL = '<?= BASE_URL ?>/pages/finance/soa.php';
     $(function () {
-        CRUD.initTable("#financePaidCustomersTable", { order: [[4, "desc"]] });
+        CRUD.initTable("#financePaidCustomersTable", {
+            order: [[4, "desc"]],
+            columnDefs: [{ orderable: false, targets: [0, 7] }]
+        });
         CRUD.initOfficePayment();
         CRUD.initPrepaidPayment();
         CRUD.initFinanceTeamView();

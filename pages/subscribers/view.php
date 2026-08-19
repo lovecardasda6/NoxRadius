@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/auth.php';
 require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/subscribers.php';
+require_once __DIR__ . '/../../helpers/payments.php';
 
 auth_require_permission('subscribers.view');
 
@@ -217,6 +218,73 @@ $authLog = db_fetch_all(
 );
 
 $zones = db_fetch_all('SELECT id, zone_code FROM zones WHERE deleted_at IS NULL ORDER BY zone_code');
+
+$billingPayments = db_fetch_all(
+    'SELECT o.id, o.amount, o.payment_date, o.payment_mode,
+            o.payment_reference, o.provider_name, o.notes, o.status,
+            "office" AS source, o.received_by,
+            u.full_name AS paid_to_name
+     FROM office_payments o
+     LEFT JOIN users u ON u.id = o.received_by AND u.deleted_at IS NULL
+     WHERE o.subscriber_id = :id AND o.deleted_at IS NULL
+     UNION ALL
+     SELECT t.id, t.amount, t.payment_date, "cash" AS payment_mode,
+            t.remittance_ref AS payment_reference, "" AS provider_name,
+            t.notes, t.status,
+            "technician" AS source, t.collected_by AS received_by,
+            u.full_name AS paid_to_name
+     FROM technician_payments t
+     LEFT JOIN users u ON u.id = t.collected_by AND u.deleted_at IS NULL
+     WHERE t.subscriber_id = :id AND t.deleted_at IS NULL
+     ORDER BY payment_date DESC',
+    ['id' => $id]
+);
+
+$billingPlan = db_fetch_one(
+    'SELECT p.name AS plan_name, p.speed AS plan_speed, p.monthly_fee,
+            p.category AS plan_category
+     FROM internet_plans p
+     WHERE p.id = :plan_id AND p.deleted_at IS NULL',
+    ['plan_id' => (int) ($s['plan_id'] ?? 0)]
+);
+
+$billingExpiration = (string) ($s['expiration_date'] ?? '');
+$billingExpForCalc = $billingExpiration !== '' ? $billingExpiration : date('Y-m-d H:i:s');
+$billingMonthlyFee = $billingPlan !== null ? round((float) $billingPlan['monthly_fee'], 2) : 0;
+
+$billingPeriodRow = db_fetch_one(
+    'SELECT MIN(payment_date) AS period_start
+     FROM (
+         SELECT payment_date FROM office_payments
+         WHERE subscriber_id = :id AND deleted_at IS NULL
+         UNION ALL
+         SELECT payment_date FROM technician_payments
+         WHERE subscriber_id = :id AND deleted_at IS NULL
+     ) combined
+     WHERE DATE(payment_date) >= DATE_SUB(:exp, INTERVAL 1 MONTH)',
+    ['id' => $id, 'exp' => $billingExpForCalc]
+);
+
+$billingPeriodStart = $billingPeriodRow !== null && $billingPeriodRow['period_start'] !== null
+    ? (string) $billingPeriodRow['period_start']
+    : date('Y-m-d H:i:s', strtotime($billingExpForCalc . ' -1 month'));
+
+$billingTotalPaid = (float) db_fetch_one(
+    'SELECT COALESCE(SUM(amount), 0) AS total
+     FROM (
+         SELECT amount, payment_date FROM office_payments
+         WHERE subscriber_id = :id AND deleted_at IS NULL
+         UNION ALL
+         SELECT amount, payment_date FROM technician_payments
+         WHERE subscriber_id = :id AND deleted_at IS NULL
+     ) combined
+     WHERE payment_date >= :period_start',
+    ['id' => $id, 'period_start' => $billingPeriodStart]
+)['total'];
+
+$billingTotalPaid = round($billingTotalPaid, 2);
+$billingBalance = round($billingMonthlyFee - $billingTotalPaid, 2);
+$billingIsPaid = $billingBalance <= 0;
 
 $h = function (mixed $value): string {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
@@ -885,8 +953,105 @@ $row = function (string $label, string $value): string {
 
             <div class="tab-pane fade<?= $activeTab === 'billing' ? ' show active' : '' ?>" id="pane-billing" role="tabpanel" tabindex="0">
                 <div class="card mb-4">
-                    <div class="card-header"><i class="bi bi-cash-stack"></i> Billing</div>
-                    <div class="card-body text-muted-c">No data yet.</div>
+                    <div class="card-header d-flex align-items-center justify-content-between">
+                        <span><i class="bi bi-cash-stack me-1"></i> Billing</span>
+                        <a class="btn btn-sm btn-outline-primary" href="<?= BASE_URL ?>/pages/finance/soa.php?subscriber_id=<?= (int) $s['id'] ?>" target="_blank">
+                            <i class="bi bi-file-earmark-text me-1"></i>Statement of Account
+                        </a>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-3">
+                                <div class="text-muted-c small text-uppercase">Monthly Fee</div>
+                                <div class="fw-bold fs-5">₱<?= number_format($billingMonthlyFee, 2) ?></div>
+                                <?php if ($billingPlan !== null): ?>
+                                    <div class="text-muted-c small"><?= htmlspecialchars($billingPlan['plan_name']) ?> <?= htmlspecialchars($billingPlan['plan_speed']) ?></div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="text-muted-c small text-uppercase">Total Paid</div>
+                                <div class="fw-bold fs-5 text-success">₱<?= number_format($billingTotalPaid, 2) ?></div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="text-muted-c small text-uppercase">Balance Due</div>
+                                <div class="fw-bold fs-5 <?= $billingIsPaid ? 'text-success' : 'text-danger' ?>">₱<?= number_format($billingBalance, 2) ?></div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="text-muted-c small text-uppercase">Paid Through</div>
+                                <div class="fw-bold fs-5"><?= $billingExpiration !== '' ? date('M j, Y', strtotime($billingExpiration)) : '—' ?></div>
+                                <div class="<?= $billingIsPaid ? 'text-success' : 'text-danger' ?> small fw-semibold"><?= $billingIsPaid ? 'PAID' : 'UNPAID' ?></div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th style="width:50px;">#</th>
+                                        <th>Date</th>
+                                        <th>Amount</th>
+                                        <th>Source</th>
+                                        <th>Mode</th>
+                                        <th>Reference</th>
+                                        <th>Paid To</th>
+                                        <th>Status</th>
+                                        <th style="width:90px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php if (count($billingPayments) === 0): ?>
+                                        <tr>
+                                            <td colspan="9" class="text-center text-muted-c py-4">No payments recorded yet.</td>
+                                        </tr>
+                                    <?php else: ?>
+                                        <?php foreach ($billingPayments as $i => $bp): ?>
+                                            <?php
+                                            $bpDate = strtotime((string) $bp['payment_date']);
+                                            $bpStatus = (string) ($bp['status'] ?? 'collected');
+                                            $bpIsPaid = in_array($bpStatus, ['confirmed', 'remitted'], true);
+                                            $bpSource = (string) ($bp['source'] ?? '');
+                                            $bpPaidTo = trim((string) ($bp['paid_to_name'] ?? ''));
+                                            $bpMode = (string) ($bp['payment_mode'] ?? 'cash');
+                                            ?>
+                                            <tr>
+                                                <td><?= $i + 1 ?></td>
+                                                <td><?= $bpDate !== false ? date('M j, Y g:i A', $bpDate) : htmlspecialchars((string) $bp['payment_date']) ?></td>
+                                                <td class="fw-semibold">₱<?= number_format((float) $bp['amount'], 2) ?></td>
+                                                <td>
+                                                    <?php if ($bpSource === 'office'): ?>
+                                                        <span class="badge bg-info text-dark">In Office</span>
+                                                    <?php else: ?>
+                                                        <span class="badge bg-secondary">By Technician</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="text-capitalize"><?= htmlspecialchars(str_replace('ecash', 'E-Cash', $bpMode)) ?></td>
+                                                <td>
+                                                    <?php if ((string) ($bp['payment_reference'] ?? '') !== ''): ?>
+                                                        <code><?= htmlspecialchars($bp['payment_reference']) ?></code>
+                                                    <?php else: ?>
+                                                        <span class="text-muted-c">—</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td><?= $bpPaidTo !== '' ? htmlspecialchars($bpPaidTo) : '<span class="text-muted-c">—</span>' ?></td>
+                                                <td>
+                                                    <?php if ($bpIsPaid): ?>
+                                                        <span class="badge bg-success">Paid</span>
+                                                    <?php else: ?>
+                                                        <span class="badge bg-warning text-dark">Pending</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td>
+                                                    <a href="<?= BASE_URL ?>/pages/finance/soa.php?subscriber_id=<?= (int) $s['id'] ?>" target="_blank" class="btn btn-sm btn-outline-primary" title="View Statement of Account">
+                                                        <i class="bi bi-file-earmark-text"></i> SOA
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
 

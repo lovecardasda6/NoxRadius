@@ -252,8 +252,29 @@ $activePage = 'cron-jobs';
         </div>
 
         <div class="card mt-3">
-            <div class="card-header d-flex align-items-center justify-content-between">
-                <span><i class="bi bi-broadcast"></i> OLT ONU Alert</span>
+            <div class="card-header">
+                <span><i class="bi bi-arrow-repeat"></i> OLT Auto-Poll</span>
+            </div>
+            <div class="card-body p-4">
+                <?php if ($canManage): ?>
+                    <form id="oltPollConfigForm" class="row g-3" novalidate>
+                        <?= csrf_field() ?>
+                        <div class="col-md-6">
+                            <label for="olt_poll_interval" class="form-label">Poll Interval (minutes)</label>
+                            <input type="number" class="form-control" id="olt_poll_interval" name="poll_interval_minutes" min="1" max="60" value="<?= (int) ($oltAlertDefaults['poll_interval_minutes'] ?? 3) ?>" required>
+                            <div class="form-text">How often all active OLTs are polled. Must be between 1 and 60 minutes.</div>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary" id="oltPollConfigSaveBtn"><i class="bi bi-check-lg me-1"></i>Save Interval</button>
+                        </div>
+                    </form>
+                <?php else: ?>
+                    <div class="text-muted-c">Poll interval: <strong><?= (int) ($oltAlertDefaults['poll_interval_minutes'] ?? 3) ?></strong> minute(s)</div>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <div class="card mt-3">
                 <span class="badge bg-<?= $oltAlertOpen > 0 ? 'danger' : 'success' ?>"><?= $oltAlertOpen ?> open alert<?= $oltAlertOpen !== 1 ? 's' : '' ?></span>
             </div>
             <div class="card-body p-4">
@@ -614,6 +635,31 @@ $activePage = 'cron-jobs';
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     initCrud('cronJobs');
     initCrud('onuAlert');
+
+    $("#oltPollConfigForm").off("submit").on("submit", function (e) {
+        e.preventDefault();
+        var btn = $("#oltPollConfigSaveBtn");
+        if (btn.length) btn.prop("disabled", true);
+        $.ajax({
+            url: "../../ajax/cron-jobs/olt_poll_config_save.php",
+            method: "POST",
+            data: $(this).serialize(),
+            dataType: "json"
+        })
+        .done(function (res) {
+            if (res && res.success) {
+                CRUD.toast("success", res.message || "Configuration saved!");
+                setTimeout(function () { location.reload(); }, 700);
+            } else {
+                CRUD.toast("error", (res && res.message) || "Failed to save configuration.");
+                if (btn.length) btn.prop("disabled", false);
+            }
+        })
+        .fail(function () {
+            CRUD.toast("error", "Failed to save configuration.");
+            if (btn.length) btn.prop("disabled", false);
+        });
+    });
 </script>
 </body>
 </html>
