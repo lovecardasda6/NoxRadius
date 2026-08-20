@@ -51,7 +51,7 @@ $techCount = count($techs);
 $pendingCount = (int) array_sum(array_column($techs, 'count'));
 $pendingTotal = round((float) array_sum(array_column($techs, 'total')), 2);
 
-$pageTitle = 'Technician Payments';
+$pageTitle = 'Field Collections';
 $activePage = 'finance-payments';
 ?>
 <!DOCTYPE html>
@@ -59,7 +59,7 @@ $activePage = 'finance-payments';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Technician Payments - <?= htmlspecialchars(company_name()) ?></title>
+    <title>Field Collections - <?= htmlspecialchars(company_name()) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -137,7 +137,7 @@ $activePage = 'finance-payments';
                                         <td data-order="<?= $t['total'] ?>" class="fw-semibold">PHP <?= number_format($t['total'], 2) ?></td>
                                         <td><?= htmlspecialchars(date('d/m/Y', strtotime($t['first_date']))) ?> - <?= htmlspecialchars(date('d/m/Y', strtotime($t['last_date']))) ?></td>
                                         <td class="d-flex gap-2">
-                                            <a class="btn btn-sm btn-outline-secondary" href="<?= BASE_URL ?>/pages/finance/technician-payment-detail.php?technician_id=<?= $t['id'] ?>">
+                                            <a class="btn btn-sm btn-outline-secondary" href="<?= BASE_URL ?>/pages/finance/field-collection-detail.php?technician_id=<?= $t['id'] ?>">
                                                 <i class="bi bi-box-arrow-up-right me-1"></i>Open
                                             </a>
                                             <button type="button" class="btn btn-sm btn-success btn-view-remit"

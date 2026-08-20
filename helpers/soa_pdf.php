@@ -46,10 +46,13 @@ if (!function_exists('soa_render_html')) {
                 ? '<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;">Paid</span>'
                 : '<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;">Pending</span>';
             $ref = $p['payment_reference'] !== '' ? htmlspecialchars($p['payment_reference']) : '—';
+            $orNum = (string) ($p['or_number'] ?? '');
+            $orDisplay = $orNum !== '' ? htmlspecialchars($orNum) : '—';
             $paymentRows .= '<tr>'
                 . '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:12px;">' . ($idx + 1) . '</td>'
                 . '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:12px;">' . date('M j, Y g:i A', strtotime($p['payment_date'])) . '</td>'
                 . '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;">PHP ' . number_format($p['amount'], 2) . '</td>'
+                . '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:12px;"><code style="background:#f1f5f9;padding:1px 4px;font-size:11px;">' . $orDisplay . '</code></td>'
                 . '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:12px;text-transform:capitalize;">' . htmlspecialchars(str_replace('ecash', 'E-Cash', $p['payment_mode'])) . '</td>'
                 . '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:12px;"><code style="background:#f1f5f9;padding:1px 4px;font-size:11px;">' . $ref . '</code></td>'
                 . '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:12px;">' . htmlspecialchars($p['source_label']) . '</td>'
@@ -158,6 +161,7 @@ if (!function_exists('soa_render_html')) {
                         <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e2e8f0;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:#6b7280;">#</th>
                         <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e2e8f0;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:#6b7280;">Date</th>
                         <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e2e8f0;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:#6b7280;">Amount</th>
+                        <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e2e8f0;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:#6b7280;">OR #</th>
                         <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e2e8f0;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:#6b7280;">Mode</th>
                         <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e2e8f0;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:#6b7280;">Reference</th>
                         <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e2e8f0;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:#6b7280;">Source</th>

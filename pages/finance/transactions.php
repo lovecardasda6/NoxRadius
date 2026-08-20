@@ -13,7 +13,13 @@ require_once __DIR__ . '/../../helpers/company.php';
 
 auth_require_permission('payments.reconcile');
 
-// Date range + handling-account filters (defaults to today).
+$companyCfg = company_config();
+$orEnabled = (int) ($companyCfg['or_enabled'] ?? 0);
+$orPrefix  = (string) ($companyCfg['or_prefix'] ?? 'OR');
+$orFrom    = (int) ($companyCfg['or_from'] ?? 1000);
+$orTo      = (int) ($companyCfg['or_to'] ?? 9999);
+$orCurrent = (int) ($companyCfg['or_current'] ?? $orFrom);
+
 $todayStr = date('Y-m-d');
 $dateFrom = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET['date_from'] ?? '')) ? (string) $_GET['date_from'] : $todayStr;
 $dateTo = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET['date_to'] ?? '')) ? (string) $_GET['date_to'] : $todayStr;
@@ -23,22 +29,42 @@ if ($dateFrom > $dateTo) {
 }
 $accountId = (int) ($_GET['account_id'] ?? 0);
 
-// All customer payments across every source (technician-collected cash +
-// office counter payments), filtered to the selected date range + account.
+$sourceFilter = (string) ($_GET['source'] ?? '');
+if (!in_array($sourceFilter, ['office', 'technician', ''], true)) {
+    $sourceFilter = '';
+}
+
+$statusFilter = (string) ($_GET['status'] ?? '');
+if (!in_array($statusFilter, ['paid', 'cancelled', ''], true)) {
+    $statusFilter = '';
+}
+
+// All customer payments across every source
 $payments = finance_paid_customers_list($dateFrom, $dateTo, $accountId > 0 ? $accountId : null);
 $today = finance_daily_summary();
 $accounts = finance_handling_accounts();
 $prepaidPlans = prepaid_plan_list();
+
+// Apply source / status filters
+if ($sourceFilter !== '' || $statusFilter !== '') {
+    $filtered = [];
+    foreach ($payments as $p) {
+        if ($sourceFilter !== '' && $p['source'] !== $sourceFilter) {
+            continue;
+        }
+        if ($statusFilter !== '' && $p['status'] !== $statusFilter) {
+            continue;
+        }
+        $filtered[] = $p;
+    }
+    $payments = $filtered;
+}
 
 $authUser = auth_user();
 $currentUserName = trim((string) ($authUser['full_name'] ?? '')) !== ''
     ? (string) $authUser['full_name']
     : (string) ($authUser['username'] ?? '—');
 
-// Created By attribution: office counter payments show the receiving admin;
-// technician-collected payments show the admin account responsible on the
-// finance side (the remitting admin when already remitted, otherwise the
-// currently logged-in account) and are flagged "by tech".
 foreach ($payments as $i => $p) {
     if ($p['source'] === 'office') {
         $payments[$i]['created_by_label'] = (string) ($p['received_by_name'] ?? '—');
@@ -76,15 +102,15 @@ $totalPaid = round((float) array_sum(array_column($payments, 'amount')), 2);
 $pending = array_values(array_filter($payments, static fn (array $p): bool => $p['status'] === 'pending'));
 $pendingTotal = round((float) array_sum(array_column($pending, 'amount')), 2);
 
-$pageTitle = 'Finance & Transactions';
-$activePage = 'finance';
+$pageTitle = 'Transactions';
+$activePage = 'finance-transactions';
 ?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Finance & Transactions - <?= htmlspecialchars(company_name()) ?></title>
+    <title>Transactions - <?= htmlspecialchars(company_name()) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -150,8 +176,11 @@ $activePage = 'finance';
 
         <div class="card">
             <div class="card-header d-flex align-items-center justify-content-between">
-                <span><i class="bi bi-cash-stack me-1"></i> Paid Customers</span>
+                <span><i class="bi bi-receipt me-1"></i> Paid Customers</span>
                 <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="orConfigBtn" title="Official Receipt Settings">
+                        <i class="bi bi-hash me-1"></i>Transactions #
+                    </button>
                     <button type="button" class="btn btn-sm btn-primary" id="recordPrepaidPaymentBtn">
                         <i class="bi bi-sim me-1"></i>Prepaid Payment
                     </button>
@@ -161,7 +190,7 @@ $activePage = 'finance';
                 </div>
             </div>
             <div class="card-body p-4">
-                <form method="get" action="index.php" class="row g-2 align-items-end mb-3" id="financeFilterForm" autocomplete="off">
+                <form method="get" action="transactions.php" class="row g-2 align-items-end mb-3" id="financeFilterForm" autocomplete="off">
                     <div class="col-auto">
                         <label class="form-label small text-muted-c mb-1" for="financeDateFrom">From</label>
                         <input type="date" class="form-control form-control-sm" id="financeDateFrom" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>">
@@ -180,10 +209,27 @@ $activePage = 'finance';
                         </select>
                     </div>
                     <div class="col-auto">
+                        <label class="form-label small text-muted-c mb-1" for="txSourceFilter">Source</label>
+                        <select class="form-select form-select-sm" id="txSourceFilter" name="source">
+                            <option value="">All sources</option>
+                            <option value="office" <?= $sourceFilter === 'office' ? 'selected' : '' ?>>Office</option>
+                            <option value="technician" <?= $sourceFilter === 'technician' ? 'selected' : '' ?>>Technician</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label small text-muted-c mb-1" for="txStatusFilter">Status</label>
+                        <select class="form-select form-select-sm" id="txStatusFilter" name="status">
+                            <option value="">All statuses</option>
+                            <option value="pending" <?= $statusFilter === 'pending' ? 'selected' : '' ?>>Pending</option>
+                            <option value="confirmed" <?= $statusFilter === 'confirmed' ? 'selected' : '' ?>>Confirmed</option>
+                            <option value="remitted" <?= $statusFilter === 'remitted' ? 'selected' : '' ?>>Remitted</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
                         <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1"></i>Apply</button>
                     </div>
                     <div class="col-auto">
-                        <a href="index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-today me-1"></i>Today</a>
+                        <a href="transactions.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-today me-1"></i>Today</a>
                     </div>
                     <div class="col-auto ms-auto text-muted-c small align-self-center">
                         <?= count($payments) ?> payment(s) for <?= htmlspecialchars($dateFrom) ?> to <?= htmlspecialchars($dateTo) ?><?= $accountId > 0 ? ' (' . htmlspecialchars((string) ($accounts[$accountId]['name'] ?? 'selected account')) . ')' : '' ?>
@@ -201,6 +247,7 @@ $activePage = 'finance';
                                 <tr>
                                     <th>#</th>
                                     <th>Subscriber Name / Account-ID</th>
+                                    <th>OR #</th>
                                     <th>Source</th>
                                     <th>Amount</th>
                                     <th>Date Time</th>
@@ -217,6 +264,14 @@ $activePage = 'finance';
                                         <td>
                                             <div class="fw-semibold"><?= htmlspecialchars($p['subscriber_name']) ?></div>
                                             <div class="text-muted-c small"><?= htmlspecialchars($p['account_id']) ?></div>
+                                        </td>
+                                        <td>
+                                            <?php $orNum = (string) ($p['or_number'] ?? ''); ?>
+                                            <?php if ($orNum !== ''): ?>
+                                                <code><?= htmlspecialchars($orNum) ?></code>
+                                            <?php else: ?>
+                                                <span class="text-muted-c">—</span>
+                                            <?php endif; ?>
                                         </td>
                                         <td>
                                             <?php if ($p['source'] === 'office'): ?>
@@ -339,6 +394,14 @@ $activePage = 'finance';
                         <label class="form-label" for="officeCardHolder">Cardholder Name <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="officeCardHolder" name="card_holder" maxlength="100"
                                placeholder="Name printed on the card">
+                    </div>
+
+                    <div class="mb-3 mt-3 p-3 bg-primary bg-opacity-10 border border-primary border-2 rounded-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="officeUseOr" name="use_or" value="1" style="cursor:pointer;">
+                            <label class="form-check-label fw-bold fs-6" for="officeUseOr"><i class="bi bi-hash me-1"></i>Generate Official Receipt (OR) #</label>
+                        </div>
+                        <div class="text-muted-c small mt-1">When enabled, an OR number will be assigned to this transaction.</div>
                     </div>
 
                     <div class="mb-3 mt-3">
@@ -473,6 +536,14 @@ $activePage = 'finance';
                                placeholder="Name printed on the card">
                     </div>
 
+                    <div class="mb-3 mt-3 p-3 bg-primary bg-opacity-10 border border-primary border-2 rounded-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="prepaidUseOr" name="use_or" value="1" style="cursor:pointer;">
+                            <label class="form-check-label fw-bold fs-6" for="prepaidUseOr"><i class="bi bi-hash me-1"></i>Generate Official Receipt (OR) #</label>
+                        </div>
+                        <div class="text-muted-c small mt-1">When enabled, an OR number will be assigned to this transaction.</div>
+                    </div>
+
                     <div class="mb-3 mt-3">
                         <label class="form-label" for="prepaidNotes">Notes (optional)</label>
                         <input type="text" class="form-control" id="prepaidNotes" name="notes" maxlength="255">
@@ -545,6 +616,55 @@ $activePage = 'finance';
 
 <div id="nxToast"></div>
 
+<!-- OR Config Modal -->
+<div class="modal fade" id="orConfigModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="orConfigForm" novalidate>
+                <?= csrf_field() ?>
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-hash me-1"></i> Official Receipt (OR) Settings</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="orEnabled" name="or_enabled" value="1">
+                            <label class="form-check-label" for="orEnabled">Enable OR Number Generation</label>
+                        </div>
+                        <div class="form-text">When enabled, each new transaction will be assigned an official receipt number.</div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label" for="orPrefix">Prefix</label>
+                            <input type="text" class="form-control" id="orPrefix" name="or_prefix" maxlength="20" value="<?= htmlspecialchars($orPrefix) ?>">
+                            <div class="form-text">e.g. OR, ORA, ORB</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="orFrom">From Number</label>
+                            <input type="number" class="form-control" id="orFrom" name="or_from" min="1" value="<?= $orFrom ?>">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="orTo">To Number</label>
+                            <input type="number" class="form-control" id="orTo" name="or_to" min="1" value="<?= $orTo ?>">
+                        </div>
+                    </div>
+                    <div class="mt-3 p-2 bg-light rounded">
+                        <div class="small text-muted-c">Preview: <strong id="orPreview"><?= htmlspecialchars($orPrefix) ?>-<?= $orCurrent ?></strong></div>
+                        <div class="small text-muted-c">Next number to assign: <strong><?= $orCurrent ?></strong> (<?= $orEnabled ? 'enabled' : 'disabled' ?>)</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="orConfigSaveBtn">
+                        <i class="bi bi-check-lg me-1"></i>Save Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
@@ -560,12 +680,48 @@ $activePage = 'finance';
     window.NX_SOA_URL = '<?= BASE_URL ?>/pages/finance/soa.php';
     $(function () {
         CRUD.initTable("#financePaidCustomersTable", {
-            order: [[4, "desc"]],
-            columnDefs: [{ orderable: false, targets: [0, 8] }]
+            order: [[5, "desc"]],
+            columnDefs: [{ orderable: false, targets: [0, 9] }]
         });
         CRUD.initOfficePayment();
         CRUD.initPrepaidPayment();
         CRUD.initFinanceTeamView();
+
+        $("#orConfigBtn").on("click", function () {
+            $("#orConfigModal").modal("show");
+        });
+
+        $("#orPrefix, #orFrom, #orTo").on("input", function () {
+            var prefix = ($("#orPrefix").val() || "OR").trim();
+            var current = parseInt($("#orFrom").val(), 10) || 1000;
+            $("#orPreview").text(prefix + "-" + current);
+        });
+
+        $("#orConfigForm").on("submit", function (e) {
+            e.preventDefault();
+            var btn = $("#orConfigSaveBtn");
+            btn.prop("disabled", true);
+            $.ajax({
+                url: "../../ajax/finance/or_config_save.php",
+                method: "POST",
+                data: $(this).serialize(),
+                dataType: "json"
+            })
+                .done(function (res) {
+                    if (res && res.success) {
+                        $("#orConfigModal").modal("hide");
+                        Swal.fire({ icon: "success", title: res.message || "Saved!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        setTimeout(function () { location.reload(); }, 700);
+                    } else {
+                        Swal.fire({ icon: "error", title: (res && res.message) || "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false });
+                        btn.prop("disabled", false);
+                    }
+                })
+                .fail(function () {
+                    Swal.fire({ icon: "error", title: "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false });
+                    btn.prop("disabled", false);
+                });
+        });
     });
 </script>
 </body>

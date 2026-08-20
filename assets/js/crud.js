@@ -2333,7 +2333,8 @@
         payment_reference: ref ? ref.value.trim() : "",
         provider_name: provider ? provider.value.trim() : "",
         card_holder: cardHolder ? cardHolder.value.trim() : "",
-        notes: document.getElementById("officeNotes") ? document.getElementById("officeNotes").value : ""
+        notes: document.getElementById("officeNotes") ? document.getElementById("officeNotes").value : "",
+        use_or: document.getElementById("officeUseOr") && document.getElementById("officeUseOr").checked ? 1 : 0
       };
 
       $.ajax({
@@ -2610,7 +2611,8 @@
         payment_reference: ref ? ref.value.trim() : "",
         provider_name: provider ? provider.value.trim() : "",
         card_holder: cardHolder ? cardHolder.value.trim() : "",
-        notes: document.getElementById("prepaidNotes") ? document.getElementById("prepaidNotes").value : ""
+        notes: document.getElementById("prepaidNotes") ? document.getElementById("prepaidNotes").value : "",
+        use_or: document.getElementById("prepaidUseOr") && document.getElementById("prepaidUseOr").checked ? 1 : 0
       };
 
       $.ajax({

@@ -489,72 +489,72 @@ if (!function_exists('payment_send_email_receipt')) {
 
 if (!function_exists('technician_payment_list')) {
     /**
-     * Payments collected by a given field leader (collected_by user id),
+     * Payments collected by technicians (source='technician'),
      * optionally filtered to a date range (inclusive, YYYY-MM-DD).
+     * Uses the unified transactions table.
      */
     function technician_payment_list(int $userId, ?string $from = null, ?string $to = null): array
     {
-        $where = 't.deleted_at IS NULL AND t.collected_by = :uid';
-        $params = ['uid' => $userId];
+        $where = 't.deleted_at IS NULL AND t.source = "technician"';
+        $params = [];
+
+        if ($userId > 0) {
+            $where .= ' AND t.collector_id = :uid';
+            $params['uid'] = $userId;
+        }
 
         if ($from !== null && $from !== '') {
-            $where .= ' AND DATE(t.payment_date) >= :from';
+            $where .= ' AND DATE(t.date_time) >= :from';
             $params['from'] = $from;
         }
         if ($to !== null && $to !== '') {
-            $where .= ' AND DATE(t.payment_date) <= :to';
+            $where .= ' AND DATE(t.date_time) <= :to';
             $params['to'] = $to;
         }
 
         $rows = db_fetch_all(
-            'SELECT t.id, t.subscriber_id, t.plan_id, t.amount, t.payment_date,
-                    t.collected_by, t.branch_id, t.signature_data, t.notes,
-                    t.status, t.remitted_amount, t.remitted_by, t.remitted_at,
-                    t.remittance_ref, t.remittance_note,
-                    t.team_leader_id, t.team_member_ids,
+            'SELECT t.id, t.subscriber_id, t.plan_id, t.amount, t.date_time,
+                    t.signature_data, t.notes, t.is_remitted, t.created_by,
+                    t.payment_mode, t.period_from, t.period_to, t.source,
                     CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
                     p.name AS plan_name
-             FROM technician_payments t
+             FROM transactions t
              LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
              LEFT JOIN internet_plans p ON p.id = t.plan_id
              WHERE ' . $where . '
-             ORDER BY t.payment_date DESC, t.id DESC',
+             ORDER BY t.date_time DESC, t.id DESC',
             $params
         );
-
-        // Batch-resolve the tagged team members' names (single lookup).
-        $employeeIds = [];
-        foreach ($rows as $row) {
-            $leaderId = (int) ($row['team_leader_id'] ?? 0);
-            if ($leaderId > 0) {
-                $employeeIds[$leaderId] = true;
-            }
-            foreach ((array) json_decode((string) ($row['team_member_ids'] ?? '[]'), true) as $memberId) {
-                if ((int) $memberId > 0) {
-                    $employeeIds[(int) $memberId] = true;
-                }
-            }
-        }
-
-        $employeeNames = [];
-        if ($employeeIds !== []) {
-            $ids = implode(',', array_map('intval', array_keys($employeeIds)));
-            foreach (db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name FROM employees WHERE id IN (' . $ids . ') AND deleted_at IS NULL') as $e) {
-                $employeeNames[(int) $e['id']] = (string) $e['name'];
-            }
-        }
 
         foreach ($rows as $i => $row) {
             $rows[$i]['account_id'] = subscriber_account_id((int) $row['subscriber_id']);
             $rows[$i]['amount'] = (float) $row['amount'];
             $rows[$i]['has_signature'] = trim((string) ($row['signature_data'] ?? '')) !== '';
+            $rows[$i]['payment_date'] = $row['date_time'];
+            $rows[$i]['status'] = $row['is_remitted'] ? 'remitted' : 'collected';
 
-            $leaderId = (int) ($row['team_leader_id'] ?? 0);
-            $memberIds = array_values(array_filter(array_map('intval', (array) json_decode((string) ($row['team_member_ids'] ?? '[]'), true)), static fn (int $id): bool => $id > 0));
+            $teamComposition = json_decode((string) ($row['created_by'] ?? '[]'), true);
+            if (!is_array($teamComposition)) {
+                $teamComposition = [];
+            }
+
+            $leader = null;
+            $members = [];
+            foreach ($teamComposition as $member) {
+                $name = (string) ($member['name'] ?? $member ?? '—');
+                $position = (string) ($member['position'] ?? 'team_member');
+                $entry = ['name' => $name, 'position' => $position];
+                if ($position === 'team_leader') {
+                    $leader = $entry;
+                } else {
+                    $members[] = $entry;
+                }
+            }
+
             $rows[$i]['team'] = [
-                'leader_id' => $leaderId > 0 ? $leaderId : null,
-                'leader_name' => $leaderId > 0 ? ($employeeNames[$leaderId] ?? null) : null,
-                'members' => array_map(static fn (int $id): array => ['id' => $id, 'name' => $employeeNames[$id] ?? '—'], $memberIds),
+                'leader_name' => $leader !== null ? $leader['name'] : null,
+                'members' => $members,
+                'composition' => $teamComposition,
             ];
         }
 
@@ -564,29 +564,34 @@ if (!function_exists('technician_payment_list')) {
 
 if (!function_exists('technician_payment_summary')) {
     /**
-     * Totals for a field leader: collected (not yet remitted), remitted and
-     * the overall total, plus counts, for an optional date range.
+     * Totals for technician transactions: collected (not yet remitted),
+     * remitted and the overall total, plus counts, for an optional date range.
      */
     function technician_payment_summary(int $userId, ?string $from = null, ?string $to = null): array
     {
-        $where = 't.deleted_at IS NULL AND t.collected_by = :uid';
-        $params = ['uid' => $userId];
+        $where = 't.deleted_at IS NULL AND t.source = "technician"';
+        $params = [];
+
+        if ($userId > 0) {
+            $where .= ' AND t.collector_id = :uid';
+            $params['uid'] = $userId;
+        }
 
         if ($from !== null && $from !== '') {
-            $where .= ' AND DATE(t.payment_date) >= :from';
+            $where .= ' AND DATE(t.date_time) >= :from';
             $params['from'] = $from;
         }
         if ($to !== null && $to !== '') {
-            $where .= ' AND DATE(t.payment_date) <= :to';
+            $where .= ' AND DATE(t.date_time) <= :to';
             $params['to'] = $to;
         }
 
         $row = db_fetch_one(
             'SELECT COUNT(*) AS payment_count,
                     SUM(t.amount) AS total,
-                    SUM(CASE WHEN t.status = "collected" THEN t.amount ELSE 0 END) AS collected,
-                    SUM(CASE WHEN t.status = "remitted" THEN t.amount ELSE 0 END) AS remitted
-             FROM technician_payments t
+                    SUM(CASE WHEN t.is_remitted = 0 THEN t.amount ELSE 0 END) AS collected,
+                    SUM(CASE WHEN t.is_remitted = 1 THEN t.amount ELSE 0 END) AS remitted
+             FROM transactions t
              WHERE ' . $where,
             $params
         );
@@ -602,54 +607,61 @@ if (!function_exists('technician_payment_summary')) {
 
 if (!function_exists('finance_pending_technicians')) {
     /**
-     * Technicians with payments still pending collection ("to be received"),
+     * Technicians with payments still pending remittance (is_remitted=0),
      * with the pending count, total, and the first/last collection dates.
+     * Grouped by collector_id (the user who collected the payments).
      */
     function finance_pending_technicians(): array
     {
         return db_fetch_all(
-            'SELECT t.collected_by AS id,
+            'SELECT t.collector_id AS id,
+                    t.collector_id,
                     u.username, u.full_name,
                     CONCAT(e.first_name, " ", e.last_name) AS employee_name,
                     COUNT(t.id) AS pending_count,
                     SUM(t.amount) AS pending_total,
-                    MIN(DATE(t.payment_date)) AS first_date,
-                    MAX(DATE(t.payment_date)) AS last_date
-             FROM technician_payments t
-             INNER JOIN users u ON u.id = t.collected_by AND u.deleted_at IS NULL
-             LEFT JOIN employees e ON e.user_id = t.collected_by AND e.deleted_at IS NULL
-             WHERE t.deleted_at IS NULL AND t.status = "collected"
-             GROUP BY t.collected_by, u.username, u.full_name, e.first_name, e.last_name
-             ORDER BY employee_name, u.full_name, u.username'
+                    MIN(DATE(t.date_time)) AS first_date,
+                    MAX(DATE(t.date_time)) AS last_date
+             FROM transactions t
+             INNER JOIN users u ON u.id = t.collector_id AND u.deleted_at IS NULL
+             LEFT JOIN employees e ON e.user_id = t.collector_id AND e.deleted_at IS NULL
+             WHERE t.deleted_at IS NULL
+               AND t.source = "technician"
+               AND t.is_remitted = 0
+             GROUP BY t.collector_id, u.username, u.full_name, e.first_name, e.last_name
+             ORDER BY e.first_name, e.last_name'
         );
     }
 }
 
 if (!function_exists('finance_payment_proofs_list')) {
     /**
-     * All non-deleted payments across technicians, with subscriber and
+     * All non-deleted payments with proofs, with subscriber and
      * collector names, for the finance proof viewer page.
      */
     function finance_payment_proofs_list(): array
     {
         $rows = db_fetch_all(
-            'SELECT t.id, t.subscriber_id, t.amount, t.payment_date, t.status,
-                    t.signature_data,
+            'SELECT t.id, t.subscriber_id, t.amount, t.date_time, t.status,
+                    t.signature_data, t.source, t.collector_id,
                     CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
                     CONCAT(e.first_name, " ", e.last_name) AS collector_name,
                     u.full_name AS collector_user_name
-             FROM technician_payments t
+             FROM transactions t
              LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
-             LEFT JOIN users u ON u.id = t.collected_by AND u.deleted_at IS NULL
-             LEFT JOIN employees e ON e.user_id = t.collected_by AND e.deleted_at IS NULL
+             LEFT JOIN users u ON u.id = t.collector_id AND u.deleted_at IS NULL
+             LEFT JOIN employees e ON e.user_id = t.collector_id AND e.deleted_at IS NULL
              WHERE t.deleted_at IS NULL
-             ORDER BY t.payment_date DESC, t.id DESC'
+               AND (t.signature_data IS NOT NULL AND t.signature_data != "")
+             ORDER BY t.date_time DESC, t.id DESC'
         );
 
         foreach ($rows as $i => $row) {
             $rows[$i]['account_id'] = subscriber_account_id((int) $row['subscriber_id']);
             $rows[$i]['amount'] = (float) $row['amount'];
             $rows[$i]['has_signature'] = trim((string) ($row['signature_data'] ?? '')) !== '';
+            $rows[$i]['payment_date'] = $row['date_time'];
+            $rows[$i]['status'] = $row['is_remitted'] ?? 0 ? 'remitted' : 'collected';
         }
 
         return $rows;
@@ -662,43 +674,44 @@ if (!function_exists('office_payment_list')) {
      * and plan names, for the Finance dashboard. Each row is tagged with
      * source 'office' and status 'confirmed' (received at the counter).
      * Optionally filtered to a date range (inclusive, YYYY-MM-DD) and/or the
-     * handling account (received_by).
+     * handling account (collector_id).
      */
     function office_payment_list(?string $from = null, ?string $to = null, ?int $accountId = null): array
     {
-        $where = 'o.deleted_at IS NULL';
+        $where = 't.deleted_at IS NULL AND t.source = "office"';
         $params = [];
 
         if ($from !== null && $from !== '') {
-            $where .= ' AND DATE(o.payment_date) >= :from';
+            $where .= ' AND DATE(t.date_time) >= :from';
             $params['from'] = $from;
         }
         if ($to !== null && $to !== '') {
-            $where .= ' AND DATE(o.payment_date) <= :to';
+            $where .= ' AND DATE(t.date_time) <= :to';
             $params['to'] = $to;
         }
         if ($accountId !== null && $accountId > 0) {
-            $where .= ' AND o.received_by = :acc';
+            $where .= ' AND t.collector_id = :acc';
             $params['acc'] = $accountId;
         }
 
         $rows = db_fetch_all(
-            'SELECT o.id, o.subscriber_id, o.plan_id, o.amount, o.payment_date,
-                    o.payment_mode, o.payment_reference, o.provider_name,
-                    o.card_holder, o.notes, o.received_by, o.created_by, o.status,
+            'SELECT t.id, t.subscriber_id, t.plan_id, t.amount, t.date_time,
+                    t.payment_mode, t.notes, t.collector_id, t.status,
                     CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
                     s.expiration_date AS subscriber_expiration,
                     p.name AS plan_name,
                     p.category AS plan_category,
                     p.duration_days AS plan_duration_days,
                     ru.full_name AS received_by_name,
-                    ru.username AS received_by_username
-             FROM office_payments o
-             LEFT JOIN subscribers s ON s.id = o.subscriber_id AND s.deleted_at IS NULL
-             LEFT JOIN internet_plans p ON p.id = o.plan_id
-             LEFT JOIN users ru ON ru.id = o.received_by AND ru.deleted_at IS NULL
+                    ru.username AS received_by_username,
+                    tmi.payment_reference, tmi.provider, tmi.cardholder_name
+             FROM transactions t
+             LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
+             LEFT JOIN internet_plans p ON p.id = t.plan_id
+             LEFT JOIN users ru ON ru.id = t.collector_id AND ru.deleted_at IS NULL
+             LEFT JOIN transaction_mode_information tmi ON tmi.transaction_id = t.id
              WHERE ' . $where . '
-             ORDER BY o.payment_date DESC, o.id DESC',
+             ORDER BY t.date_time DESC, t.id DESC',
             $params
         );
 
@@ -713,18 +726,18 @@ if (!function_exists('office_payment_list')) {
                 'subscriber_name' => (string) ($row['subscriber_name'] ?? '—'),
                 'account_id' => subscriber_account_id((int) $row['subscriber_id']),
                 'amount' => round((float) $row['amount'], 2),
-                'payment_date' => (string) $row['payment_date'],
+                'payment_date' => (string) $row['date_time'],
                 'payment_mode' => (string) ($row['payment_mode'] ?? 'cash'),
                 'payment_reference' => (string) ($row['payment_reference'] ?? ''),
-                'provider_name' => (string) ($row['provider_name'] ?? ''),
-                'card_holder' => (string) ($row['card_holder'] ?? ''),
+                'provider_name' => (string) ($row['provider'] ?? ''),
+                'card_holder' => (string) ($row['cardholder_name'] ?? ''),
                 'notes' => (string) ($row['notes'] ?? ''),
                 'source' => 'office',
                 'source_label' => 'In Office',
                 'status' => 'confirmed',
-                'received_by' => (int) ($row['received_by'] ?? 0),
+                'received_by' => (int) ($row['collector_id'] ?? 0),
                 'received_by_name' => $receiverName !== '' ? $receiverName : '—',
-                'created_by' => (int) ($row['created_by'] ?? 0),
+                'created_by' => (int) ($row['collector_id'] ?? 0),
                 'subscriber_expiration' => (string) ($row['subscriber_expiration'] ?? ''),
                 'plan_category' => (string) ($row['plan_category'] ?? ''),
                 'plan_duration_days' => (int) ($row['plan_duration_days'] ?? 0),
@@ -752,95 +765,84 @@ if (!function_exists('finance_paid_customers_list')) {
         $params = [];
 
         if ($from !== null && $from !== '') {
-            $where .= ' AND DATE(t.payment_date) >= :from';
+            $where .= ' AND DATE(t.date_time) >= :from';
             $params['from'] = $from;
         }
         if ($to !== null && $to !== '') {
-            $where .= ' AND DATE(t.payment_date) <= :to';
+            $where .= ' AND DATE(t.date_time) <= :to';
             $params['to'] = $to;
         }
         if ($accountId !== null && $accountId > 0) {
-            $where .= ' AND t.collected_by = :acc';
+            $where .= ' AND t.collector_id = :acc';
             $params['acc'] = $accountId;
         }
 
         $rows = db_fetch_all(
-            'SELECT t.id, t.subscriber_id, t.amount, t.payment_date, t.status,
-                    t.collected_by, t.team_leader_id, t.team_member_ids,
-                    t.remitted_by,
+            'SELECT t.id, t.subscriber_id, t.amount, t.date_time, t.status,
+                    t.source, t.collector_id, t.is_remitted, t.created_by, t.or_number,
                     CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
                     s.expiration_date AS subscriber_expiration,
                     p.category AS plan_category,
                     p.duration_days AS plan_duration_days,
                     CONCAT(e.first_name, " ", e.last_name) AS collector_name,
                     u.full_name AS collector_user_name,
-                    u.username AS collector_username,
-                    rb.full_name AS remitted_by_name,
-                    rb.username AS remitted_by_username
-             FROM technician_payments t
+                    u.username AS collector_username
+             FROM transactions t
              LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
-             LEFT JOIN internet_plans p ON p.id = s.plan_id AND p.deleted_at IS NULL
-             LEFT JOIN users u ON u.id = t.collected_by AND u.deleted_at IS NULL
-             LEFT JOIN employees e ON e.user_id = t.collected_by AND e.deleted_at IS NULL
-             LEFT JOIN users rb ON rb.id = t.remitted_by AND rb.deleted_at IS NULL
+             LEFT JOIN internet_plans p ON p.id = t.plan_id AND p.deleted_at IS NULL
+             LEFT JOIN users u ON u.id = t.collector_id AND u.deleted_at IS NULL
+             LEFT JOIN employees e ON e.user_id = t.collector_id AND e.deleted_at IS NULL
              WHERE ' . $where . '
-             ORDER BY t.payment_date DESC, t.id DESC',
+             ORDER BY t.date_time DESC, t.id DESC',
             $params
         );
 
-        // Batch-resolve the tagged team members' names (single lookup).
-        $employeeIds = [];
-        foreach ($rows as $row) {
-            $leaderId = (int) ($row['team_leader_id'] ?? 0);
-            if ($leaderId > 0) {
-                $employeeIds[$leaderId] = true;
-            }
-            foreach ((array) json_decode((string) ($row['team_member_ids'] ?? '[]'), true) as $memberId) {
-                if ((int) $memberId > 0) {
-                    $employeeIds[(int) $memberId] = true;
-                }
-            }
-        }
-
-        $employeeNames = [];
-        if ($employeeIds !== []) {
-            $ids = implode(',', array_map('intval', array_keys($employeeIds)));
-            foreach (db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS name FROM employees WHERE id IN (' . $ids . ') AND deleted_at IS NULL') as $e) {
-                $employeeNames[(int) $e['id']] = (string) $e['name'];
-            }
-        }
-
         $list = [];
         foreach ($rows as $row) {
-            $collectorId = (int) ($row['collected_by'] ?? 0);
+            $collectorId = (int) ($row['collector_id'] ?? 0);
             $collectorName = trim((string) ($row['collector_name'] ?? '')) !== ''
                 ? $row['collector_name']
                 : (trim((string) ($row['collector_user_name'] ?? '')) !== ''
                     ? $row['collector_user_name']
                     : (string) ($row['collector_username'] ?? '—'));
 
-            $leaderId = (int) ($row['team_leader_id'] ?? 0);
-            $memberIds = array_values(array_filter(array_map('intval', (array) json_decode((string) ($row['team_member_ids'] ?? '[]'), true)), static fn (int $id): bool => $id > 0));
+            $teamComposition = json_decode((string) ($row['created_by'] ?? '[]'), true);
+            if (!is_array($teamComposition)) {
+                $teamComposition = [];
+            }
+            $leader = null;
+            $members = [];
+            foreach ($teamComposition as $member) {
+                $name = (string) ($member['name'] ?? $member ?? '—');
+                $position = (string) ($member['position'] ?? 'team_member');
+                $entry = ['name' => $name, 'position' => $position];
+                if ($position === 'team_leader') {
+                    $leader = $entry;
+                } else {
+                    $members[] = $entry;
+                }
+            }
 
+            $isOffice = $row['source'] === 'office';
             $list[] = [
+                'id' => (int) $row['id'],
                 'subscriber_id' => (int) $row['subscriber_id'],
                 'subscriber_name' => (string) ($row['subscriber_name'] ?? '—'),
                 'account_id' => subscriber_account_id((int) $row['subscriber_id']),
                 'amount' => round((float) $row['amount'], 2),
-                'payment_date' => (string) $row['payment_date'],
-                'source' => 'technician',
-                'source_label' => 'By Technician',
-                'status' => ($row['status'] ?? '') === 'remitted' ? 'remitted' : 'pending',
+                'payment_date' => (string) $row['date_time'],
+                'source' => $row['source'],
+                'source_label' => $isOffice ? 'In Office' : 'By Technician',
+                'status' => $isOffice ? 'confirmed' : ($row['is_remitted'] ? 'remitted' : 'pending'),
                 'collector_id' => $collectorId,
                 'collector_name' => $collectorName,
-                'remitted_by' => (int) ($row['remitted_by'] ?? 0),
-                'remitted_by_name' => trim((string) ($row['remitted_by_name'] ?? '')) !== ''
-                    ? (string) $row['remitted_by_name']
-                    : (string) ($row['remitted_by_username'] ?? ''),
+                'remitted_by' => 0,
+                'remitted_by_name' => '',
+                'or_number' => (string) ($row['or_number'] ?? ''),
                 'team' => [
-                    'leader_id' => $leaderId > 0 ? $leaderId : null,
-                    'leader_name' => $leaderId > 0 ? ($employeeNames[$leaderId] ?? null) : null,
-                    'members' => array_map(static fn (int $id): array => ['id' => $id, 'name' => $employeeNames[$id] ?? '—'], $memberIds),
+                    'leader_name' => $leader !== null ? $leader['name'] : null,
+                    'members' => $members,
+                    'composition' => $teamComposition,
                 ],
                 'subscriber_expiration' => (string) ($row['subscriber_expiration'] ?? ''),
                 'plan_category' => (string) ($row['plan_category'] ?? ''),
@@ -848,26 +850,21 @@ if (!function_exists('finance_paid_customers_list')) {
             ];
         }
 
-        // Merge in the office counter payments.
-        return array_merge($list, office_payment_list($from, $to, $accountId));
+        return $list;
     }
 }
 
 if (!function_exists('finance_handling_accounts')) {
     /**
      * Distinct user accounts that handle customer payments: office receivers
-     * (received_by) plus field collectors (collected_by), for the Finance
+     * (collector_id where source=office) plus field collectors
+     * (collector_id where source=technician), for the Finance
      * dashboard's account filter.
      */
     function finance_handling_accounts(): array
     {
         $ids = [];
-        foreach (db_fetch_all('SELECT DISTINCT received_by AS id FROM office_payments WHERE deleted_at IS NULL AND received_by IS NOT NULL') as $r) {
-            if ((int) $r['id'] > 0) {
-                $ids[(int) $r['id']] = true;
-            }
-        }
-        foreach (db_fetch_all('SELECT DISTINCT collected_by AS id FROM technician_payments WHERE deleted_at IS NULL AND collected_by IS NOT NULL') as $r) {
+        foreach (db_fetch_all('SELECT DISTINCT collector_id AS id FROM transactions WHERE deleted_at IS NULL AND collector_id IS NOT NULL') as $r) {
             if ((int) $r['id'] > 0) {
                 $ids[(int) $r['id']] = true;
             }
@@ -900,16 +897,18 @@ if (!function_exists('finance_daily_summary')) {
 
         $tech = db_fetch_one(
             'SELECT COALESCE(SUM(t.amount), 0) AS total, COUNT(t.id) AS cnt
-             FROM technician_payments t
-             WHERE t.deleted_at IS NULL AND DATE(t.payment_date) = :d',
+             FROM transactions t
+             WHERE t.deleted_at IS NULL AND t.source = "technician"
+               AND DATE(t.date_time) = :d',
             ['d' => $date]
         );
 
         $modes = db_fetch_all(
-            'SELECT o.payment_mode AS mode, COALESCE(SUM(o.amount), 0) AS total, COUNT(o.id) AS cnt
-             FROM office_payments o
-             WHERE o.deleted_at IS NULL AND DATE(o.payment_date) = :d
-             GROUP BY o.payment_mode',
+            'SELECT t.payment_mode AS mode, COALESCE(SUM(t.amount), 0) AS total, COUNT(t.id) AS cnt
+             FROM transactions t
+             WHERE t.deleted_at IS NULL AND t.source = "office"
+               AND DATE(t.date_time) = :d
+             GROUP BY t.payment_mode',
             ['d' => $date]
         );
 
@@ -949,28 +948,29 @@ if (!function_exists('payment_collectors')) {
     function payment_collectors(): array
     {
         return db_fetch_all(
-            'SELECT DISTINCT t.collected_by AS id,
+            'SELECT DISTINCT t.collector_id AS id,
                     u.username, u.full_name,
                     CONCAT(e.first_name, " ", e.last_name) AS employee_name
-             FROM technician_payments t
-             INNER JOIN users u ON u.id = t.collected_by AND u.deleted_at IS NULL
+             FROM transactions t
+             INNER JOIN users u ON u.id = t.collector_id AND u.deleted_at IS NULL
              LEFT JOIN employees e ON e.user_id = u.id AND e.deleted_at IS NULL
-             WHERE t.deleted_at IS NULL AND t.collected_by IS NOT NULL
+             WHERE t.deleted_at IS NULL AND t.collector_id IS NOT NULL
+               AND t.source = "technician"
              ORDER BY employee_name, u.full_name, u.username'
         );
     }
 }
 
 if (!function_exists('payment_proofs_for')) {
-    /** Proof images attached to a payment (base64 data URIs). */
-    function payment_proofs_for(int $paymentId): array
+    /** Proof images attached to a transaction (base64 data URIs). */
+    function payment_proofs_for(int $transactionId): array
     {
         return db_fetch_all(
-            'SELECT id, image_data, file_name, mime_type
-             FROM technician_payment_proofs
-             WHERE payment_id = :pid
+            'SELECT id, image AS image_data
+             FROM transaction_proof
+             WHERE transaction_id = :tid
              ORDER BY id ASC',
-            ['pid' => $paymentId]
+            ['tid' => $transactionId]
         );
     }
 }
@@ -978,15 +978,15 @@ if (!function_exists('payment_proofs_for')) {
 if (!function_exists('payment_remit')) {
     /**
      * Acknowledge the cash hand-over ("Payment Received") for all pending
-     * 'collected' payments of a field leader within a date range. The
+     * unremitted payments of a collector within a date range. The
      * actually turned-over amount is stored on remitted_amount even when it
      * differs from the computed total (the office is warned, not blocked).
      *
      * @return array{count: int, total: float, handed_over: float, matched: bool}
      */
-    function payment_remit(int $techUserId, string $from, string $to, float $handedOver, int $remittedBy, ?string $note = null, ?string $ref = null): array
+    function payment_remit(int $collectorUserId, string $from, string $to, float $handedOver, int $remittedBy, ?string $note = null, ?string $ref = null): array
     {
-        $rows = technician_payment_list($techUserId, $from, $to);
+        $rows = technician_payment_list($collectorUserId, $from, $to);
 
         $pending = array_values(array_filter(
             $rows,
@@ -1001,17 +1001,12 @@ if (!function_exists('payment_remit')) {
 
         foreach ($pending as $row) {
             db_update(
-                'technician_payments',
+                'transactions',
                 [
-                    'status' => 'remitted',
-                    'remitted_amount' => $handedOver,
-                    'remitted_by' => $remittedBy,
-                    'remitted_at' => $now,
-                    'remittance_ref' => $ref !== null && $ref !== '' ? $ref : null,
-                    'remittance_note' => $note !== null && $note !== '' ? $note : null,
+                    'is_remitted' => 1,
                     'updated_by' => $remittedBy,
                 ],
-                'id = :id AND status = "collected"',
+                'id = :id AND is_remitted = 0',
                 ['id' => (int) $row['id']]
             );
         }
@@ -1208,43 +1203,33 @@ if (!function_exists('soa_data')) {
 
         if ($isSinglePayment) {
             // Single-payment SOA: scope to the specific payment only
-            if ($paymentSource === 'office') {
-                $singlePayment = db_fetch_one(
-                    'SELECT o.id, o.amount, o.payment_date, o.payment_mode,
-                            o.payment_reference, o.provider_name, o.notes, o.status,
-                            "office" AS source
-                     FROM office_payments o
-                     WHERE o.id = :pid AND o.subscriber_id = :sid AND o.deleted_at IS NULL',
-                    ['pid' => $paymentId, 'sid' => $subscriberId]
-                );
-            } else {
-                $singlePayment = db_fetch_one(
-                    'SELECT t.id, t.amount, t.payment_date, "cash" AS payment_mode,
-                            t.remittance_ref AS payment_reference, "" AS provider_name,
-                            t.notes, t.status,
-                            "technician" AS source
-                     FROM technician_payments t
-                     WHERE t.id = :pid AND t.subscriber_id = :sid AND t.deleted_at IS NULL',
-                    ['pid' => $paymentId, 'sid' => $subscriberId]
-                );
-            }
+            $singlePayment = db_fetch_one(
+                'SELECT t.id, t.amount, t.date_time, t.payment_mode,
+                        t.notes, t.status, t.source, t.is_remitted, t.or_number,
+                        tmi.payment_reference, tmi.provider
+                 FROM transactions t
+                 LEFT JOIN transaction_mode_information tmi ON tmi.transaction_id = t.id
+                 WHERE t.id = :pid AND t.subscriber_id = :sid AND t.deleted_at IS NULL',
+                ['pid' => $paymentId, 'sid' => $subscriberId]
+            );
 
             if ($singlePayment === null) {
                 return null;
             }
 
-            $paymentDate = (string) $singlePayment['payment_date'];
+            $paymentDate = (string) $singlePayment['date_time'];
             $payments = [[
                 'id' => (int) $singlePayment['id'],
                 'amount' => round((float) $singlePayment['amount'], 2),
                 'payment_date' => $paymentDate,
                 'payment_mode' => (string) ($singlePayment['payment_mode'] ?? 'cash'),
                 'payment_reference' => (string) ($singlePayment['payment_reference'] ?? ''),
-                'provider_name' => (string) ($singlePayment['provider_name'] ?? ''),
+                'provider_name' => (string) ($singlePayment['provider'] ?? ''),
                 'notes' => (string) ($singlePayment['notes'] ?? ''),
                 'status' => (string) $singlePayment['status'],
                 'source' => $paymentSource,
                 'source_label' => $paymentSource === 'office' ? 'In Office' : 'By Technician',
+                'or_number' => (string) ($singlePayment['or_number'] ?? ''),
             ]];
 
             $totalPaid = $payments[0]['amount'];
@@ -1269,15 +1254,10 @@ if (!function_exists('soa_data')) {
 
         // Full billing-period SOA (original logic)
         $lastPayment = db_fetch_one(
-            'SELECT MIN(payment_date) AS period_start
-             FROM (
-                 SELECT payment_date FROM office_payments
-                 WHERE subscriber_id = :id AND deleted_at IS NULL
-                 UNION ALL
-                 SELECT payment_date FROM technician_payments
-                 WHERE subscriber_id = :id AND deleted_at IS NULL
-             ) combined
-             WHERE DATE(payment_date) >= DATE_SUB(:exp, INTERVAL 1 MONTH)',
+            'SELECT MIN(date_time) AS period_start
+             FROM transactions
+             WHERE subscriber_id = :id AND deleted_at IS NULL
+               AND DATE(date_time) >= DATE_SUB(:exp, INTERVAL 1 MONTH)',
             ['id' => $subscriberId, 'exp' => $expirationDate !== '' ? $expirationDate : date('Y-m-d H:i:s')]
         );
 
@@ -1292,55 +1272,33 @@ if (!function_exists('soa_data')) {
             'due_date' => $periodEnd,
         ];
 
-        $officePayments = db_fetch_all(
-            'SELECT o.id, o.amount, o.payment_date, o.payment_mode,
-                    o.payment_reference, o.provider_name, o.notes, o.status,
-                    "office" AS source
-             FROM office_payments o
-             WHERE o.subscriber_id = :id AND o.deleted_at IS NULL
-               AND o.payment_date >= :period_start
-             ORDER BY o.payment_date DESC',
-            ['id' => $subscriberId, 'period_start' => $periodStart]
-        );
-
-        $techPayments = db_fetch_all(
-            'SELECT t.id, t.amount, t.payment_date, t.status,
-                    t.notes, t.remittance_ref,
-                    "technician" AS source
-             FROM technician_payments t
+        $allPayments = db_fetch_all(
+            'SELECT t.id, t.amount, t.date_time, t.payment_mode,
+                    t.notes, t.status, t.source, t.is_remitted, t.or_number,
+                    tmi.payment_reference, tmi.provider
+             FROM transactions t
+             LEFT JOIN transaction_mode_information tmi ON tmi.transaction_id = t.id
              WHERE t.subscriber_id = :id AND t.deleted_at IS NULL
-               AND t.payment_date >= :period_start
-             ORDER BY t.payment_date DESC',
+               AND t.date_time >= :period_start
+             ORDER BY t.date_time DESC',
             ['id' => $subscriberId, 'period_start' => $periodStart]
         );
 
         $payments = [];
-        foreach ($officePayments as $p) {
+        foreach ($allPayments as $p) {
+            $src = $p['source'] ?? 'office';
             $payments[] = [
                 'id' => (int) $p['id'],
                 'amount' => round((float) $p['amount'], 2),
-                'payment_date' => (string) $p['payment_date'],
+                'payment_date' => (string) $p['date_time'],
                 'payment_mode' => (string) ($p['payment_mode'] ?? 'cash'),
                 'payment_reference' => (string) ($p['payment_reference'] ?? ''),
-                'provider_name' => (string) ($p['provider_name'] ?? ''),
+                'provider_name' => (string) ($p['provider'] ?? ''),
                 'notes' => (string) ($p['notes'] ?? ''),
                 'status' => (string) $p['status'],
-                'source' => 'office',
-                'source_label' => 'In Office',
-            ];
-        }
-        foreach ($techPayments as $p) {
-            $payments[] = [
-                'id' => (int) $p['id'],
-                'amount' => round((float) $p['amount'], 2),
-                'payment_date' => (string) $p['payment_date'],
-                'payment_mode' => 'cash',
-                'payment_reference' => (string) ($p['remittance_ref'] ?? ''),
-                'provider_name' => '',
-                'notes' => (string) ($p['notes'] ?? ''),
-                'status' => (string) $p['status'],
-                'source' => 'technician',
-                'source_label' => 'By Technician',
+                'source' => $src,
+                'source_label' => $src === 'office' ? 'In Office' : 'By Technician',
+                'or_number' => (string) ($p['or_number'] ?? ''),
             ];
         }
 
@@ -1360,5 +1318,78 @@ if (!function_exists('soa_data')) {
                 'balance' => round($monthlyFee - $totalPaid, 2),
             ],
         ];
+    }
+}
+
+if (!function_exists('or_next_number')) {
+    /**
+     * Generate the next OR number when OR generation is enabled.
+     *
+     * Reads the OR config from company_info, increments or_current,
+     * and returns the formatted OR string (e.g. "OR-1001").
+     * Returns null when OR is disabled or the range is exhausted.
+     */
+    function or_next_number(bool $force = false): ?string
+    {
+        $config = company_config();
+        if ($config === null) {
+            return null;
+        }
+
+        if (!$force && !(int) ($config['or_enabled'] ?? 0)) {
+            return null;
+        }
+
+        $prefix = trim((string) ($config['or_prefix'] ?? 'OR'));
+        $from   = (int) ($config['or_from'] ?? 1);
+        $to     = (int) ($config['or_to'] ?? 9999);
+        $current = (int) ($config['or_current'] ?? $from);
+
+        if ($current > $to) {
+            return null;
+        }
+
+        $orNumber = $prefix . '-' . $current;
+
+        db_update(
+            'company_info',
+            ['or_current' => $current + 1],
+            'id = :id',
+            ['id' => (int) $config['id']]
+        );
+
+        return $orNumber;
+    }
+
+    /**
+     * Generate an OR number using explicit settings (bypasses company_info).
+     * Used when a per-transaction toggle requests OR generation.
+     */
+    function or_generate(string $prefix, int $from, int $to): ?string
+    {
+        $rows = db_fetch_all(
+            'SELECT id, or_current FROM company_info WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 1'
+        );
+        $current = $from;
+        if (!empty($rows)) {
+            $current = max((int) ($rows[0]['or_current'] ?? $from), $from);
+        }
+
+        if ($current > $to) {
+            return null;
+        }
+
+        $orNumber = $prefix . '-' . $current;
+
+        if (!empty($rows)) {
+            db_update(
+                'company_info',
+                ['or_current' => $current + 1],
+                'id = :id',
+                ['id' => (int) $rows[0]['id']]
+            );
+        }
+
+        return $orNumber;
     }
 }

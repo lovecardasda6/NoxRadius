@@ -30,6 +30,7 @@ $reference = mb_substr(trim((string) ($input['payment_reference'] ?? '')), 0, 10
 $provider = mb_substr(trim((string) ($input['provider_name'] ?? '')), 0, 100);
 $cardHolder = mb_substr(trim((string) ($input['card_holder'] ?? '')), 0, 100);
 $note = mb_substr(trim((string) ($input['notes'] ?? '')), 0, 255);
+$useOr = (int) ($input['use_or'] ?? 0) === 1;
 
 if ($subscriberId <= 0) {
     json_response(false, 'Please search and select a subscriber.');
@@ -80,20 +81,36 @@ if ($mode === 'card' && $cardHolder === '') {
 $receivedBy = (int) auth_user_id();
 
 try {
-    $paymentId = db_insert('office_payments', [
+    $orNumber = null;
+    if ($useOr) {
+        $orCfg = company_config();
+        $orPrefix = trim((string) ($orCfg['or_prefix'] ?? 'OR'));
+        $orFrom   = (int) ($orCfg['or_from'] ?? 1);
+        $orTo     = (int) ($orCfg['or_to'] ?? 9999);
+        $orNumber = or_generate($orPrefix, $orFrom, $orTo);
+    }
+
+    $paymentId = db_insert('transactions', [
         'subscriber_id' => $subscriberId,
         'plan_id' => $subscriber['plan_id'] !== null ? (int) $subscriber['plan_id'] : null,
         'amount' => $amount,
         'payment_mode' => $mode,
-        'payment_reference' => $reference !== '' ? $reference : null,
-        'provider_name' => $provider !== '' ? $provider : null,
-        'card_holder' => $cardHolder !== '' ? $cardHolder : null,
         'notes' => $note !== '' ? $note : null,
-        'received_by' => $receivedBy,
-        'branch_id' => $subscriber['branch_id'] !== null ? (int) $subscriber['branch_id'] : null,
-        'status' => 'confirmed',
-        'created_by' => $receivedBy,
+        'collector_id' => $receivedBy,
+        'status' => 'paid',
+        'source' => 'office',
+        'is_remitted' => 0,
+        'or_number' => $orNumber,
     ]);
+
+    if ($mode !== 'cash') {
+        db_insert('transaction_mode_information', [
+            'transaction_id' => $paymentId,
+            'payment_reference' => $reference !== '' ? $reference : null,
+            'provider' => $provider !== '' ? $provider : null,
+            'cardholder_name' => $cardHolder !== '' ? $cardHolder : null,
+        ]);
+    }
 
     // Prepaid plans: this payment buys a fixed number of service days, so
     // move the subscriber's expiration forward (and reactivate if expired).

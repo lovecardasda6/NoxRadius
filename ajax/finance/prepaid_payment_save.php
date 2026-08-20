@@ -32,6 +32,7 @@ $reference = mb_substr(trim((string) ($input['payment_reference'] ?? '')), 0, 10
 $provider = mb_substr(trim((string) ($input['provider_name'] ?? '')), 0, 100);
 $cardHolder = mb_substr(trim((string) ($input['card_holder'] ?? '')), 0, 100);
 $note = mb_substr(trim((string) ($input['notes'] ?? '')), 0, 255);
+$useOr = (int) ($input['use_or'] ?? 0) === 1;
 
 if ($subscriberId <= 0) {
     json_response(false, 'Please search and select a subscriber.');
@@ -109,20 +110,35 @@ $receivedBy = (int) auth_user_id();
 
 try {
     $days = max(1, (int) $plan['duration_days']);
-    $paymentId = db_insert('office_payments', [
+    $orNumber = null;
+    if ($useOr) {
+        $orCfg = company_config();
+        $orPrefix = trim((string) ($orCfg['or_prefix'] ?? 'OR'));
+        $orFrom   = (int) ($orCfg['or_from'] ?? 1);
+        $orTo     = (int) ($orCfg['or_to'] ?? 9999);
+        $orNumber = or_generate($orPrefix, $orFrom, $orTo);
+    }
+    $paymentId = db_insert('transactions', [
         'subscriber_id' => $subscriberId,
         'plan_id' => $planId,
         'amount' => $amount,
         'payment_mode' => $mode,
-        'payment_reference' => $reference !== '' ? $reference : null,
-        'provider_name' => $provider !== '' ? $provider : null,
-        'card_holder' => $cardHolder !== '' ? $cardHolder : null,
         'notes' => $note !== '' ? $note : ('Prepaid ' . $plan['name'] . ' (+' . $days . ' day(s)), expires ' . $expiration),
-        'received_by' => $receivedBy,
-        'branch_id' => $subscriber['branch_id'] !== null ? (int) $subscriber['branch_id'] : null,
-        'status' => 'confirmed',
-        'created_by' => $receivedBy,
+        'collector_id' => $receivedBy,
+        'status' => 'paid',
+        'source' => 'office',
+        'is_remitted' => 0,
+        'or_number' => $orNumber,
     ]);
+
+    if ($mode !== 'cash') {
+        db_insert('transaction_mode_information', [
+            'transaction_id' => $paymentId,
+            'payment_reference' => $reference !== '' ? $reference : null,
+            'provider' => $provider !== '' ? $provider : null,
+            'cardholder_name' => $cardHolder !== '' ? $cardHolder : null,
+        ]);
+    }
 
     // Switch the subscriber to the selected prepaid plan, move the expiration
     // forward, reactivate, and re-sync FreeRADIUS so the plan's radcheck /

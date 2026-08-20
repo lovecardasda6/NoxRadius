@@ -22,13 +22,13 @@ if ($paymentId <= 0) {
 }
 
 $payment = db_fetch_one(
-    'SELECT id, subscriber_id, collected_by, signature_data
-     FROM technician_payments
+    'SELECT id, subscriber_id, collector_id, signature_data
+     FROM transactions
      WHERE id = :id AND deleted_at IS NULL',
     ['id' => $paymentId]
 );
 
-if ($payment === null || (int) $payment['collected_by'] !== (int) tech_user_id()) {
+if ($payment === null || (int) $payment['collector_id'] !== (int) tech_user_id()) {
     json_response(false, 'Payment not found.');
 }
 

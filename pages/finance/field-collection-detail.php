@@ -28,7 +28,7 @@ if ($technicianId > 0) {
 }
 
 if ($tech === null) {
-    header('Location: ' . BASE_URL . '/pages/finance/technician-payments.php');
+    header('Location: ' . BASE_URL . '/pages/finance/field-collections.php');
     exit;
 }
 
@@ -69,7 +69,7 @@ $activePage = 'finance-payments';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Technician Payment Detail - <?= htmlspecialchars(company_name()) ?></title>
+    <title>Field Collection Detail - <?= htmlspecialchars(company_name()) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -87,7 +87,7 @@ $activePage = 'finance-payments';
     <div class="page-content">
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/pages/finance/technician-payments.php">Technician Payments</a></li>
+                <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/pages/finance/field-collections.php">Field Collections</a></li>
                 <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($techName) ?></li>
             </ol>
         </nav>

@@ -89,38 +89,43 @@ $now = date('Y-m-d H:i:s');
 
 // Tag the payment with the day's team composition (leader + members) recorded
 // by this field leader, so the record keeps a snapshot of who collected it.
-$teamLeaderId = null;
-$teamMemberIds = [];
+// Store as JSON array of objects in the created_by column.
+$teamComposition = [];
 foreach (technicians_for_date((int) $techUserId, date('Y-m-d')) as $row) {
-    if ($row['team_role'] === 'leader') {
-        $teamLeaderId = (int) $row['employee_id'];
-    } else {
-        $teamMemberIds[] = (int) $row['employee_id'];
-    }
+    $position = $row['team_role'] === 'leader' ? 'team_leader' : 'team_member';
+    $teamComposition[] = [
+        'name' => (string) $row['name'],
+        'position' => $position,
+    ];
 }
-$teamMemberIds = array_values(array_unique($teamMemberIds));
 
 try {
-    $paymentId = db_insert('technician_payments', [
+    $teamCompositionJson = null;
+    if ($teamComposition !== []) {
+        $teamCompositionJson = json_encode($teamComposition);
+    }
+
+    $orNumber = or_next_number();
+    $paymentId = db_insert('transactions', [
         'subscriber_id' => $subscriberId,
         'plan_id' => $subscriber['plan_id'],
         'amount' => $amount,
-        'payment_date' => $now,
-        'collected_by' => $techUserId,
-        'branch_id' => $subscriber['branch_id'] !== null ? (int) $subscriber['branch_id'] : null,
+        'date_time' => $now,
+        'collector_id' => $techUserId,
         'signature_data' => $signature,
-        'team_leader_id' => $teamLeaderId,
-        'team_member_ids' => $teamMemberIds !== [] ? json_encode($teamMemberIds) : null,
+        'created_by' => $teamCompositionJson,
         'notes' => $notes !== '' ? $notes : null,
-        'status' => 'collected',
-        'created_by' => $techUserId,
+        'status' => 'paid',
+        'source' => 'technician',
+        'payment_mode' => 'cash',
+        'is_remitted' => 0,
+        'or_number' => $orNumber,
     ]);
 
     foreach ($proofs as $proof) {
-        db_insert('technician_payment_proofs', [
-            'payment_id' => $paymentId,
-            'image_data' => $proof,
-            'created_by' => $techUserId,
+        db_insert('transaction_proof', [
+            'transaction_id' => $paymentId,
+            'image' => $proof,
         ]);
     }
 
@@ -151,9 +156,8 @@ try {
             'payment_id' => $paymentId,
             'subscriber_id' => $subscriberId,
             'amount' => $amount,
-            'collected_by' => $techUserId,
-            'team_leader_id' => $teamLeaderId,
-            'team_member_ids' => $teamMemberIds,
+            'collector_id' => $techUserId,
+            'team_composition' => $teamComposition,
             'prepaid_extension' => $extension,
             'sms_sent' => $sms['sent'],
             'sms_failed' => $sms['failed'],

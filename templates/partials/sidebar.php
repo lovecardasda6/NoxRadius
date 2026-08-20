@@ -69,6 +69,10 @@ $sidebarNav = [
         ['page' => 'los-subscribers', 'label' => 'LOS Subscribers', 'href' => BASE_URL . '/pages/networks/los-subscribers.php', 'icon' => 'bi bi-wifi-off', 'permission' => 'networks.view'],
         ['page' => 'live-maps', 'label' => 'Live Maps', 'href' => BASE_URL . '/pages/live-maps/index.php', 'icon' => 'bi bi-geo-alt'],
     ]],
+    ['section' => 'Finance', 'icon' => 'bi bi-cash-stack', 'items' => [
+        ['page' => 'finance-transactions', 'label' => 'Transactions', 'href' => BASE_URL . '/pages/finance/transactions.php', 'icon' => 'bi bi-receipt', 'permission' => 'payments.reconcile'],
+        ['page' => 'finance-payments', 'label' => 'Field Collections', 'href' => BASE_URL . '/pages/finance/field-collections.php', 'icon' => 'bi bi-wallet2', 'permission' => 'payments.reconcile'],
+    ]],
     ['section' => 'Networks', 'icon' => 'bi bi-hdd-network-fill', 'items' => [
         ['page' => 'nas', 'label' => 'NAS', 'href' => BASE_URL . '/pages/networks/nas.php', 'icon' => 'bi bi-router', 'permission' => 'networks.view'],
         ['page' => 'olt-management', 'label' => 'OLT Management', 'href' => BASE_URL . '/pages/networks/olt-management.php', 'icon' => 'bi bi-hdd-stack-fill', 'permission' => 'networks.view'],
@@ -78,10 +82,6 @@ $sidebarNav = [
         ['page' => 'live-map', 'label' => 'Live Map', 'href' => BASE_URL . '/pages/networks/live-map.php', 'icon' => 'bi bi-map', 'permission' => 'networks.view'],
         ['page' => 'health-monitoring', 'label' => 'Health Monitoring', 'href' => BASE_URL . '/pages/networks/health-monitoring.php', 'icon' => 'bi bi-heart-pulse'],
     ]],
-    ['section' => 'Finance & Transactions', 'icon' => 'bi bi-cash-stack', 'items' => [
-        ['page' => 'finance', 'label' => 'Finance & Transactions', 'href' => BASE_URL . '/pages/finance/index.php', 'icon' => 'bi bi-cash-stack'],
-        ['page' => 'finance-payments', 'label' => 'Technician Payments', 'href' => BASE_URL . '/pages/finance/technician-payments.php', 'icon' => 'bi bi-wallet2', 'permission' => 'payments.reconcile'],
-    ]],
     ['page' => 'inventory', 'label' => 'Inventory', 'href' => BASE_URL . '/pages/inventory/index.php', 'icon' => 'bi bi-box-seam', 'permission' => null],
     ['section' => 'Ticket', 'icon' => 'bi bi-life-preserver', 'items' => [
         ['page' => 'ticket-new', 'label' => 'New', 'href' => BASE_URL . '/pages/tickets/new.php', 'icon' => 'bi bi-plus-circle', 'permission' => 'tickets.create'],
@@ -90,10 +90,7 @@ $sidebarNav = [
         ['page' => 'ticket-qos', 'label' => 'Quality of Service', 'href' => BASE_URL . '/pages/tickets/qos.php', 'icon' => 'bi bi-speedometer', 'permission' => 'tickets.view'],
         ['page' => 'team-list', 'label' => 'Team', 'href' => BASE_URL . '/pages/teams/index.php', 'icon' => 'bi bi-people', 'permission' => 'teams.view'],
     ]],
-    ['section' => 'Team', 'icon' => 'bi bi-people-fill', 'items' => [
-        ['page' => 'team-leader', 'label' => 'Team Leader', 'href' => BASE_URL . '/pages/teams/leader-dashboard.php', 'icon' => 'bi bi-diagram-2-fill', 'permission' => 'teams.view'],
-    ]],
-    ['section' => 'System', 'icon' => 'bi bi-gear-fill', 'items' => [
+['section' => 'System', 'icon' => 'bi bi-gear-fill', 'items' => [
         ['page' => 'company-info',    'label' => 'Company Information', 'href' => BASE_URL . '/pages/company-info/index.php',    'icon' => 'bi bi-building',        'permission' => 'email_gateway.manage'],
         ['page' => 'sms-gateway', 'label' => 'SMS Gateway',       'href' => BASE_URL . '/pages/sms-gateway/index.php',       'icon' => 'bi bi-chat-dots',       'permission' => 'sms_gateway.view'],
         ['page' => 'email-gateway', 'label' => 'Email Gateway', 'href' => BASE_URL . '/pages/email-gateway/index.php', 'icon' => 'bi bi-envelope', 'permission' => 'email_gateway.view'],

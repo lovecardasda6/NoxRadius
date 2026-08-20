@@ -21,8 +21,8 @@ if ($paymentId <= 0) {
 }
 
 $payment = db_fetch_one(
-    'SELECT id, subscriber_id, collected_by, signature_data
-     FROM technician_payments
+    'SELECT id, subscriber_id, collector_id, signature_data
+     FROM transactions
      WHERE id = :id AND deleted_at IS NULL',
     ['id' => $paymentId]
 );

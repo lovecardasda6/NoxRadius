@@ -221,23 +221,15 @@ $authLog = db_fetch_all(
 $zones = db_fetch_all('SELECT id, zone_code FROM zones WHERE deleted_at IS NULL ORDER BY zone_code');
 
 $billingPayments = db_fetch_all(
-    'SELECT o.id, o.amount, o.payment_date, o.payment_mode,
-            o.payment_reference, o.provider_name, o.notes, o.status,
-            "office" AS source, o.received_by,
+    'SELECT t.id, t.amount, t.date_time, t.payment_mode,
+            t.notes, t.status, t.source, t.is_remitted, t.or_number,
+            tmi.payment_reference, tmi.provider,
             u.full_name AS paid_to_name
-     FROM office_payments o
-     LEFT JOIN users u ON u.id = o.received_by AND u.deleted_at IS NULL
-     WHERE o.subscriber_id = :id AND o.deleted_at IS NULL
-     UNION ALL
-     SELECT t.id, t.amount, t.payment_date, "cash" AS payment_mode,
-            t.remittance_ref AS payment_reference, "" AS provider_name,
-            t.notes, t.status,
-            "technician" AS source, t.collected_by AS received_by,
-            u.full_name AS paid_to_name
-     FROM technician_payments t
-     LEFT JOIN users u ON u.id = t.collected_by AND u.deleted_at IS NULL
+     FROM transactions t
+     LEFT JOIN transaction_mode_information tmi ON tmi.transaction_id = t.id
+     LEFT JOIN users u ON u.id = t.collector_id AND u.deleted_at IS NULL
      WHERE t.subscriber_id = :id AND t.deleted_at IS NULL
-     ORDER BY payment_date DESC',
+     ORDER BY t.date_time DESC',
     ['id' => $id]
 );
 
@@ -254,15 +246,10 @@ $billingExpForCalc = $billingExpiration !== '' ? $billingExpiration : date('Y-m-
 $billingMonthlyFee = $billingPlan !== null ? round((float) $billingPlan['monthly_fee'], 2) : 0;
 
 $billingPeriodRow = db_fetch_one(
-    'SELECT MIN(payment_date) AS period_start
-     FROM (
-         SELECT payment_date FROM office_payments
-         WHERE subscriber_id = :id AND deleted_at IS NULL
-         UNION ALL
-         SELECT payment_date FROM technician_payments
-         WHERE subscriber_id = :id AND deleted_at IS NULL
-     ) combined
-     WHERE DATE(payment_date) >= DATE_SUB(:exp, INTERVAL 1 MONTH)',
+    'SELECT MIN(date_time) AS period_start
+     FROM transactions
+     WHERE subscriber_id = :id AND deleted_at IS NULL
+       AND DATE(date_time) >= DATE_SUB(:exp, INTERVAL 1 MONTH)',
     ['id' => $id, 'exp' => $billingExpForCalc]
 );
 
@@ -272,14 +259,9 @@ $billingPeriodStart = $billingPeriodRow !== null && $billingPeriodRow['period_st
 
 $billingTotalPaid = (float) db_fetch_one(
     'SELECT COALESCE(SUM(amount), 0) AS total
-     FROM (
-         SELECT amount, payment_date FROM office_payments
-         WHERE subscriber_id = :id AND deleted_at IS NULL
-         UNION ALL
-         SELECT amount, payment_date FROM technician_payments
-         WHERE subscriber_id = :id AND deleted_at IS NULL
-     ) combined
-     WHERE payment_date >= :period_start',
+     FROM transactions
+     WHERE subscriber_id = :id AND deleted_at IS NULL
+       AND date_time >= :period_start',
     ['id' => $id, 'period_start' => $billingPeriodStart]
 )['total'];
 
@@ -487,6 +469,7 @@ $row = function (string $label, string $value): string {
                 </div>
             </div>
         </div>
+
             </div>
 
             <div class="col-12">
@@ -520,6 +503,30 @@ $row = function (string $label, string $value): string {
             </div>
 
             <div class="col-9">
+        <?php $rechargeAmount = $billingIsPaid ? 0 : max(0, $billingBalance); ?>
+        <div class="card mb-3">
+            <div class="card-body py-2 px-3">
+                <div class="row g-2 text-center">
+                    <div class="col-3">
+                        <div class="text-muted-c" style="font-size:.65rem;">MONTHLY FEE</div>
+                        <div class="fw-bold text-primary" style="font-size:.9rem;">₱<?= number_format($billingMonthlyFee, 2) ?></div>
+                    </div>
+                    <div class="col-3">
+                        <div class="text-muted-c" style="font-size:.65rem;">TOTAL PAID</div>
+                        <div class="fw-bold text-success" style="font-size:.9rem;">₱<?= number_format($billingTotalPaid, 2) ?></div>
+                    </div>
+                    <div class="col-3">
+                        <div class="text-muted-c" style="font-size:.65rem;">BALANCE DUE</div>
+                        <div class="fw-bold <?= $billingIsPaid ? 'text-success' : 'text-danger' ?>" style="font-size:.9rem;">₱<?= number_format($billingBalance, 2) ?></div>
+                    </div>
+                    <div class="col-3">
+                        <div class="text-muted-c" style="font-size:.65rem;">RECHARGE</div>
+                        <div class="fw-bold text-warning" style="font-size:.9rem;">₱<?= number_format($rechargeAmount, 2) ?></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <ul class="nav nav-tabs mb-4" id="profileTabs" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link<?= $activeTab === 'personal' ? ' active' : '' ?>" id="tab-personal" data-bs-toggle="tab" data-bs-target="#pane-personal" type="button" role="tab">Personal Info</button>
@@ -955,7 +962,7 @@ $row = function (string $label, string $value): string {
             <div class="tab-pane fade<?= $activeTab === 'billing' ? ' show active' : '' ?>" id="pane-billing" role="tabpanel" tabindex="0">
                 <div class="card mb-4">
                     <div class="card-header d-flex align-items-center justify-content-between">
-                        <span><i class="bi bi-cash-stack me-1"></i> Billing</span>
+                        <span><i class="bi bi-receipt me-1"></i> Transactions</span>
                         <div class="d-flex gap-2">
                             <button class="btn btn-sm btn-outline-success btn-send-soa" data-subscriber-id="<?= (int) $s['id'] ?>">
                                 <i class="bi bi-envelope me-1"></i>Send SOA
@@ -966,29 +973,6 @@ $row = function (string $label, string $value): string {
                         </div>
                     </div>
                     <div class="card-body">
-                        <div class="row g-3 mb-4">
-                            <div class="col-md-3">
-                                <div class="text-muted-c small text-uppercase">Monthly Fee</div>
-                                <div class="fw-bold fs-5">₱<?= number_format($billingMonthlyFee, 2) ?></div>
-                                <?php if ($billingPlan !== null): ?>
-                                    <div class="text-muted-c small"><?= htmlspecialchars($billingPlan['plan_name']) ?> <?= htmlspecialchars($billingPlan['plan_speed']) ?></div>
-                                <?php endif; ?>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="text-muted-c small text-uppercase">Total Paid</div>
-                                <div class="fw-bold fs-5 text-success">₱<?= number_format($billingTotalPaid, 2) ?></div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="text-muted-c small text-uppercase">Balance Due</div>
-                                <div class="fw-bold fs-5 <?= $billingIsPaid ? 'text-success' : 'text-danger' ?>">₱<?= number_format($billingBalance, 2) ?></div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="text-muted-c small text-uppercase">Paid Through</div>
-                                <div class="fw-bold fs-5"><?= $billingExpiration !== '' ? date('M j, Y', strtotime($billingExpiration)) : '—' ?></div>
-                                <div class="<?= $billingIsPaid ? 'text-success' : 'text-danger' ?> small fw-semibold"><?= $billingIsPaid ? 'PAID' : 'UNPAID' ?></div>
-                            </div>
-                        </div>
-
                         <div class="table-responsive">
                             <table class="table table-hover align-middle mb-0">
                                 <thead>
@@ -996,6 +980,7 @@ $row = function (string $label, string $value): string {
                                         <th style="width:50px;">#</th>
                                         <th>Date</th>
                                         <th>Amount</th>
+                                        <th>OR #</th>
                                         <th>Source</th>
                                         <th>Mode</th>
                                         <th>Reference</th>
@@ -1007,12 +992,12 @@ $row = function (string $label, string $value): string {
                                 <tbody>
                                     <?php if (count($billingPayments) === 0): ?>
                                         <tr>
-                                            <td colspan="9" class="text-center text-muted-c py-4">No payments recorded yet.</td>
+                                            <td colspan="10" class="text-center text-muted-c py-4">No transactions recorded yet.</td>
                                         </tr>
                                     <?php else: ?>
                                         <?php foreach ($billingPayments as $i => $bp): ?>
                                             <?php
-                                            $bpDate = strtotime((string) $bp['payment_date']);
+                                            $bpDate = strtotime((string) $bp['date_time']);
                                             $bpStatus = (string) ($bp['status'] ?? 'collected');
                                             $bpIsPaid = in_array($bpStatus, ['confirmed', 'remitted'], true);
                                             $bpSource = (string) ($bp['source'] ?? '');
@@ -1021,8 +1006,16 @@ $row = function (string $label, string $value): string {
                                             ?>
                                             <tr>
                                                 <td><?= $i + 1 ?></td>
-                                                <td><?= $bpDate !== false ? date('M j, Y g:i A', $bpDate) : htmlspecialchars((string) $bp['payment_date']) ?></td>
+                                                <td><?= $bpDate !== false ? date('M j, Y g:i A', $bpDate) : htmlspecialchars((string) $bp['date_time']) ?></td>
                                                 <td class="fw-semibold">₱<?= number_format((float) $bp['amount'], 2) ?></td>
+                                                <td>
+                                                    <?php $orNum = (string) ($bp['or_number'] ?? ''); ?>
+                                                    <?php if ($orNum !== ''): ?>
+                                                        <code><?= htmlspecialchars($orNum) ?></code>
+                                                    <?php else: ?>
+                                                        <span class="text-muted-c">—</span>
+                                                    <?php endif; ?>
+                                                </td>
                                                 <td>
                                                     <?php if ($bpSource === 'office'): ?>
                                                         <span class="badge bg-info text-dark">In Office</span>
