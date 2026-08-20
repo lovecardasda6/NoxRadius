@@ -11,6 +11,7 @@ require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/validation.php';
 require_once __DIR__ . '/../../helpers/audit.php';
 require_once __DIR__ . '/../../helpers/payments.php';
+require_once __DIR__ . '/../../helpers/soa_pdf.php';
 
 if (!auth_check()) {
     json_response(false, 'Session expired. Please log in again.', [], 401);
@@ -138,7 +139,9 @@ try {
     $sms = payment_send_receipts($phones, $message, $receivedBy);
 
     $emailParts = payment_prepaid_email_parts($firstName, $accountId, $planName, $amount, $expiration);
-    $email = payment_send_email_receipt($subscriber, $emailParts['subject'], $emailParts['body']);
+    $soaPath = soa_generate_pdf($subscriberId);
+    $emailAttachments = $soaPath !== null ? [$soaPath] : [];
+    $email = payment_send_email_receipt($subscriber, $emailParts['subject'], $emailParts['body'], $emailAttachments);
 
     audit_log(
         'payments',

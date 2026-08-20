@@ -48,6 +48,28 @@ foreach ($payments as $i => $p) {
         $payments[$i]['created_by_label'] = $remittedName !== '' ? $remittedName : $currentUserName;
         $payments[$i]['created_by_tech'] = true;
     }
+
+    $expiration = (string) ($p['subscriber_expiration'] ?? '');
+    $planCat = (string) ($p['plan_category'] ?? '');
+    $durationDays = (int) ($p['plan_duration_days'] ?? 0);
+    $payDate = (string) ($p['payment_date'] ?? '');
+
+    if ($expiration !== '') {
+        $expTs = strtotime($expiration);
+        if ($planCat === 'Prepaid' && $durationDays > 0) {
+            $payments[$i]['billing_start'] = date('Y-m-d', $expTs - ($durationDays * 86400));
+            $payments[$i]['billing_end'] = date('Y-m-d', $expTs);
+        } elseif ($planCat === 'Postpaid') {
+            $payments[$i]['billing_start'] = date('Y-m-d', strtotime('-1 month', $expTs));
+            $payments[$i]['billing_end'] = date('Y-m-d', $expTs);
+        } else {
+            $payments[$i]['billing_start'] = date('Y-m-d', strtotime($payDate));
+            $payments[$i]['billing_end'] = date('Y-m-d', $expTs);
+        }
+    } else {
+        $payments[$i]['billing_start'] = date('Y-m-d', strtotime($payDate));
+        $payments[$i]['billing_end'] = date('Y-m-d', strtotime($payDate));
+    }
 }
 
 $totalPaid = round((float) array_sum(array_column($payments, 'amount')), 2);
@@ -182,6 +204,7 @@ $activePage = 'finance';
                                     <th>Source</th>
                                     <th>Amount</th>
                                     <th>Date Time</th>
+                                    <th>Billing Period</th>
                                     <th>Created By</th>
                                     <th>Status</th>
                                     <th style="width: 80px;">Action</th>
@@ -208,6 +231,19 @@ $activePage = 'finance';
                                         </td>
                                         <td data-order="<?= (float) $p['amount'] ?>" class="fw-semibold">PHP <?= number_format((float) $p['amount'], 2) ?></td>
                                         <td data-order="<?= htmlspecialchars($p['payment_date']) ?>"><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $p['payment_date']))) ?></td>
+                                        <td>
+                                            <?php
+                                            $bStart = $p['billing_start'] ?? '';
+                                            $bEnd = $p['billing_end'] ?? '';
+                                            if ($bStart !== '' && $bEnd !== '' && $bStart !== $bEnd) {
+                                                echo htmlspecialchars(date('M d, Y', strtotime($bStart)) . ' – ' . date('M d, Y', strtotime($bEnd)));
+                                            } elseif ($bStart !== '') {
+                                                echo htmlspecialchars(date('M d, Y', strtotime($bStart)));
+                                            } else {
+                                                echo '—';
+                                            }
+                                            ?>
+                                        </td>
                                         <td>
                                             <?= htmlspecialchars($p['created_by_label']) ?>
                                             <?php if ($p['created_by_tech']): ?>
@@ -525,7 +561,7 @@ $activePage = 'finance';
     $(function () {
         CRUD.initTable("#financePaidCustomersTable", {
             order: [[4, "desc"]],
-            columnDefs: [{ orderable: false, targets: [0, 7] }]
+            columnDefs: [{ orderable: false, targets: [0, 8] }]
         });
         CRUD.initOfficePayment();
         CRUD.initPrepaidPayment();

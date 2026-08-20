@@ -956,9 +956,14 @@ $row = function (string $label, string $value): string {
                 <div class="card mb-4">
                     <div class="card-header d-flex align-items-center justify-content-between">
                         <span><i class="bi bi-cash-stack me-1"></i> Billing</span>
-                        <a class="btn btn-sm btn-outline-primary" href="<?= BASE_URL ?>/pages/finance/soa.php?subscriber_id=<?= (int) $s['id'] ?>" target="_blank">
-                            <i class="bi bi-file-earmark-text me-1"></i>Statement of Account
-                        </a>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-sm btn-outline-success btn-send-soa" data-subscriber-id="<?= (int) $s['id'] ?>">
+                                <i class="bi bi-envelope me-1"></i>Send SOA
+                            </button>
+                            <a class="btn btn-sm btn-outline-primary" href="<?= BASE_URL ?>/pages/finance/soa.php?subscriber_id=<?= (int) $s['id'] ?>" target="_blank">
+                                <i class="bi bi-file-earmark-text me-1"></i>Statement of Account
+                            </a>
+                        </div>
                     </div>
                     <div class="card-body">
                         <div class="row g-3 mb-4">
@@ -996,7 +1001,7 @@ $row = function (string $label, string $value): string {
                                         <th>Reference</th>
                                         <th>Paid To</th>
                                         <th>Status</th>
-                                        <th style="width:90px;"></th>
+                                        <th style="width:140px;">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -1042,9 +1047,18 @@ $row = function (string $label, string $value): string {
                                                     <?php endif; ?>
                                                 </td>
                                                 <td>
-                                                    <a href="<?= BASE_URL ?>/pages/finance/soa.php?subscriber_id=<?= (int) $s['id'] ?>" target="_blank" class="btn btn-sm btn-outline-primary" title="View Statement of Account">
-                                                        <i class="bi bi-file-earmark-text"></i> SOA
-                                                    </a>
+                                                    <div class="d-flex gap-1">
+                                                        <a href="<?= BASE_URL ?>/pages/finance/soa.php?subscriber_id=<?= (int) $s['id'] ?>" target="_blank" class="btn btn-sm btn-outline-primary" title="View Statement of Account">
+                                                            <i class="bi bi-file-earmark-text"></i>
+                                                        </a>
+                                                        <button type="button" class="btn btn-sm btn-outline-success btn-send-payment-soa"
+                                                            data-subscriber-id="<?= (int) $s['id'] ?>"
+                                                            data-payment-id="<?= (int) $bp['id'] ?>"
+                                                            data-payment-source="<?= htmlspecialchars($bpSource) ?>"
+                                                            title="Send SOA for this payment">
+                                                            <i class="bi bi-envelope"></i>
+                                                        </button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         <?php endforeach; ?>
@@ -1507,6 +1521,92 @@ $row = function (string $label, string $value): string {
 
         $(".btn-logout-history").on("click", function () {
             $("#logoutHistoryModal").modal("show");
+        });
+
+        $(".btn-send-soa").on("click", function () {
+            var $btn = $(this);
+            var subscriberId = $btn.data("subscriber-id");
+
+            Swal.fire({
+                title: "Send SOA via Email?",
+                html: "The Statement of Account will be generated and sent to the subscriber's registered email address.",
+                icon: "info",
+                showCancelButton: true,
+                confirmButtonColor: "#16a34a",
+                confirmButtonText: "Send Now",
+                cancelButtonText: "Cancel"
+            }).then(function (result) {
+                if (!result.isConfirmed) return;
+                $btn.prop("disabled", true).html('<i class="bi bi-hourglass-split me-1"></i>Sending…');
+                $.ajax({
+                    url: "../../ajax/finance/send_soa.php",
+                    method: "POST",
+                    data: {
+                        csrf_token: window.NX_CSRF || "",
+                        subscriber_id: subscriberId
+                    },
+                    dataType: "json"
+                })
+                    .done(function (res) {
+                        if (res && res.success) {
+                            Swal.fire({ icon: "success", title: res.message || "SOA sent!", toast: true, position: "top-end", timer: 3000, showConfirmButton: false, timerProgressBar: true });
+                        } else {
+                            Swal.fire({ icon: "error", title: (res && res.message) || "Failed to send SOA.", toast: true, position: "top-end", timer: 3000, showConfirmButton: false });
+                        }
+                        $btn.prop("disabled", false).html('<i class="bi bi-envelope me-1"></i>Send SOA');
+                    })
+                    .fail(function (xhr) {
+                        var msg = "Request failed. Please try again.";
+                        try { if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message; } catch(e) {}
+                        Swal.fire({ icon: "error", title: msg, toast: true, position: "top-end", timer: 3000, showConfirmButton: false });
+                        $btn.prop("disabled", false).html('<i class="bi bi-envelope me-1"></i>Send SOA');
+                    });
+            });
+        });
+
+        $(".btn-send-payment-soa").on("click", function () {
+            var $btn = $(this);
+            var subscriberId = $btn.data("subscriber-id");
+            var paymentId = $btn.data("payment-id");
+            var paymentSource = $btn.data("payment-source");
+
+            Swal.fire({
+                title: "Send SOA for this payment?",
+                html: "A Statement of Account for payment <strong>#" + paymentId + "</strong> will be generated and sent to the subscriber's registered email address.",
+                icon: "info",
+                showCancelButton: true,
+                confirmButtonColor: "#16a34a",
+                confirmButtonText: "Send Now",
+                cancelButtonText: "Cancel"
+            }).then(function (result) {
+                if (!result.isConfirmed) return;
+                $btn.prop("disabled", true).html('<i class="bi bi-hourglass-split"></i>');
+                $.ajax({
+                    url: "../../ajax/finance/send_soa_payment.php",
+                    method: "POST",
+                    data: {
+                        csrf_token: window.NX_CSRF || "",
+                        subscriber_id: subscriberId,
+                        payment_id: paymentId,
+                        payment_source: paymentSource
+                    },
+                    dataType: "json"
+                })
+                    .done(function (res) {
+                        if (res && res.success) {
+                            Swal.fire({ icon: "success", title: res.message || "SOA sent!", toast: true, position: "top-end", timer: 3000, showConfirmButton: false, timerProgressBar: true });
+                        } else {
+                            Swal.fire({ icon: "error", title: (res && res.message) || "Failed to send SOA.", toast: true, position: "top-end", timer: 3000, showConfirmButton: false });
+                        }
+                        $btn.prop("disabled", false).html('<i class="bi bi-envelope"></i>');
+                    })
+                    .fail(function (xhr) {
+                        var msg = "Request failed. Please try again.";
+                        try { if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message; } catch(e) {}
+                        Swal.fire({ icon: "error", title: msg, toast: true, position: "top-end", timer: 3000, showConfirmButton: false });
+                        $btn.prop("disabled", false).html('<i class="bi bi-envelope"></i>');
+                    });
+            });
         });
 
         $("#network_node_name").on("focus", function () {

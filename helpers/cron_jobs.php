@@ -44,6 +44,12 @@ function cron_jobs_list(): array
             'description' => 'Processes pending email and SMS messages from the queue for asynchronous delivery.',
             'schedule' => 'Every minute',
         ],
+        'soa_cleanup' => [
+            'file' => __DIR__ . '/../cron/soa_cleanup.php',
+            'title' => 'SOA PDF Cleanup',
+            'description' => 'Deletes SOA PDF files older than 30 days from the uploads directory.',
+            'schedule' => 'Daily at 02:00',
+        ],
     ];
 }
 

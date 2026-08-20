@@ -35,6 +35,7 @@ unset($row);
 
 $offline = $total - $online;
 $canTag = auth_can('subscribers.manage');
+$canRemove = auth_can('networks.manage');
 
 $pageTitle = 'Unauthorized ONU';
 $activePage = 'unauthorized-onu';
@@ -147,6 +148,16 @@ $activePage = 'unauthorized-onu';
                                                     data-mac-address="<?= htmlspecialchars((string) ($row['mac_address'] ?? ''), ENT_QUOTES) ?>"
                                                     data-olt-model="<?= htmlspecialchars($row['olt_model'], ENT_QUOTES) ?>">
                                                 <i class="bi bi-person-plus"></i> Tag
+                                            </button>
+                                        <?php endif; ?>
+                                        <?php if ($canRemove): ?>
+                                            <button class="btn btn-sm btn-outline-danger btn-unauth-remove ms-1"
+                                                    data-olt-id="<?= (int) $row['olt_id'] ?>"
+                                                    data-pon-port="<?= (int) $row['pon_port'] ?>"
+                                                    data-onu-index="<?= (int) $row['onu_index'] ?>"
+                                                    data-olt-model="<?= htmlspecialchars($row['olt_model'], ENT_QUOTES) ?>"
+                                                    data-ont-serial="<?= htmlspecialchars((string) ($row['ont_serial'] ?? ''), ENT_QUOTES) ?>">
+                                                <i class="bi bi-trash"></i> Remove
                                             </button>
                                         <?php endif; ?>
                                     </td>
@@ -324,6 +335,51 @@ $activePage = 'unauthorized-onu';
                     tagToast("error", "Request failed. Please try again.");
                     $btn.prop("disabled", false);
                 });
+        });
+
+        $("#unauthorizedOnuTable").on("click", ".btn-unauth-remove", function () {
+            var $btn = $(this);
+            var oltModel = $btn.data("olt-model");
+            var ponPort = $btn.data("pon-port");
+            var onuIndex = $btn.data("onu-index");
+            var ontSerial = $btn.data("ont-serial") || "";
+            var label = oltModel + " PON " + ponPort + " / ONU " + onuIndex + (ontSerial ? " (" + ontSerial + ")" : "");
+
+            Swal.fire({
+                title: "Remove ONU?",
+                html: "This will remove <strong>" + label + "</strong> from the unauthorized list.<br><br>The OLT poller may re-detect it on the next cycle if it is still physically connected.",
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonColor: "#dc2626",
+                confirmButtonText: "Yes, remove it",
+                cancelButtonText: "Cancel"
+            }).then(function (result) {
+                if (!result.isConfirmed) return;
+                $btn.prop("disabled", true);
+                $.ajax({
+                    url: BASE_URL + "/ajax/networks/unauthorized_onu_remove.php",
+                    method: "POST",
+                    data: {
+                        csrf_token: window.NX_CSRF || "",
+                        olt_id: $btn.data("olt-id"),
+                        pon_port: ponPort,
+                        onu_index: onuIndex
+                    },
+                    dataType: "json"
+                })
+                    .done(function (res) {
+                        if (res && res.success) {
+                            tagToast("success", res.message || "ONU removed.", function () { location.reload(); });
+                        } else {
+                            tagToast("error", (res && res.message) || "Failed to remove.");
+                            $btn.prop("disabled", false);
+                        }
+                    })
+                    .fail(function () {
+                        tagToast("error", "Request failed. Please try again.");
+                        $btn.prop("disabled", false);
+                    });
+            });
         });
     });
 </script>

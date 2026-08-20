@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../helpers/env.php';
 
 load_env(__DIR__ . '/../.env');

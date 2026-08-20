@@ -17,5 +17,6 @@ csrf_require();
 
 $term = trim((string) ($_GET['term'] ?? ''));
 $limit = max(1, min(500, (int) ($_GET['limit'] ?? 200)));
+$category = trim((string) ($_GET['category'] ?? ''));
 
-json_response(true, '', ['subscribers' => payment_subscriber_search($term, $limit)]);
+json_response(true, '', ['subscribers' => payment_subscriber_search($term, $limit, $category)]);

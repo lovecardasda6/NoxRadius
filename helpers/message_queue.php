@@ -9,15 +9,17 @@ if (!function_exists('message_queue_push')) {
     /**
      * Enqueue an email or SMS message for asynchronous delivery.
      *
+     * @param string[]|null $attachments Optional array of relative file paths to attach (email only).
      * @return int The queue entry ID.
      */
-    function message_queue_push(string $type, string $recipient, string $body, ?string $subject = null, ?int $userId = null, int $priority = 10): int
+    function message_queue_push(string $type, string $recipient, string $body, ?string $subject = null, ?int $userId = null, int $priority = 10, ?array $attachments = null): int
     {
         return (int) db_insert('message_queue', [
             'type'        => $type,
             'recipient'   => $recipient,
             'subject'     => $subject,
             'body'        => $body,
+            'attachments' => $attachments !== null ? json_encode($attachments) : null,
             'priority'    => $priority,
             'created_by'  => $userId,
         ]);
@@ -62,7 +64,7 @@ if (!function_exists('message_queue_process')) {
         require_once __DIR__ . '/sms_gateway.php';
 
         $rows = db_fetch_all(
-            'SELECT id, type, recipient, subject, body, retry_count, max_retries
+            'SELECT id, type, recipient, subject, body, attachments, retry_count, max_retries
              FROM message_queue
              WHERE deleted_at IS NULL
                AND status = "pending"
@@ -91,7 +93,8 @@ if (!function_exists('message_queue_process')) {
                 if ($recipient === '' || filter_var($recipient, FILTER_VALIDATE_EMAIL) === false) {
                     $result = ['success' => false, 'error' => 'Invalid email address.'];
                 } else {
-                    $result = email_gateway_send($recipient, $subject, $body);
+                    $fileAttachments = !empty($row['attachments']) ? json_decode($row['attachments'], true) : [];
+                    $result = email_gateway_send($recipient, $subject, $body, null, is_array($fileAttachments) ? $fileAttachments : []);
                 }
             } elseif ($type === 'sms') {
                 $config = sms_gateway_config();

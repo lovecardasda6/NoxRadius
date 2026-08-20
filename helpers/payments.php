@@ -116,12 +116,28 @@ if (!function_exists('payment_subscriber_search')) {
      * Subscribers matching a name or account-id term, for the payment modal
      * picker. Includes the availed plan's fee so the amount can auto-fill.
      */
-    function payment_subscriber_search(string $term, int $limit = 15): array
+    function payment_subscriber_search(string $term, int $limit = 15, string $category = ''): array
     {
         $term = trim($term);
 
         $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);
         $hasTerm = $term !== '';
+
+        $categoryFilter = '';
+        $params = [
+            'has_term' => $hasTerm ? 1 : 0,
+            't' => '%' . $escaped . '%',
+            'acc' => '%' . $escaped . '%',
+            'exact' => (int) $term,
+        ];
+
+        if ($category === 'Prepaid') {
+            $categoryFilter = ' AND p.category = :plan_category AND p.duration_days IS NOT NULL AND p.duration_days > 0';
+            $params['plan_category'] = 'Prepaid';
+        } elseif ($category === 'Postpaid') {
+            $categoryFilter = ' AND (p.category = :plan_category OR p.category IS NULL)';
+            $params['plan_category'] = 'Postpaid';
+        }
 
         $rows = db_fetch_all(
             'SELECT s.id,
@@ -143,14 +159,10 @@ if (!function_exists('payment_subscriber_search')) {
                    OR CONCAT("ACCT-", 100000 + s.id) LIKE :acc
                    OR (s.id = :exact)
                )
+               ' . $categoryFilter . '
              ORDER BY s.last_name, s.first_name
              LIMIT ' . (int) $limit,
-            [
-                'has_term' => $hasTerm ? 1 : 0,
-                't' => '%' . $escaped . '%',
-                'acc' => '%' . $escaped . '%',
-                'exact' => (int) $term,
-            ]
+            $params
         );
 
         foreach ($rows as $i => $row) {
@@ -415,16 +427,27 @@ if (!function_exists('payment_prepaid_email_parts')) {
      */
     function payment_prepaid_email_parts(string $firstName, string $accountId, string $planName, float $amount, string $expiresAt): array
     {
-        $expiry = substr($expiresAt, 0, 16);
+        $expiry = date('M j, Y', strtotime($expiresAt));
         $subject = company_name() . ' Prepaid Load Confirmation - ' . $accountId;
+        $greeting = $firstName !== '' ? $firstName : 'Valued Subscriber';
+        $company = company_name();
 
-        $body = 'Hello ' . ($firstName !== '' ? $firstName : 'Valued Subscriber') . ",\n\n"
-            . 'Your prepaid load has been applied successfully.' . "\n\n"
-            . 'Account: ' . $accountId . "\n"
-            . 'Plan: ' . $planName . "\n"
-            . 'Amount paid: PHP ' . number_format($amount, 2) . "\n"
-            . 'Active until: ' . $expiry . "\n\n"
-            . 'Thank you for choosing ' . company_name() . '!';
+        $body = '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#f8fafc;font-family:Helvetica,Arial,sans-serif;">'
+            . '<div style="max-width:560px;margin:24px auto;background:#fff;border-radius:8px;border:1px solid #e2e8f0;overflow:hidden;">'
+            . '<div style="background:#2563eb;color:#fff;padding:16px 24px;"><div style="font-size:18px;font-weight:700;">' . htmlspecialchars($company) . '</div><div style="font-size:12px;opacity:0.85;">Prepaid Load Confirmation</div></div>'
+            . '<div style="padding:24px;">'
+            . '<p style="font-size:14px;color:#1e293b;">Hello ' . htmlspecialchars($greeting) . ',</p>'
+            . '<p style="font-size:14px;color:#1e293b;">Your prepaid load has been applied successfully.</p>'
+            . '<table style="width:100%;border-collapse:collapse;margin:16px 0;">'
+            . '<tr><td style="padding:8px 0;font-size:13px;color:#6b7280;border-bottom:1px solid #f1f5f9;">Account</td><td style="padding:8px 0;font-size:13px;font-weight:600;border-bottom:1px solid #f1f5f9;text-align:right;">' . htmlspecialchars($accountId) . '</td></tr>'
+            . '<tr><td style="padding:8px 0;font-size:13px;color:#6b7280;border-bottom:1px solid #f1f5f9;">Plan</td><td style="padding:8px 0;font-size:13px;font-weight:600;border-bottom:1px solid #f1f5f9;text-align:right;">' . htmlspecialchars($planName) . '</td></tr>'
+            . '<tr><td style="padding:8px 0;font-size:13px;color:#6b7280;border-bottom:1px solid #f1f5f9;">Amount Paid</td><td style="padding:8px 0;font-size:13px;font-weight:600;border-bottom:1px solid #f1f5f9;text-align:right;">PHP ' . number_format($amount, 2) . '</td></tr>'
+            . '<tr><td style="padding:8px 0;font-size:13px;color:#6b7280;">Active Until</td><td style="padding:8px 0;font-size:13px;font-weight:600;text-align:right;">' . $expiry . '</td></tr>'
+            . '</table>'
+            . '<p style="font-size:14px;color:#1e293b;">Thank you for choosing ' . htmlspecialchars($company) . '!</p>'
+            . '</div>'
+            . '<div style="padding:12px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;"><span style="font-size:11px;color:#9ca3af;">This is a computer-generated email.</span></div>'
+            . '</div></body></html>';
 
         return ['subject' => $subject, 'body' => $body];
     }
@@ -436,9 +459,10 @@ if (!function_exists('payment_send_email_receipt')) {
      * for asynchronous delivery via the message queue. Never throws; the
      * outcome is reported back for the UI.
      *
+     * @param string[]|null $attachments Optional file paths to attach.
      * @return array{attempted: bool, success: bool, queued: bool, skipped: bool, error: string}
      */
-    function payment_send_email_receipt(array $subscriber, string $subject, string $body): array
+    function payment_send_email_receipt(array $subscriber, string $subject, string $body, ?array $attachments = null): array
     {
         $email = trim((string) ($subscriber['email'] ?? ''));
         if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
@@ -451,7 +475,7 @@ if (!function_exists('payment_send_email_receipt')) {
         }
 
         $userId = (int) ($_SESSION['user_id'] ?? 0);
-        message_queue_push('email', $email, $body, $subject, $userId > 0 ? $userId : null);
+        message_queue_push('email', $email, $body, $subject, $userId > 0 ? $userId : null, 10, $attachments);
 
         return [
             'attempted' => true,
@@ -663,7 +687,10 @@ if (!function_exists('office_payment_list')) {
                     o.payment_mode, o.payment_reference, o.provider_name,
                     o.card_holder, o.notes, o.received_by, o.created_by, o.status,
                     CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
+                    s.expiration_date AS subscriber_expiration,
                     p.name AS plan_name,
+                    p.category AS plan_category,
+                    p.duration_days AS plan_duration_days,
                     ru.full_name AS received_by_name,
                     ru.username AS received_by_username
              FROM office_payments o
@@ -698,6 +725,9 @@ if (!function_exists('office_payment_list')) {
                 'received_by' => (int) ($row['received_by'] ?? 0),
                 'received_by_name' => $receiverName !== '' ? $receiverName : '—',
                 'created_by' => (int) ($row['created_by'] ?? 0),
+                'subscriber_expiration' => (string) ($row['subscriber_expiration'] ?? ''),
+                'plan_category' => (string) ($row['plan_category'] ?? ''),
+                'plan_duration_days' => (int) ($row['plan_duration_days'] ?? 0),
             ];
         }
 
@@ -739,6 +769,9 @@ if (!function_exists('finance_paid_customers_list')) {
                     t.collected_by, t.team_leader_id, t.team_member_ids,
                     t.remitted_by,
                     CONCAT(s.first_name, " ", s.last_name) AS subscriber_name,
+                    s.expiration_date AS subscriber_expiration,
+                    p.category AS plan_category,
+                    p.duration_days AS plan_duration_days,
                     CONCAT(e.first_name, " ", e.last_name) AS collector_name,
                     u.full_name AS collector_user_name,
                     u.username AS collector_username,
@@ -746,6 +779,7 @@ if (!function_exists('finance_paid_customers_list')) {
                     rb.username AS remitted_by_username
              FROM technician_payments t
              LEFT JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
+             LEFT JOIN internet_plans p ON p.id = s.plan_id AND p.deleted_at IS NULL
              LEFT JOIN users u ON u.id = t.collected_by AND u.deleted_at IS NULL
              LEFT JOIN employees e ON e.user_id = t.collected_by AND e.deleted_at IS NULL
              LEFT JOIN users rb ON rb.id = t.remitted_by AND rb.deleted_at IS NULL
@@ -808,6 +842,9 @@ if (!function_exists('finance_paid_customers_list')) {
                     'leader_name' => $leaderId > 0 ? ($employeeNames[$leaderId] ?? null) : null,
                     'members' => array_map(static fn (int $id): array => ['id' => $id, 'name' => $employeeNames[$id] ?? '—'], $memberIds),
                 ],
+                'subscriber_expiration' => (string) ($row['subscriber_expiration'] ?? ''),
+                'plan_category' => (string) ($row['plan_category'] ?? ''),
+                'plan_duration_days' => (int) ($row['plan_duration_days'] ?? 0),
             ];
         }
 
@@ -1104,14 +1141,26 @@ if (!function_exists('payment_postpaid_email_parts')) {
     {
         $expiry = date('M j, Y', strtotime($expiresAt));
         $subject = company_name() . ' Payment Confirmation - ' . $accountId;
+        $greeting = $firstName !== '' ? $firstName : 'Valued Subscriber';
+        $company = company_name();
 
-        $body = 'Hello ' . ($firstName !== '' ? $firstName : 'Valued Subscriber') . ",\n\n"
-            . 'Your payment has been successfully recorded.' . "\n\n"
-            . 'Account: ' . $accountId . "\n"
-            . 'Plan: ' . $planName . "\n"
-            . 'Amount paid: PHP ' . number_format($amount, 2) . "\n"
-            . 'Next due date: ' . $expiry . "\n\n"
-            . 'Thank you for choosing ' . company_name() . '!';
+        $body = '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#f8fafc;font-family:Helvetica,Arial,sans-serif;">'
+            . '<div style="max-width:560px;margin:24px auto;background:#fff;border-radius:8px;border:1px solid #e2e8f0;overflow:hidden;">'
+            . '<div style="background:#2563eb;color:#fff;padding:16px 24px;"><div style="font-size:18px;font-weight:700;">' . htmlspecialchars($company) . '</div><div style="font-size:12px;opacity:0.85;">Payment Confirmation</div></div>'
+            . '<div style="padding:24px;">'
+            . '<p style="font-size:14px;color:#1e293b;">Hello ' . htmlspecialchars($greeting) . ',</p>'
+            . '<p style="font-size:14px;color:#1e293b;">Your payment has been successfully recorded.</p>'
+            . '<table style="width:100%;border-collapse:collapse;margin:16px 0;">'
+            . '<tr><td style="padding:8px 0;font-size:13px;color:#6b7280;border-bottom:1px solid #f1f5f9;">Account</td><td style="padding:8px 0;font-size:13px;font-weight:600;border-bottom:1px solid #f1f5f9;text-align:right;">' . htmlspecialchars($accountId) . '</td></tr>'
+            . '<tr><td style="padding:8px 0;font-size:13px;color:#6b7280;border-bottom:1px solid #f1f5f9;">Plan</td><td style="padding:8px 0;font-size:13px;font-weight:600;border-bottom:1px solid #f1f5f9;text-align:right;">' . htmlspecialchars($planName) . '</td></tr>'
+            . '<tr><td style="padding:8px 0;font-size:13px;color:#6b7280;border-bottom:1px solid #f1f5f9;">Amount Paid</td><td style="padding:8px 0;font-size:13px;font-weight:600;border-bottom:1px solid #f1f5f9;text-align:right;">PHP ' . number_format($amount, 2) . '</td></tr>'
+            . '<tr><td style="padding:8px 0;font-size:13px;color:#6b7280;">Next Due Date</td><td style="padding:8px 0;font-size:13px;font-weight:600;text-align:right;">' . $expiry . '</td></tr>'
+            . '</table>'
+            . '<p style="font-size:14px;color:#1e293b;">Please find your Statement of Account attached to this email.</p>'
+            . '<p style="font-size:14px;color:#1e293b;">Thank you for choosing ' . htmlspecialchars($company) . '!</p>'
+            . '</div>'
+            . '<div style="padding:12px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;"><span style="font-size:11px;color:#9ca3af;">This is a computer-generated email.</span></div>'
+            . '</div></body></html>';
 
         return ['subject' => $subject, 'body' => $body];
     }
@@ -1123,9 +1172,12 @@ if (!function_exists('soa_data')) {
      * subscriber info, plan details, current billing period, and payment
      * history (office + technician payments, newest first).
      *
+     * When $paymentId and $paymentSource are provided, the SOA is scoped
+     * to that single payment only (for per-payment email delivery).
+     *
      * @return array{subscriber: array, plan: ?array, billing_period: array, payments: array}|null
      */
-    function soa_data(int $subscriberId): ?array
+    function soa_data(int $subscriberId, ?int $paymentId = null, ?string $paymentSource = null): ?array
     {
         $subscriber = db_fetch_one(
             'SELECT s.*, p.name AS plan_name, p.speed AS plan_speed,
@@ -1152,7 +1204,70 @@ if (!function_exists('soa_data')) {
             'duration_days' => (int) ($subscriber['plan_duration_days'] ?? 0),
         ] : null;
 
-        // Billing period: last payment date -> expiration date
+        $isSinglePayment = $paymentId !== null && $paymentSource !== null;
+
+        if ($isSinglePayment) {
+            // Single-payment SOA: scope to the specific payment only
+            if ($paymentSource === 'office') {
+                $singlePayment = db_fetch_one(
+                    'SELECT o.id, o.amount, o.payment_date, o.payment_mode,
+                            o.payment_reference, o.provider_name, o.notes, o.status,
+                            "office" AS source
+                     FROM office_payments o
+                     WHERE o.id = :pid AND o.subscriber_id = :sid AND o.deleted_at IS NULL',
+                    ['pid' => $paymentId, 'sid' => $subscriberId]
+                );
+            } else {
+                $singlePayment = db_fetch_one(
+                    'SELECT t.id, t.amount, t.payment_date, "cash" AS payment_mode,
+                            t.remittance_ref AS payment_reference, "" AS provider_name,
+                            t.notes, t.status,
+                            "technician" AS source
+                     FROM technician_payments t
+                     WHERE t.id = :pid AND t.subscriber_id = :sid AND t.deleted_at IS NULL',
+                    ['pid' => $paymentId, 'sid' => $subscriberId]
+                );
+            }
+
+            if ($singlePayment === null) {
+                return null;
+            }
+
+            $paymentDate = (string) $singlePayment['payment_date'];
+            $payments = [[
+                'id' => (int) $singlePayment['id'],
+                'amount' => round((float) $singlePayment['amount'], 2),
+                'payment_date' => $paymentDate,
+                'payment_mode' => (string) ($singlePayment['payment_mode'] ?? 'cash'),
+                'payment_reference' => (string) ($singlePayment['payment_reference'] ?? ''),
+                'provider_name' => (string) ($singlePayment['provider_name'] ?? ''),
+                'notes' => (string) ($singlePayment['notes'] ?? ''),
+                'status' => (string) $singlePayment['status'],
+                'source' => $paymentSource,
+                'source_label' => $paymentSource === 'office' ? 'In Office' : 'By Technician',
+            ]];
+
+            $totalPaid = $payments[0]['amount'];
+            $monthlyFee = $plan !== null ? $plan['monthly_fee'] : 0;
+
+            return [
+                'subscriber' => $subscriber,
+                'plan' => $plan,
+                'billing_period' => [
+                    'start' => $paymentDate,
+                    'end' => $paymentDate,
+                    'due_date' => $expirationDate !== '' ? $expirationDate : $paymentDate,
+                ],
+                'payments' => $payments,
+                'summary' => [
+                    'monthly_fee' => $monthlyFee,
+                    'total_paid' => $totalPaid,
+                    'balance' => round($monthlyFee - $totalPaid, 2),
+                ],
+            ];
+        }
+
+        // Full billing-period SOA (original logic)
         $lastPayment = db_fetch_one(
             'SELECT MIN(payment_date) AS period_start
              FROM (
@@ -1177,7 +1292,6 @@ if (!function_exists('soa_data')) {
             'due_date' => $periodEnd,
         ];
 
-        // Payment history within the billing period (and slightly before for context)
         $officePayments = db_fetch_all(
             'SELECT o.id, o.amount, o.payment_date, o.payment_mode,
                     o.payment_reference, o.provider_name, o.notes, o.status,

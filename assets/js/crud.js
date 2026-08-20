@@ -2234,7 +2234,7 @@
     }
 
     function load(term) {
-      $.getJSON(window.NX_OFFICE_SEARCH_URL, { term: term || "", limit: 200, csrf_token: window.NX_CSRF || "" })
+      $.getJSON(window.NX_OFFICE_SEARCH_URL, { term: term || "", limit: 200, category: "Postpaid", csrf_token: window.NX_CSRF || "" })
         .done(function (res) { render((res && res.subscribers) || []); })
         .fail(function () { render([]); });
     }
@@ -2488,7 +2488,7 @@
     }
 
     function load(term) {
-      $.getJSON(window.NX_OFFICE_SEARCH_URL, { term: term || "", limit: 200, csrf_token: window.NX_CSRF || "" })
+      $.getJSON(window.NX_OFFICE_SEARCH_URL, { term: term || "", limit: 200, category: "Prepaid", csrf_token: window.NX_CSRF || "" })
         .done(function (res) { render((res && res.subscribers) || []); })
         .fail(function () { render([]); });
     }

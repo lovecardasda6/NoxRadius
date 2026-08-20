@@ -50,7 +50,7 @@ if (!function_exists('email_gateway_config_save')) {
 }
 
 if (!function_exists('email_gateway_send')) {
-    function email_gateway_send(string $to, string $subject, string $htmlBody, ?int $userId = null): array
+    function email_gateway_send(string $to, string $subject, string $htmlBody, ?int $userId = null, array $attachments = []): array
     {
         $config = email_gateway_config();
 
@@ -184,17 +184,60 @@ if (!function_exists('email_gateway_send')) {
             return ['success' => false, 'error' => "DATA rejected: $response"];
         }
 
+        // Build MIME message — multipart/mixed when attachments are present.
+        $hasAttachments = !empty($attachments);
+        $boundary = 'NX_' . bin2hex(random_bytes(16));
+
         $headers  = "MIME-Version: 1.0\r\n";
         $headers .= "From: " . $fromName . " <" . $fromEmail . ">\r\n";
         $headers .= "To: <" . $to . ">\r\n";
         $headers .= "Subject: " . $subject . "\r\n";
         $headers .= "Date: " . date('r') . "\r\n";
         $headers .= "X-Mailer: NoxRadius-EmailGateway/1.0\r\n";
-        $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
-        $headers .= "Content-Transfer-Encoding: 7bit\r\n";
-        $headers .= "\r\n";
 
-        $fullMessage = $headers . $htmlBody . "\r\n.\r\n";
+        if ($hasAttachments) {
+            $headers .= "Content-Type: multipart/mixed; boundary=\"" . $boundary . "\"\r\n";
+            $headers .= "\r\n";
+
+            // HTML body part
+            $bodyPart  = "--" . $boundary . "\r\n";
+            $bodyPart .= "Content-Type: text/html; charset=UTF-8\r\n";
+            $bodyPart .= "Content-Transfer-Encoding: 7bit\r\n";
+            $bodyPart .= "\r\n";
+            $bodyPart .= $htmlBody . "\r\n";
+
+            // Attachment parts
+            foreach ($attachments as $filePath) {
+                $absPath = $filePath;
+                if (!str_starts_with($filePath, '/') && !preg_match('/^[A-Z]:\\\\/i', $filePath)) {
+                    $absPath = __DIR__ . '/../' . $filePath;
+                }
+                if (!is_file($absPath)) {
+                    continue;
+                }
+                $fileName = basename($absPath);
+                $fileData = file_get_contents($absPath);
+                $fileSize = strlen($fileData);
+                $encoded  = chunk_split(base64_encode($fileData));
+
+                $bodyPart .= "\r\n--" . $boundary . "\r\n";
+                $bodyPart .= "Content-Type: application/pdf; name=\"" . $fileName . "\"\r\n";
+                $bodyPart .= "Content-Transfer-Encoding: base64\r\n";
+                $bodyPart .= "Content-Disposition: attachment; filename=\"" . $fileName . "\"\r\n";
+                $bodyPart .= "Content-Length: " . $fileSize . "\r\n";
+                $bodyPart .= "\r\n";
+                $bodyPart .= $encoded;
+            }
+
+            $bodyPart .= "\r\n--" . $boundary . "--\r\n";
+            $fullMessage = $headers . $bodyPart . "\r\n.\r\n";
+        } else {
+            $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
+            $headers .= "Content-Transfer-Encoding: 7bit\r\n";
+            $headers .= "\r\n";
+            $fullMessage = $headers . $htmlBody . "\r\n.\r\n";
+        }
+
         _email_smtp_write($fp, $fullMessage, true);
 
         $response = _email_smtp_read($fp);
