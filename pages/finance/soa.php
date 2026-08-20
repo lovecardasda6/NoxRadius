@@ -8,6 +8,7 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/auth.php';
 require_once __DIR__ . '/../../helpers/payments.php';
+require_once __DIR__ . '/../../helpers/company.php';
 
 auth_require_permission('payments.reconcile');
 
@@ -51,7 +52,7 @@ $isPaid = $balanceDue <= 0;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Statement of Account - <?= htmlspecialchars($accountId) ?></title>
+    <title>Statement of Account - <?= htmlspecialchars(company_name()) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -101,7 +102,7 @@ $isPaid = $balanceDue <= 0;
     <div class="soa-container" style="padding: 2rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); min-height: 100vh;">
         <div class="soa-header d-flex justify-content-between align-items-start mb-4">
             <div>
-                <div class="soa-company"><?= htmlspecialchars($_SERVER['SERVER_NAME'] ?? 'NoxRadius') ?></div>
+                <div class="soa-company"><?= htmlspecialchars(company_name()) ?></div>
                 <div class="soa-title">Statement of Account</div>
             </div>
             <div class="text-end">
@@ -246,7 +247,7 @@ $isPaid = $balanceDue <= 0;
 
         <div class="soa-footer text-center text-muted small">
             <div>This is a computer-generated Statement of Account. No signature required.</div>
-            <div class="mt-1"><?= htmlspecialchars($_SERVER['SERVER_NAME'] ?? 'NoxRadius') ?> &mdash; Internet Service Provider</div>
+            <div class="mt-1"><?= htmlspecialchars(company_name()) ?> &mdash; <?= htmlspecialchars(company_config()['tagline'] ?? 'Internet Service Provider') ?></div>
         </div>
     </div>
 </body>

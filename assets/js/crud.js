@@ -2668,6 +2668,78 @@
     });
   };
 
+  CRUD.initCompanyInfo = function () {
+    var logoData = null;
+
+    $("#companyLogoBtn").off("click").on("click", function () {
+      $("#companyLogoInput").trigger("click");
+    });
+
+    $("#companyLogoInput").off("change").on("change", function () {
+      var file = this.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        CRUD.toast("error", "Logo must be 2MB or smaller.");
+        return;
+      }
+      if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) {
+        CRUD.toast("error", "Logo must be a JPEG, PNG, GIF, or WebP image.");
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        logoData = reader.result;
+        $("#logoPlaceholder").addClass("d-none");
+        $("#logoPreviewImg").removeClass("d-none").attr("src", logoData);
+        $("#companyLogoRemove").removeClass("d-none");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    $("#companyLogoRemove").off("click").on("click", function () {
+      logoData = null;
+      $("#companyLogoInput").val("");
+      $("#logoPreviewImg").addClass("d-none").attr("src", "");
+      $("#logoPlaceholder").removeClass("d-none");
+      $(this).addClass("d-none");
+    });
+
+    $("#companyInfoForm").off("submit").on("submit", function (e) {
+      e.preventDefault();
+      var btn = $("#companyInfoSaveBtn");
+      if (btn.length) {
+        btn.prop("disabled", true);
+      }
+      var data = $(this).serialize();
+      if (logoData) {
+        data += "&company_logo_data=" + encodeURIComponent(logoData);
+      }
+      $.ajax({
+        url: "../../ajax/company-info/config_save.php",
+        method: "POST",
+        data: data,
+        dataType: "json"
+      })
+        .done(function (res) {
+          if (res && res.success) {
+            CRUD.toast("success", res.message || "Company information saved!");
+            setTimeout(function () { location.reload(); }, 700);
+          } else {
+            CRUD.toast("error", (res && res.message) || "Failed to save.");
+            if (btn.length) {
+              btn.prop("disabled", false);
+            }
+          }
+        })
+        .fail(function () {
+          CRUD.toast("error", "Failed to save company information.");
+          if (btn.length) {
+            btn.prop("disabled", false);
+          }
+        });
+    });
+  };
+
   global.initCrud = function (module) {
     $(function () {
       if (typeof CRUD["init" + module[0].toUpperCase() + module.slice(1)] === "function") {

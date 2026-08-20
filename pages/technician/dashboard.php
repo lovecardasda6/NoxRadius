@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/technician.php';
 require_once __DIR__ . '/../../helpers/teams.php';
 require_once __DIR__ . '/../../helpers/csrf.php';
+require_once __DIR__ . '/../../helpers/company.php';
 
 tech_require();
 
@@ -130,7 +131,7 @@ $activePage = 'tech-dashboard';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Dashboard - NoxRadius Team</title>
+    <title>Dashboard - <?= htmlspecialchars(company_name()) ?> Team</title>
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="../../assets/pwa/manifest.json">
     <link rel="preconnect" href="https://fonts.googleapis.com">

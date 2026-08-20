@@ -63,7 +63,7 @@ if (!function_exists('email_gateway_send')) {
         }
 
         $fromEmail  = $config['from_email'] ?: $config['smtp_username'];
-        $fromName   = $config['from_name'] ?: 'NoxRadius';
+        $fromName   = $config['from_name'] ?: (function_exists('company_name') ? company_name() : 'NoxRadius');
         $host       = $config['smtp_host'];
         $port       = (int) $config['smtp_port'];
         $encryption = strtolower($config['smtp_encryption'] ?? 'tls');

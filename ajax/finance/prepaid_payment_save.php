@@ -12,7 +12,12 @@ require_once __DIR__ . '/../../helpers/validation.php';
 require_once __DIR__ . '/../../helpers/audit.php';
 require_once __DIR__ . '/../../helpers/payments.php';
 
-auth_require_permission('payments.reconcile');
+if (!auth_check()) {
+    json_response(false, 'Session expired. Please log in again.', [], 401);
+}
+if (!auth_can('payments.reconcile')) {
+    json_response(false, 'You do not have permission to record payments.', [], 403);
+}
 csrf_require();
 
 $input = trim_inputs($_POST);
@@ -165,17 +170,17 @@ try {
     $message = 'Prepaid payment recorded. ' . $days . ' day(s) added, expires ' . $expiration . '. ';
     if ($sms['skipped']) {
         $message .= 'No registered contact number for SMS.';
+    } elseif ($sms['queued'] > 0) {
+        $message .= 'Receipt SMS queued for ' . $sms['queued'] . ' number(s).';
     } elseif ($sms['failed'] > 0) {
-        $message .= 'Receipt SMS: ' . $sms['sent'] . ' sent, ' . $sms['failed'] . ' failed.';
-    } else {
-        $message .= 'Receipt SMS sent to ' . $sms['sent'] . ' number(s).';
+        $message .= 'Receipt SMS: ' . $sms['failed'] . ' failed to queue.';
     }
     if ($email['skipped']) {
-        $message .= ' No email notification sent (' . $email['error'] . ').';
-    } elseif ($email['success']) {
-        $message .= ' Email receipt sent.';
-    } else {
-        $message .= ' Email receipt failed.';
+        $message .= ' No email (' . $email['error'] . ').';
+    } elseif (!empty($email['queued'])) {
+        $message .= ' Email receipt queued.';
+    } elseif ($email['attempted'] && !$email['success']) {
+        $message .= ' Email receipt failed to queue.';
     }
 
     json_response(true, $message, [
@@ -189,5 +194,6 @@ try {
         'email' => $email,
     ]);
 } catch (Throwable $e) {
+    error_log('prepaid_payment_save error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
     json_response(false, 'Database error occurred.', [], 500);
 }

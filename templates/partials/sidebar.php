@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../../helpers/company.php';
+
 $activePage = $activePage ?? '';
 
 // Technicians see the technician dashboard as their primary Dashboard;
@@ -92,7 +94,8 @@ $sidebarNav = [
         ['page' => 'team-leader', 'label' => 'Team Leader', 'href' => BASE_URL . '/pages/teams/leader-dashboard.php', 'icon' => 'bi bi-diagram-2-fill', 'permission' => 'teams.view'],
     ]],
     ['section' => 'System', 'icon' => 'bi bi-gear-fill', 'items' => [
-        ['page' => 'sms-gateway', 'label' => 'SMS Gateway', 'href' => BASE_URL . '/pages/sms-gateway/index.php', 'icon' => 'bi bi-chat-dots', 'permission' => 'sms_gateway.view'],
+        ['page' => 'company-info',    'label' => 'Company Information', 'href' => BASE_URL . '/pages/company-info/index.php',    'icon' => 'bi bi-building',        'permission' => 'email_gateway.manage'],
+        ['page' => 'sms-gateway', 'label' => 'SMS Gateway',       'href' => BASE_URL . '/pages/sms-gateway/index.php',       'icon' => 'bi bi-chat-dots',       'permission' => 'sms_gateway.view'],
         ['page' => 'email-gateway', 'label' => 'Email Gateway', 'href' => BASE_URL . '/pages/email-gateway/index.php', 'icon' => 'bi bi-envelope', 'permission' => 'email_gateway.view'],
         ['page' => 'cron-jobs', 'label' => 'CRON Job', 'href' => BASE_URL . '/pages/cron-jobs/index.php', 'icon' => 'bi bi-clock', 'permission' => 'cron_jobs.view'],
         ['page' => 'database-backup', 'label' => 'Database Backup', 'href' => BASE_URL . '/pages/database-backup/index.php', 'icon' => 'bi bi-database-down', 'permission' => 'backups.view'],
@@ -108,8 +111,8 @@ $sidebarNav = [
 ?>
 <aside class="sidebar" id="appSidebar">
     <div class="sidebar-brand">
-        <span class="brand-icon">N</span>
-        <span>NoxRadius</span>
+        <span class="brand-icon"><?= htmlspecialchars(mb_substr(company_name(), 0, 1)) ?></span>
+        <span><?= htmlspecialchars(company_name()) ?></span>
     </div>
 
     <nav class="nav flex-column">

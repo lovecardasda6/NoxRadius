@@ -38,6 +38,12 @@ function cron_jobs_list(): array
             'description' => 'Sends payment and subscription reminders to subscribers.',
             'schedule' => 'Daily at 08:00',
         ],
+        'message_queue' => [
+            'file' => __DIR__ . '/../cron/process_queue.php',
+            'title' => 'Message Queue Processor',
+            'description' => 'Processes pending email and SMS messages from the queue for asynchronous delivery.',
+            'schedule' => 'Every minute',
+        ],
     ];
 }
 

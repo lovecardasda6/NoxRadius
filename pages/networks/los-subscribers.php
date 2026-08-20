@@ -10,6 +10,7 @@ require_once __DIR__ . '/../../helpers/auth.php';
 require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/olt.php';
 require_once __DIR__ . '/../../helpers/sms_gateway.php';
+require_once __DIR__ . '/../../helpers/company.php';
 
 auth_require_permission('networks.view');
 
@@ -275,7 +276,7 @@ $activePage = 'los-subscribers';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LOS Subscribers - NoxRadius</title>
+    <title>LOS Subscribers - <?= htmlspecialchars(company_name()) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">

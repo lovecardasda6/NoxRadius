@@ -16,8 +16,8 @@ $techNav = [
 ?>
 <aside class="sidebar tech-sidebar" id="appSidebar">
     <div class="sidebar-brand">
-        <span class="brand-icon tech-brand-icon">N</span>
-        <span>NoxRadius Team</span>
+        <span class="brand-icon tech-brand-icon"><?= htmlspecialchars(mb_substr(function_exists('company_name') ? company_name() : 'NoxRadius', 0, 1)) ?></span>
+        <span><?= htmlspecialchars(function_exists('company_name') ? company_name() : 'NoxRadius') ?> Team</span>
     </div>
 
     <nav class="nav flex-column">

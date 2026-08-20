@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS company_info (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    company_name VARCHAR(150) NOT NULL DEFAULT 'NoxRadius',
+    tagline VARCHAR(255) NOT NULL DEFAULT '',
+    company_address VARCHAR(500) NOT NULL DEFAULT '',
+    company_phone VARCHAR(50) NOT NULL DEFAULT '',
+    company_email VARCHAR(255) NOT NULL DEFAULT '',
+    company_logo LONGTEXT NULL,
+    created_by INT UNSIGNED NULL,
+    updated_by INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted_by INT UNSIGNED NULL,
+    deleted_at DATETIME NULL,
+    deleted_remarks VARCHAR(255) NULL,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

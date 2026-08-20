@@ -11,6 +11,7 @@ require_once __DIR__ . '/../../helpers/auth.php';
 require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/validation.php';
 require_once __DIR__ . '/../../helpers/email_gateway.php';
+require_once __DIR__ . '/../../helpers/company.php';
 
 auth_require_permission('email_gateway.manage');
 csrf_require();
@@ -31,9 +32,9 @@ $userId = auth_user_id();
 
 $result = email_gateway_send(
     $email,
-    'NoxRadius Test Email',
+    htmlspecialchars(company_name()) . ' Test Email',
     '<h3>Test Email</h3>'
-    . '<p>This is a test email sent from your NoxRadius Email Gateway.</p>'
+    . '<p>This is a test email sent from your ' . htmlspecialchars(company_name()) . ' Email Gateway.</p>'
     . '<p>If you received this message, your SMTP configuration is working correctly.</p>'
     . '<p><strong>Gateway:</strong> ' . htmlspecialchars($config['gateway_name']) . '</p>'
     . '<p><strong>SMTP Host:</strong> ' . htmlspecialchars($config['smtp_host']) . ':' . $config['smtp_port'] . '</p>'

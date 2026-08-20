@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/validation.php';
 require_once __DIR__ . '/../../helpers/technician.php';
+require_once __DIR__ . '/../../helpers/company.php';
 
 if (tech_check()) {
     header('Location: ' . BASE_URL . '/pages/technician/dashboard.php');
@@ -74,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Team Portal Sign In - NoxRadius</title>
+    <title>Team Portal Sign In - <?= htmlspecialchars(company_name()) ?></title>
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="../../assets/pwa/manifest.json">
     <link rel="preconnect" href="https://fonts.googleapis.com">

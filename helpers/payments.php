@@ -15,6 +15,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/sms_gateway.php';
 require_once __DIR__ . '/subscribers.php';
 require_once __DIR__ . '/freeradius.php';
+require_once __DIR__ . '/email_gateway.php';
+require_once __DIR__ . '/message_queue.php';
+require_once __DIR__ . '/company.php';
 
 if (!function_exists('prepaid_extension')) {
     /**
@@ -197,7 +200,7 @@ if (!function_exists('payment_receipt_message')) {
     function payment_receipt_message(string $firstName, string $accountId, string $planName, float $amount): string
     {
         $prefix = $firstName !== '' ? 'Hi ' . $firstName . ', ' : '';
-        $core = 'NoxRadius: Payment received PHP ' . number_format($amount, 2)
+        $core = company_name() . ': Payment received PHP ' . number_format($amount, 2)
             . ' for ' . $planName . ' (Acct ' . $accountId . '). Thank you!';
 
         if (mb_strlen($prefix . $core) > 160) {
@@ -210,10 +213,10 @@ if (!function_exists('payment_receipt_message')) {
 
 if (!function_exists('payment_send_receipts')) {
     /**
-     * Send the receipt SMS to every registered contact number and log each
-     * attempt in sms_logs. Never throws; failures are reported back.
+     * Enqueue the receipt SMS to every registered contact number for
+     * asynchronous delivery. Never throws; the outcome is reported back.
      *
-     * @return array{sent: int, failed: int, skipped: bool, failures: array}
+     * @return array{queued: int, sent: int, failed: int, skipped: bool, failures: array}
      */
     function payment_send_receipts(array $phones, string $message, ?int $sentBy): array
     {
@@ -221,7 +224,7 @@ if (!function_exists('payment_send_receipts')) {
         $unconfigured = $config === null;
         $disabled = !$unconfigured && (int) ($config['is_active'] ?? 0) !== 1;
 
-        $sent = 0;
+        $queued = 0;
         $failed = 0;
         $failures = [];
 
@@ -230,45 +233,33 @@ if (!function_exists('payment_send_receipts')) {
                 $error = $unconfigured
                     ? 'SMS gateway is not configured.'
                     : 'SMS gateway is disabled.';
-                db_insert('sms_logs', [
-                    'recipient' => $phone,
-                    'message' => $message,
-                    'status' => 'failed',
-                    'response' => null,
-                    'error_message' => $error,
-                    'sent_by' => $sentBy,
-                    'created_by' => $sentBy,
-                ]);
+                try {
+                    db_insert('sms_logs', [
+                        'recipient' => $phone,
+                        'message' => $message,
+                        'status' => 'failed',
+                        'response' => null,
+                        'error_message' => $error,
+                        'sent_by' => $sentBy,
+                        'created_by' => $sentBy,
+                    ]);
+                } catch (\Throwable $e) {
+                    error_log('SMS log insert failed: ' . $e->getMessage());
+                }
                 $failed++;
                 $failures[] = ['recipient' => $phone, 'error' => $error];
                 continue;
             }
 
-            $result = sms_gateway_send($config, $phone, $message);
-            $status = $result['success'] ? 'sent' : 'failed';
-
-            db_insert('sms_logs', [
-                'recipient' => $phone,
-                'message' => $message,
-                'status' => $status,
-                'response' => $result['response'] !== '' ? $result['response'] : null,
-                'error_message' => $result['error'] !== '' ? $result['error'] : null,
-                'sent_by' => $sentBy,
-                'created_by' => $sentBy,
-            ]);
-
-            if ($result['success']) {
-                $sent++;
-            } else {
-                $failed++;
-                $failures[] = ['recipient' => $phone, 'error' => $result['error']];
-            }
+            message_queue_push('sms', $phone, $message, null, $sentBy);
+            $queued++;
         }
 
         return [
-            'sent' => $sent,
-            'failed' => $failed,
-            'skipped' => count($phones) === 0,
+            'queued'   => $queued,
+            'sent'     => 0,
+            'failed'   => $failed,
+            'skipped'  => count($phones) === 0,
             'failures' => $failures,
         ];
     }
@@ -404,7 +395,7 @@ if (!function_exists('payment_prepaid_receipt_message')) {
     {
         $expiry = substr($expiresAt, 0, 16);
         $prefix = $firstName !== '' ? 'Hi ' . $firstName . ', ' : '';
-        $core = 'NoxRadius: Prepaid load PHP ' . number_format($amount, 2)
+        $core = company_name() . ': Prepaid load PHP ' . number_format($amount, 2)
             . ' for ' . $planName . ' (Acct ' . $accountId . '). Active until '
             . $expiry . '. Thank you!';
 
@@ -425,7 +416,7 @@ if (!function_exists('payment_prepaid_email_parts')) {
     function payment_prepaid_email_parts(string $firstName, string $accountId, string $planName, float $amount, string $expiresAt): array
     {
         $expiry = substr($expiresAt, 0, 16);
-        $subject = 'NoxRadius Prepaid Load Confirmation - ' . $accountId;
+        $subject = company_name() . ' Prepaid Load Confirmation - ' . $accountId;
 
         $body = 'Hello ' . ($firstName !== '' ? $firstName : 'Valued Subscriber') . ",\n\n"
             . 'Your prepaid load has been applied successfully.' . "\n\n"
@@ -433,7 +424,7 @@ if (!function_exists('payment_prepaid_email_parts')) {
             . 'Plan: ' . $planName . "\n"
             . 'Amount paid: PHP ' . number_format($amount, 2) . "\n"
             . 'Active until: ' . $expiry . "\n\n"
-            . 'Thank you for choosing NoxRadius!';
+            . 'Thank you for choosing ' . company_name() . '!';
 
         return ['subject' => $subject, 'body' => $body];
     }
@@ -441,36 +432,34 @@ if (!function_exists('payment_prepaid_email_parts')) {
 
 if (!function_exists('payment_send_email_receipt')) {
     /**
-     * Send the prepaid receipt email to the subscriber's registered email
-     * address when one is on file and PHP mail() is available. Never throws;
-     * the outcome is reported back for the UI.
+     * Enqueue the receipt email to the subscriber's registered email address
+     * for asynchronous delivery via the message queue. Never throws; the
+     * outcome is reported back for the UI.
      *
-     * @return array{attempted: bool, success: bool, skipped: bool, error: string}
+     * @return array{attempted: bool, success: bool, queued: bool, skipped: bool, error: string}
      */
     function payment_send_email_receipt(array $subscriber, string $subject, string $body): array
     {
         $email = trim((string) ($subscriber['email'] ?? ''));
         if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            return ['attempted' => false, 'success' => false, 'skipped' => true, 'error' => 'No valid email address on file.'];
+            return ['attempted' => false, 'success' => false, 'queued' => false, 'skipped' => true, 'error' => 'No valid email address on file.'];
         }
 
-        if (!function_exists('mail')) {
-            return ['attempted' => false, 'success' => false, 'skipped' => true, 'error' => 'Mail is not available on this server.'];
+        $config = email_gateway_config();
+        if (!$config || (int) $config['is_active'] !== 1) {
+            return ['attempted' => false, 'success' => false, 'queued' => false, 'skipped' => true, 'error' => 'Email gateway is not configured or inactive.'];
         }
 
-        $headers = implode("\r\n", [
-            'MIME-Version: 1.0',
-            'Content-Type: text/plain; charset=UTF-8',
-            'From: NoxRadius Billing <no-reply@noxradius.local>',
-        ]);
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        message_queue_push('email', $email, $body, $subject, $userId > 0 ? $userId : null);
 
-        try {
-            $ok = @mail($email, $subject, $body, $headers);
-        } catch (Throwable $e) {
-            $ok = false;
-        }
-
-        return ['attempted' => true, 'success' => (bool) $ok, 'skipped' => false, 'error' => $ok ? '' : 'Mail delivery failed.'];
+        return [
+            'attempted' => true,
+            'success'   => true,
+            'queued'    => true,
+            'skipped'   => false,
+            'error'     => '',
+        ];
     }
 }
 
@@ -1093,7 +1082,7 @@ if (!function_exists('payment_postpaid_receipt_message')) {
     {
         $expiry = date('M j, Y', strtotime($expiresAt));
         $prefix = $firstName !== '' ? 'Hi ' . $firstName . ', ' : '';
-        $core = 'NoxRadius: Payment of PHP ' . number_format($amount, 2)
+        $core = company_name() . ': Payment of PHP ' . number_format($amount, 2)
             . ' received for ' . $planName . ' (Acct ' . $accountId . ').'
             . ' Next due: ' . $expiry . '. Thank you!';
 
@@ -1114,7 +1103,7 @@ if (!function_exists('payment_postpaid_email_parts')) {
     function payment_postpaid_email_parts(string $firstName, string $accountId, string $planName, float $amount, string $expiresAt): array
     {
         $expiry = date('M j, Y', strtotime($expiresAt));
-        $subject = 'NoxRadius Payment Confirmation - ' . $accountId;
+        $subject = company_name() . ' Payment Confirmation - ' . $accountId;
 
         $body = 'Hello ' . ($firstName !== '' ? $firstName : 'Valued Subscriber') . ",\n\n"
             . 'Your payment has been successfully recorded.' . "\n\n"
@@ -1122,7 +1111,7 @@ if (!function_exists('payment_postpaid_email_parts')) {
             . 'Plan: ' . $planName . "\n"
             . 'Amount paid: PHP ' . number_format($amount, 2) . "\n"
             . 'Next due date: ' . $expiry . "\n\n"
-            . 'Thank you for choosing NoxRadius!';
+            . 'Thank you for choosing ' . company_name() . '!';
 
         return ['subject' => $subject, 'body' => $body];
     }

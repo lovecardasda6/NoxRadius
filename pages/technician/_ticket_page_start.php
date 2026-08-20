@@ -1,9 +1,10 @@
+<?php require_once __DIR__ . '/../../helpers/company.php'; ?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title><?= $h($ticket['subject']) ?> - NoxRadius Team</title>
+    <title><?= $h($ticket['subject']) ?> - <?= htmlspecialchars(company_name()) ?> Team</title>
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="../../assets/pwa/manifest.json">
     <link rel="preconnect" href="https://fonts.googleapis.com">

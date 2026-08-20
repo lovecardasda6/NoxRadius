@@ -11,6 +11,7 @@ require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/validation.php';
 require_once __DIR__ . '/../../helpers/audit.php';
 require_once __DIR__ . '/../../helpers/sms_gateway.php';
+require_once __DIR__ . '/../../helpers/message_queue.php';
 
 auth_require_permission('sms_gateway.manage');
 csrf_require();
@@ -54,30 +55,11 @@ if ((int) ($config['is_active'] ?? 0) !== 1) {
 }
 
 try {
-    $sent = 0;
-    $failed = 0;
-    $failures = [];
+    $queued = 0;
 
     foreach ($recipients as $recipientNumber) {
-        $result = sms_gateway_send($config, $recipientNumber, $message);
-
-        $status = $result['success'] ? 'sent' : 'failed';
-        db_insert('sms_logs', [
-            'recipient' => $recipientNumber,
-            'message' => $message,
-            'status' => $status,
-            'response' => $result['response'] !== '' ? $result['response'] : null,
-            'error_message' => $result['error'] !== '' ? $result['error'] : null,
-            'sent_by' => auth_user_id(),
-            'created_by' => auth_user_id(),
-        ]);
-
-        if ($result['success']) {
-            $sent++;
-        } else {
-            $failed++;
-            $failures[] = ['recipient' => $recipientNumber, 'error' => $result['error']];
-        }
+        message_queue_push('sms', $recipientNumber, $message, null, auth_user_id());
+        $queued++;
     }
 
     $total = count($recipients);
@@ -85,33 +67,18 @@ try {
     audit_log(
         'sms_gateway',
         'add',
-        'Sent SMS to ' . $total . ' recipient(s) via bulk send: ' . $sent . ' sent, ' . $failed . ' failed',
+        'Queued SMS to ' . $total . ' recipient(s) via bulk send: ' . $queued . ' queued',
         null,
-        audit_encode(['recipients' => $recipients, 'sent' => $sent, 'failed' => $failed])
+        audit_encode(['recipients' => $recipients, 'queued' => $queued])
     );
 
     if ($isBlast) {
-        sms_blast_record($blastZoneId, $blastZone, $message, $total, $sent, $failed);
+        sms_blast_record($blastZoneId, $blastZone, $message, $total, $queued, 0);
     }
 
-    if ($sent === 0) {
-        json_response(false, 'No SMS could be sent. ' . sms_failures_summary($failures));
-    }
-
-    if ($failed > 0) {
-        json_response(true, $sent . ' of ' . $total . ' SMS messages sent successfully. ' . sms_failures_summary($failures), [
-            'total' => $total,
-            'sent' => $sent,
-            'failed' => $failed,
-            'failures' => $failures,
-        ]);
-    }
-
-    json_response(true, 'All ' . $total . ' SMS message(s) sent successfully.', [
+    json_response(true, 'All ' . $total . ' SMS message(s) queued for delivery.', [
         'total' => $total,
-        'sent' => $sent,
-        'failed' => 0,
-        'failures' => [],
+        'queued' => $queued,
     ]);
 } catch (Throwable $e) {
     json_response(false, 'Database error occurred.', [], 500);

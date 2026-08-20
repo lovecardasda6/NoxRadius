@@ -252,45 +252,31 @@ function onu_alert_send_webhook(array $config, array $payload): array
 }
 
 /**
- * Send the alert SMS to the configured admin recipient(s) via the SMS gateway,
- * logging each send into sms_logs.
+ * Enqueue the alert SMS to the configured admin recipient(s) via the
+ * message queue for asynchronous delivery.
  *
- * @return array{sent: int, failed: int, failures: array}
+ * @return array{queued: int, failed: int, failures: array}
  */
 function onu_alert_send_sms(array $config, string $message): array
 {
     $gateway = sms_gateway_config();
     if ($gateway === null || (int) ($gateway['is_active'] ?? 0) !== 1) {
-        return ['sent' => 0, 'failed' => 0, 'failures' => []];
+        return ['queued' => 0, 'failed' => 0, 'failures' => []];
     }
 
     $recipients = sms_parse_recipients((string) ($config['alert_recipients'] ?? ''));
-    $sent = 0;
+    $queued = 0;
     $failed = 0;
     $failures = [];
 
+    require_once __DIR__ . '/message_queue.php';
+
     foreach ($recipients as $number) {
-        $result = sms_gateway_send($gateway, $number, $message);
-
-        db_insert('sms_logs', [
-            'recipient' => $number,
-            'message' => $message,
-            'status' => $result['success'] ? 'sent' : 'failed',
-            'response' => $result['response'] !== '' ? $result['response'] : null,
-            'error_message' => $result['error'] !== '' ? $result['error'] : null,
-            'sent_by' => null,
-            'created_by' => null,
-        ]);
-
-        if ($result['success']) {
-            $sent++;
-        } else {
-            $failed++;
-            $failures[] = ['recipient' => $number, 'error' => $result['error']];
-        }
+        message_queue_push('sms', $number, $message, null, null, 5);
+        $queued++;
     }
 
-    return ['sent' => $sent, 'failed' => $failed, 'failures' => $failures];
+    return ['queued' => $queued, 'failed' => $failed, 'failures' => $failures];
 }
 
 /**
@@ -323,7 +309,7 @@ function onu_alert_create(array $offender, array $config): int
 
     if ((int) ($config['sms_enabled'] ?? 0) === 1) {
         $channels['sms'] = onu_alert_send_sms($config, onu_alert_sms_message($offender, $subscriberName));
-        if ($channels['sms']['sent'] === 0) {
+        if ($channels['sms']['queued'] === 0) {
             $failedChannels[] = 'sms';
         }
     }
