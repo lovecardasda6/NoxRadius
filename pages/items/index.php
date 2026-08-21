@@ -28,7 +28,7 @@ if (!array_key_exists($activeTab, $tabs)) {
 }
 
 $plans = db_fetch_all(
-    'SELECT p.id, p.name, p.category, p.duration_days, p.speed, p.monthly_fee, p.description, p.is_active,
+    'SELECT p.id, p.name, p.category, p.duration_days, p.monthly_fee, p.description, p.is_active,
             (SELECT GROUP_CONCAT(CONCAT(r.attribute_name, \' \', r.op, \' \', r.value) ORDER BY r.id SEPARATOR \' | \')
              FROM internet_plan_reply r
              WHERE r.internet_plan_id = p.id AND r.deleted_at IS NULL) AS radreply_preview
@@ -100,7 +100,6 @@ $activePage = 'items-services';
                                             <th>Plan Name</th>
                                             <th>Category</th>
                                             <th>Duration</th>
-                                            <th>Speed</th>
                                             <th>Monthly Fee</th>
                                             <th>Description</th>
                                             <th>Radius Reply Attributes</th>
@@ -127,7 +126,6 @@ $activePage = 'items-services';
                                                         <span class="text-muted-c">—</span>
                                                     <?php endif; ?>
                                                 </td>
-                                                <td><?= $plan['speed'] !== '' ? htmlspecialchars($plan['speed']) : '<span class="text-muted-c">—</span>' ?></td>
                                                 <td>&#8369; <?= number_format((float) $plan['monthly_fee'], 2) ?></td>
                                                 <td><?= $plan['description'] !== '' ? htmlspecialchars($plan['description']) : '<span class="text-muted-c">—</span>' ?></td>
                                                 <td>

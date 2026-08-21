@@ -20,6 +20,7 @@ $formPlan = [
     'category' => 'Postpaid',
     'duration_days' => '',
     'monthly_fee' => '',
+    'speed' => '',
     'description' => '',
     'is_active' => 1,
 ];
@@ -59,11 +60,14 @@ $activePage = 'items-services';
     <?php include __DIR__ . '/../../templates/partials/topbar.php'; ?>
 
     <div class="page-content">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-            <div>
-                <h5 class="mb-0"><?= htmlspecialchars($pageTitle) ?></h5>
-                <span class="text-muted-c small"><?= $isEdit ? 'Update internet plan details' : 'Create a new internet plan offering' ?></span>
-            </div>
+        <div class="mb-2">
+            <a href="index.php?tab=internet-plan" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Return to Internet Plan
+            </a>
+        </div>
+        <div class="mb-3">
+            <h5 class="mb-0"><?= htmlspecialchars($pageTitle) ?></h5>
+            <span class="text-muted-c small"><?= $isEdit ? 'Update internet plan details' : 'Create a new internet plan offering' ?></span>
         </div>
 
         <form id="planForm" method="post" novalidate>
@@ -80,7 +84,7 @@ $activePage = 'items-services';
                         </div>
                         <div class="col-md-6">
                             <label for="monthly_fee" class="form-label">Price (PHP) <span class="text-danger">*</span></label>
-                            <input type="number" class="form-control" id="monthly_fee" name="monthly_fee" min="0" step="0.01" value="<?= htmlspecialchars((string) $formPlan['monthly_fee']) ?>" required>
+                            <input type="number" class="form-control" id="monthly_fee" name="monthly_fee" min="0" max="99999999.99" step="0.01" value="<?= htmlspecialchars((string) $formPlan['monthly_fee']) ?>" required>
                         </div>
                         <div class="col-md-6">
                             <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
@@ -94,6 +98,11 @@ $activePage = 'items-services';
                             <label for="duration_days" class="form-label">Duration (Days)</label>
                             <input type="number" class="form-control" id="duration_days" name="duration_days" min="1" step="1" value="<?= (int) ($formPlan['duration_days'] ?? 0) > 0 ? (int) $formPlan['duration_days'] : '' ?>">
                             <div class="form-text">For Prepaid plans: how many service days one payment of this plan's price buys (e.g. 3 for a 3-day load).</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="speed" class="form-label">Speed</label>
+                            <input type="text" class="form-control" id="speed" name="speed" maxlength="50" value="<?= htmlspecialchars($formPlan['speed']) ?>" placeholder="e.g. 100 Mbps">
+                            <div class="form-text">Visual representation only.</div>
                         </div>
                         <div class="col-md-6">
                             <label for="is_active" class="form-label">is Active</label>
@@ -213,10 +222,18 @@ $activePage = 'items-services';
             </div>
 
             <div class="d-flex justify-content-end gap-2 mb-4">
-                <a href="index.php?tab=internet-plan" class="btn btn-outline-secondary">Cancel</a>
+                <?php if ($isEdit): ?>
                 <button type="submit" class="btn btn-primary" id="planSaveBtn">
-                    <?= $isEdit ? 'Save Changes' : 'Add Internet Plan' ?>
+                    <i class="bi bi-check-lg"></i> Save Changes
                 </button>
+                <?php else: ?>
+                <button type="submit" class="btn btn-outline-primary" id="planSaveNewBtn" data-action="save_new">
+                    <i class="bi bi-plus-circle"></i> Save and Create New Plan
+                </button>
+                <button type="submit" class="btn btn-primary" id="planSaveBtn" data-action="save_profile">
+                    <i class="bi bi-save"></i> Save Plan and View
+                </button>
+                <?php endif; ?>
             </div>
         </form>
     </div>

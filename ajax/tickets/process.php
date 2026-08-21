@@ -8,6 +8,7 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/auth.php';
 require_once __DIR__ . '/../../helpers/csrf.php';
+require_once __DIR__ . '/../../helpers/validation.php';
 require_once __DIR__ . '/../../helpers/audit.php';
 
 // "Processing" is performed by technicians (staff) on existing tickets: they may update

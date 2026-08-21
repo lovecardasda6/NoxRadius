@@ -81,7 +81,41 @@ $timeline = db_fetch_all(
     ['p' => '%' . $fullName . '%']
 );
 
-$plans = db_fetch_all('SELECT id, name FROM internet_plans WHERE deleted_at IS NULL ORDER BY name');
+$planCategory = $s['plan_category'] ?? null;
+if ($planCategory !== null && $planCategory !== '') {
+    $plans = db_fetch_all(
+        'SELECT id, name FROM internet_plans
+         WHERE deleted_at IS NULL AND is_active = 1 AND category = :category
+         ORDER BY name',
+        ['category' => $planCategory]
+    );
+} else {
+    $plans = db_fetch_all(
+        'SELECT id, name FROM internet_plans
+         WHERE deleted_at IS NULL AND is_active = 1
+         ORDER BY name'
+    );
+}
+
+if ($s['plan_id'] !== null) {
+    $currentPlan = db_fetch_one(
+        'SELECT id, name FROM internet_plans WHERE id = :id AND deleted_at IS NULL',
+        ['id' => (int) $s['plan_id']]
+    );
+    if ($currentPlan !== null) {
+        $hasCurrentPlan = false;
+        foreach ($plans as $plan) {
+            if ((int) $plan['id'] === (int) $currentPlan['id']) {
+                $hasCurrentPlan = true;
+                break;
+            }
+        }
+        if (!$hasCurrentPlan) {
+            $plans[] = $currentPlan;
+            usort($plans, static fn (array $a, array $b): int => strcmp((string) $a['name'], (string) $b['name']));
+        }
+    }
+}
 
 $napNodes = db_fetch_all(
     'SELECT id, name, type FROM nodes

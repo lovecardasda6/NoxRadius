@@ -31,6 +31,9 @@ $monthlyFee = (string) ($input['monthly_fee'] ?? '');
 if ($monthlyFee === '' || !is_numeric($monthlyFee) || (float) $monthlyFee < 0) {
     json_response(false, 'Monthly fee must be a valid amount greater than or equal to zero.');
 }
+if ((float) $monthlyFee > 99999999.99) {
+    json_response(false, 'Monthly fee must not exceed 99,999,999.99.');
+}
 
 $category = (string) ($input['category'] ?? '');
 if ($category === '') {
@@ -57,6 +60,11 @@ if ($category === 'Prepaid') {
 $description = (string) ($input['description'] ?? '');
 if (mb_strlen($description) > 255) {
     json_response(false, 'Description must not exceed 255 characters.');
+}
+
+$speed = (string) ($input['speed'] ?? '');
+if (mb_strlen($speed) > 50) {
+    json_response(false, 'Speed must not exceed 50 characters.');
 }
 
 $checkAttributes = $input['check_attribute'] ?? [];
@@ -147,6 +155,7 @@ $data = [
     'duration_days' => $durationDays,
     'monthly_fee' => round((float) $monthlyFee, 2),
     'description' => $description,
+    'speed' => $speed,
     'is_active' => $isActive,
 ];
 
@@ -210,5 +219,6 @@ try {
 
     json_response(true, 'Internet plan added successfully.', ['id' => $newId]);
 } catch (Throwable $e) {
+    error_log('[plan_save] ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
     json_response(false, 'Database error occurred.', [], 500);
 }

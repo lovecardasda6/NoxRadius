@@ -1868,6 +1868,26 @@
       $(this).closest("tr").remove();
     });
 
+    var planFormAction = "save_profile";
+
+    function resetPlanForm() {
+      var form = $("#planForm")[0];
+      if (form) {
+        form.reset();
+      }
+      $("#planId").val("");
+      $("#category").val("Postpaid").trigger("change");
+      $("#is_active").val("1");
+      $("#duration_days").val("");
+      $("#checkAttrsTable tbody").empty().append(checkRowHtml());
+      $("#replyAttrsTable tbody").empty().append(replyRowHtml());
+      $("#name").trigger("focus");
+    }
+
+    $(document).off("click", "#planForm button[type='submit']").on("click", "#planForm button[type='submit']", function () {
+      planFormAction = $(this).data("action") || "save_profile";
+    });
+
     $("#planForm").off("submit").on("submit", function (e) {
       e.preventDefault();
 
@@ -1875,6 +1895,7 @@
       if (btn.length) {
         btn.prop("disabled", true);
       }
+      var isNew = !$("#planId").val();
       $.ajax({
         url: "../../ajax/items/plan_save.php",
         method: "POST",
@@ -1884,7 +1905,16 @@
         .done(function (res) {
           if (res && res.success) {
             CRUD.toast("success", res.message || "Internet plan saved!");
-            if (res.id && !$("#planId").val()) {
+            if (isNew && res.id) {
+              if (planFormAction === "save_new") {
+                resetPlanForm();
+              } else {
+                setTimeout(function () {
+                  window.location.href = "internet-plan-form.php?id=" + encodeURIComponent(res.id);
+                }, 700);
+                return;
+              }
+            } else if (res.id && !$("#planId").val()) {
               $("#planId").val(res.id);
             }
             if (btn.length) {

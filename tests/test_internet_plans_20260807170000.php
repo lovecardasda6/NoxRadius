@@ -95,7 +95,7 @@ check('plan form has category field', strpos($form, 'name="category"') !== false
 check('plan form has Postpaid option', strpos($form, 'value="Postpaid"') !== false);
 check('plan form has Prepaid option', strpos($form, 'value="Prepaid"') !== false);
 check('plan form has duration field', strpos($form, 'name="duration_days"') !== false);
-check('plan form has no speed field', strpos($form, 'name="speed"') === false);
+check('plan form has speed field', strpos($form, 'name="speed"') !== false);
 check('plan form has is active field', strpos($form, 'name="is_active"') !== false);
 check('plan form has reply attributes table', strpos($form, 'id="replyAttrsTable"') !== false);
 check('plan form has attribute inputs', strpos($form, 'name="attr_attribute[]"') !== false);

@@ -72,6 +72,7 @@ $sidebarNav = [
     ['section' => 'Finance', 'icon' => 'bi bi-cash-stack', 'items' => [
         ['page' => 'finance-transactions', 'label' => 'Transactions', 'href' => BASE_URL . '/pages/finance/transactions.php', 'icon' => 'bi bi-receipt', 'permission' => 'payments.reconcile'],
         ['page' => 'finance-payments', 'label' => 'Field Collections', 'href' => BASE_URL . '/pages/finance/field-collections.php', 'icon' => 'bi bi-wallet2', 'permission' => 'payments.reconcile'],
+        ['page' => 'retention-pipeline', 'label' => 'Retention Pipeline', 'href' => BASE_URL . '/pages/finance/retention-pipeline.php', 'icon' => 'bi bi-arrow-repeat', 'permission' => 'subscribers.view'],
     ]],
     ['section' => 'Networks', 'icon' => 'bi bi-hdd-network-fill', 'items' => [
         ['page' => 'nas', 'label' => 'NAS', 'href' => BASE_URL . '/pages/networks/nas.php', 'icon' => 'bi bi-router', 'permission' => 'networks.view'],
