@@ -88,6 +88,9 @@ $footerLinks = [
                 <button class="icon-btn" data-theme-toggle type="button" aria-label="Toggle theme">
                     <i class="bi bi-moon-stars-fill" data-theme-icon></i>
                 </button>
+                <a href="pages/subscriber-portal/login.php" class="btn btn-primary btn-sm">
+                    <i class="bi bi-person-circle me-1"></i>Subscriber Login
+                </a>
                 <a href="login.php" class="btn btn-outline-secondary btn-sm">Login</a>
             </div>
         </div>
@@ -266,7 +269,10 @@ $footerLinks = [
         <h2>Ready to Run Your Network?</h2>
         <p>Get started with NoxRadius — sign in to the management console or explore the project documentation.</p>
         <div class="d-flex justify-content-center gap-2 flex-wrap">
-            <a href="login.php" class="btn btn-light-custom">Login to Console</a>
+            <a href="pages/subscriber-portal/login.php" class="btn btn-light-custom">
+                <i class="bi bi-person-circle me-1"></i>Subscriber Login
+            </a>
+            <a href="login.php" class="btn btn-outline-light-custom">Login to Console</a>
             <a href="docs/walkthroughs/" class="btn btn-outline-light-custom">Read the Docs</a>
         </div>
     </div>
