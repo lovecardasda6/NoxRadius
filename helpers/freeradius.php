@@ -109,6 +109,33 @@ function freeradius_subscriber_reply_attributes(array $subscriber): array
     ) ?: [];
 }
 
+function freeradius_reject_apply(string $username): void
+{
+    $username = trim($username);
+    if ($username === '') {
+        return;
+    }
+
+    freeradius_reject_clear($username);
+
+    db_insert('radcheck', audit_add_columns([
+        'username' => $username,
+        'attribute' => 'Auth-Type',
+        'op' => ':=',
+        'value' => 'Reject',
+    ]));
+}
+
+function freeradius_reject_clear(string $username): void
+{
+    $username = trim($username);
+    if ($username === '') {
+        return;
+    }
+
+    db_delete('radcheck', 'username = :u AND attribute = :attr', ['u' => $username, 'attr' => 'Auth-Type']);
+}
+
 function freeradius_sync_subscriber(array $subscriber): array
 {
     $username = freeradius_username($subscriber);
@@ -226,6 +253,18 @@ function freeradius_sync_subscriber(array $subscriber): array
             'attribute' => 'Expiration',
             'op' => ':=',
             'value' => $expiration,
+        ];
+    }
+
+    // Suspended accounts are hard-rejected at the NAS regardless of any other
+    // check item (overrides the IPoE Auth-Type := Accept above). Renewals set
+    // the status back to active before re-syncing, which drops this row.
+    if (($subscriber['status'] ?? '') === 'suspended') {
+        $checkRows['Auth-Type'] = [
+            'username' => $username,
+            'attribute' => 'Auth-Type',
+            'op' => ':=',
+            'value' => 'Reject',
         ];
     }
 

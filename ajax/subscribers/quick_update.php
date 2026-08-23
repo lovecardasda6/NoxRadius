@@ -10,6 +10,7 @@ require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/validation.php';
 require_once __DIR__ . '/../../helpers/audit.php';
 require_once __DIR__ . '/../../helpers/subscribers.php';
+require_once __DIR__ . '/../../helpers/freeradius.php';
 
 auth_require_permission('subscribers.manage');
 csrf_require();
@@ -363,5 +364,16 @@ switch ($field) {
 }
 
 db_update('subscribers', audit_update_columns($after), 'id = :id', ['id' => $id]);
+
+// Renewing via an expiration edit lifts the suspended status and removes the
+// FreeRADIUS Auth-Type := Reject block pushed by the Expired Account Suspender
+// cron.
+if ($field === 'expiration'
+    && ($subscriber['status'] ?? '') === 'suspended'
+    && ($after['status'] ?? '') !== 'suspended'
+) {
+    freeradius_reject_clear(freeradius_username($subscriber));
+}
+
 audit_log('subscribers', 'update', "Updated {$label} for {$fullName}.", audit_encode($before), audit_encode($after));
 json_response(true, "{$label} updated.", ['previous_pppoe_username' => $previousPppoeUsername]);

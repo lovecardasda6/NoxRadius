@@ -11,6 +11,7 @@ require_once __DIR__ . '/../../helpers/csrf.php';
 require_once __DIR__ . '/../../helpers/validation.php';
 require_once __DIR__ . '/../../helpers/audit.php';
 require_once __DIR__ . '/../../helpers/subscribers.php';
+require_once __DIR__ . '/../../helpers/freeradius.php';
 
 auth_require_permission('subscribers.manage');
 csrf_require();
@@ -136,6 +137,13 @@ try {
         db_update('subscribers', audit_update_columns($data), 'id = :id', ['id' => $id]);
 
         $new = db_fetch_one('SELECT * FROM subscribers WHERE id = :id', ['id' => $id]);
+
+        // Leaving the suspended state lifts the FreeRADIUS Auth-Type := Reject
+        // block pushed by the Expired Account Suspender cron.
+        if (($existing['status'] ?? '') === 'suspended' && $status !== 'suspended') {
+            freeradius_reject_clear(freeradius_username($new));
+        }
+
         audit_log('subscribers', 'update', 'Updated subscriber ' . subscriber_full_name($new), audit_encode($existing), audit_encode($new));
 
         json_response(true, 'Subscriber updated successfully.', ['id' => $id]);

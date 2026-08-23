@@ -136,3 +136,79 @@ function subscriber_link_health_by_ids(array $subscriberIds): array
 
     return $keyed;
 }
+
+/**
+ * Suspend every ACTIVE subscriber whose expiration day has arrived or passed
+ * (day-only comparison — the time component is ignored) and push an
+ * Auth-Type := Reject check item to FreeRADIUS radcheck so the NAS hard-rejects
+ * the account even before the Expiration attribute is evaluated.
+ *
+ * Renewals lift the block: every renewal path sets the status back to active
+ * and re-syncs FreeRADIUS, which rebuilds radcheck without the Auth-Type row.
+ *
+ * @param string|null $today Run date (Y-m-d). Defaults to today in the
+ *                          configured application timezone.
+ * @return array{today: string, found: int, suspended: int, skipped_no_username: int}
+ */
+function subscriber_suspend_expired(?string $today = null): array
+{
+    require_once __DIR__ . '/freeradius.php';
+
+    if ($today === null) {
+        $config = require __DIR__ . '/../config/config.php';
+        $tz = new DateTimeZone((string) ($config['timezone'] ?? 'Asia/Manila'));
+        $today = (new DateTimeImmutable('now', $tz))->format('Y-m-d');
+    } else {
+        $today = substr(trim($today), 0, 10);
+    }
+
+    $rows = db_fetch_all(
+        "SELECT id, auth_type, pppoe_username, mac_address, radius_username, expiration_date
+         FROM subscribers
+         WHERE deleted_at IS NULL
+           AND status = 'active'
+           AND expiration_date IS NOT NULL
+           AND DATE(expiration_date) <= :today",
+        ['today' => $today]
+    );
+
+    $suspended = 0;
+    $skippedNoUsername = 0;
+
+    foreach ($rows as $row) {
+        $username = freeradius_username($row);
+
+        db_update(
+            'subscribers',
+            audit_update_columns(['status' => 'suspended']),
+            'id = :id',
+            ['id' => (int) $row['id']]
+        );
+
+        if ($username === '') {
+            $skippedNoUsername++;
+        } else {
+            freeradius_reject_apply($username);
+        }
+
+        $suspended++;
+
+        audit_log(
+            'subscribers',
+            'update',
+            'Auto-suspended expired account (expiration day '
+                . substr((string) $row['expiration_date'], 0, 10) . ') for '
+                . subscriber_full_name($row) . ' (' . subscriber_account_id((int) $row['id']) . ')'
+                . ($username !== '' ? ', pushed Auth-Type := Reject for ' . $username : ''),
+            audit_encode(['status' => 'active']),
+            audit_encode(['status' => 'suspended'])
+        );
+    }
+
+    return [
+        'today' => $today,
+        'found' => count($rows),
+        'suspended' => $suspended,
+        'skipped_no_username' => $skippedNoUsername,
+    ];
+}

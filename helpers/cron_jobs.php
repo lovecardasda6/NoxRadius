@@ -38,6 +38,12 @@ function cron_jobs_list(): array
             'description' => 'Sends payment and subscription reminders to subscribers.',
             'schedule' => 'Daily at 08:00',
         ],
+        'expire_suspender' => [
+            'file' => __DIR__ . '/../cron/expire_suspender.php',
+            'title' => 'Expired Account Suspender',
+            'description' => 'Suspends every active account whose expiration day has arrived or passed (day-only compare) and pushes an Auth-Type := Reject check item to FreeRADIUS radcheck. Renewals lift the block automatically.',
+            'schedule' => 'Daily at 18:00',
+        ],
         'message_queue' => [
             'file' => __DIR__ . '/../cron/process_queue.php',
             'title' => 'Message Queue Processor',
