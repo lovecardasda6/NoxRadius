@@ -1,0 +1,4381 @@
+{
+  "schema": 1,
+  "generated_at": "2026-11-27T08:17:42+08:00",
+  "project": {
+    "name": "NoxRadius",
+    "root": "NoxRadius",
+    "scanner": "Python 3.12.10",
+    "php_version": "8.1+ (project target)",
+    "stack": [
+      "PHP 8.1 (procedural, no framework)",
+      "PDO with MySQL (primary) and SQLite (factory/translation layer)",
+      "Bootstrap 5.3 + Bootstrap Icons",
+      "jQuery 3.7 + DataTables 1.13",
+      "Chart.js 4.4",
+      "Dompdf 3.1",
+      "Apache on Laragon (Windows)"
+    ],
+    "entry_points": [
+      "index.php",
+      "login.php",
+      "dashboard.php",
+      "logout.php",
+      "migration.php",
+      "seeder.php"
+    ]
+  },
+  "counts": {
+    "php_files": 349,
+    "pages": 85,
+    "ajax": 106,
+    "helpers": 27,
+    "migrations": 123,
+    "tables": 74,
+    "tests": 107,
+    "js_files": 16,
+    "css_files": 4
+  },
+  "modules": {
+    "audit": {
+      "pages": [
+        "pages/audit/index.php"
+      ],
+      "ajax": [],
+      "permissions": [
+        "audit.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "branches": {
+      "pages": [
+        "pages/branches/index.php"
+      ],
+      "ajax": [
+        "ajax/branches/delete.php",
+        "ajax/branches/save.php"
+      ],
+      "permissions": [
+        "branches.manage",
+        "branches.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "company-info": {
+      "pages": [
+        "pages/company-info/index.php"
+      ],
+      "ajax": [
+        "ajax/company-info/config_save.php"
+      ],
+      "permissions": [
+        "email_gateway.manage"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "cron-jobs": {
+      "pages": [
+        "pages/cron-jobs/index.php"
+      ],
+      "ajax": [
+        "ajax/cron-jobs/delete.php",
+        "ajax/cron-jobs/olt_poll_config_save.php",
+        "ajax/cron-jobs/onu_alert_config_save.php",
+        "ajax/cron-jobs/onu_alert_resolve.php",
+        "ajax/cron-jobs/ping_check.php",
+        "ajax/cron-jobs/ping_delete.php",
+        "ajax/cron-jobs/ping_save.php",
+        "ajax/cron-jobs/run.php",
+        "ajax/cron-jobs/save.php"
+      ],
+      "permissions": [
+        "cron_jobs.manage",
+        "cron_jobs.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "database-backup": {
+      "pages": [
+        "pages/database-backup/index.php"
+      ],
+      "ajax": [
+        "ajax/database-backup/create.php",
+        "ajax/database-backup/delete.php",
+        "ajax/database-backup/download.php"
+      ],
+      "permissions": [
+        "backups.manage",
+        "backups.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "departments": {
+      "pages": [
+        "pages/departments/index.php"
+      ],
+      "ajax": [],
+      "permissions": [],
+      "placeholder": true,
+      "placeholder_pages": 1,
+      "status": "placeholder"
+    },
+    "email-gateway": {
+      "pages": [
+        "pages/email-gateway/index.php"
+      ],
+      "ajax": [
+        "ajax/email-gateway/config_save.php",
+        "ajax/email-gateway/send_test.php"
+      ],
+      "permissions": [
+        "email_gateway.manage",
+        "email_gateway.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "employees": {
+      "pages": [
+        "pages/employees/index.php"
+      ],
+      "ajax": [
+        "ajax/employees/delete.php",
+        "ajax/employees/save.php"
+      ],
+      "permissions": [
+        "employees.manage",
+        "employees.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "finance": {
+      "pages": [
+        "pages/finance/field-collection-detail.php",
+        "pages/finance/field-collections.php",
+        "pages/finance/payment-proofs.php",
+        "pages/finance/retention-pipeline.php",
+        "pages/finance/soa.php",
+        "pages/finance/transactions.php"
+      ],
+      "ajax": [
+        "ajax/finance/office_payment_save.php",
+        "ajax/finance/or_config_save.php",
+        "ajax/finance/payment_proofs.php",
+        "ajax/finance/payment_remit.php",
+        "ajax/finance/prepaid_payment_save.php",
+        "ajax/finance/retention_interaction_save.php",
+        "ajax/finance/retention_interactions_list.php",
+        "ajax/finance/send_soa.php",
+        "ajax/finance/send_soa_payment.php",
+        "ajax/finance/subscriber_search.php"
+      ],
+      "permissions": [
+        "payments.reconcile",
+        "subscribers.manage",
+        "subscribers.view",
+        "tickets.create"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "inventory": {
+      "pages": [
+        "pages/inventory/index.php"
+      ],
+      "ajax": [],
+      "permissions": [],
+      "placeholder": true,
+      "placeholder_pages": 1,
+      "status": "placeholder"
+    },
+    "items": {
+      "pages": [
+        "pages/items/index.php",
+        "pages/items/internet-plan-form.php"
+      ],
+      "ajax": [
+        "ajax/items/plan_delete.php",
+        "ajax/items/plan_save.php"
+      ],
+      "permissions": [
+        "items.manage",
+        "items.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "live-maps": {
+      "pages": [
+        "pages/live-maps/index.php"
+      ],
+      "ajax": [],
+      "permissions": [
+        "subscribers.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "main": {
+      "pages": [
+        "pages/main/internal.php",
+        "pages/main/ip-config-view.php",
+        "pages/main/monitoring.php"
+      ],
+      "ajax": [],
+      "permissions": [
+        "internal.manage",
+        "internal.view",
+        "networks.manage",
+        "networks.view",
+        "subscribers.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "masterfile": {
+      "pages": [
+        "pages/masterfile/index.php"
+      ],
+      "ajax": [],
+      "permissions": [],
+      "placeholder": true,
+      "placeholder_pages": 1,
+      "status": "placeholder"
+    },
+    "networks": {
+      "pages": [
+        "pages/networks/health-monitoring.php",
+        "pages/networks/high-readings.php",
+        "pages/networks/ip-pool.php",
+        "pages/networks/live-map.php",
+        "pages/networks/los-subscribers.php",
+        "pages/networks/nas-view.php",
+        "pages/networks/nas.php",
+        "pages/networks/node-view.php",
+        "pages/networks/nodes.php",
+        "pages/networks/olt-management.php",
+        "pages/networks/onu-authorize.php",
+        "pages/networks/onu-info.php",
+        "pages/networks/topology-tree.php",
+        "pages/networks/unauthorized-onu-view.php",
+        "pages/networks/unauthorized-onu.php",
+        "pages/networks/vlans.php",
+        "pages/networks/waiting-auth.php",
+        "pages/networks/zones.php"
+      ],
+      "ajax": [
+        "ajax/networks/delete.php",
+        "ajax/networks/delete_nas.php",
+        "ajax/networks/node_approve.php",
+        "ajax/networks/node_image_delete.php",
+        "ajax/networks/node_image_upload.php",
+        "ajax/networks/node_images.php",
+        "ajax/networks/olt_delete.php",
+        "ajax/networks/olt_poll.php",
+        "ajax/networks/olt_poll_all.php",
+        "ajax/networks/olt_save.php",
+        "ajax/networks/onu_authorize.php",
+        "ajax/networks/onu_config_push.php",
+        "ajax/networks/onu_live_fetch.php",
+        "ajax/networks/ppp_profile_delete.php",
+        "ajax/networks/ppp_profile_save.php",
+        "ajax/networks/save.php",
+        "ajax/networks/save_nas.php",
+        "ajax/networks/search_nodes.php",
+        "ajax/networks/tag_onu.php",
+        "ajax/networks/unauthorized_onu_remove.php",
+        "ajax/networks/unauthorized_onu_tag.php",
+        "ajax/networks/vlan_delete.php",
+        "ajax/networks/vlan_save.php",
+        "ajax/networks/zone_delete.php",
+        "ajax/networks/zone_save.php"
+      ],
+      "permissions": [
+        "networks.manage",
+        "networks.view",
+        "sms_gateway.manage",
+        "subscribers.manage",
+        "subscribers.view",
+        "tickets.create"
+      ],
+      "placeholder": true,
+      "placeholder_pages": 3,
+      "status": "mixed"
+    },
+    "reports": {
+      "pages": [
+        "pages/reports/index.php"
+      ],
+      "ajax": [],
+      "permissions": [],
+      "placeholder": true,
+      "placeholder_pages": 1,
+      "status": "placeholder"
+    },
+    "roles": {
+      "pages": [
+        "pages/roles/index.php"
+      ],
+      "ajax": [
+        "ajax/roles/delete.php",
+        "ajax/roles/save.php"
+      ],
+      "permissions": [
+        "roles.manage",
+        "roles.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "sms-gateway": {
+      "pages": [
+        "pages/sms-gateway/index.php"
+      ],
+      "ajax": [
+        "ajax/sms-gateway/config_save.php",
+        "ajax/sms-gateway/send.php",
+        "ajax/sms-gateway/template_delete.php",
+        "ajax/sms-gateway/template_save.php"
+      ],
+      "permissions": [
+        "sms_gateway.manage",
+        "sms_gateway.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "subscriber-portal": {
+      "pages": [
+        "pages/subscriber-portal/_sidebar.php",
+        "pages/subscriber-portal/_topbar.php",
+        "pages/subscriber-portal/account.php",
+        "pages/subscriber-portal/index.php",
+        "pages/subscriber-portal/login.php",
+        "pages/subscriber-portal/logout.php",
+        "pages/subscriber-portal/register.php"
+      ],
+      "ajax": [
+        "ajax/subscriber-portal/add_account.php"
+      ],
+      "permissions": [],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "subscribers": {
+      "pages": [
+        "pages/subscribers/_form.php",
+        "pages/subscribers/add.php",
+        "pages/subscribers/edit.php",
+        "pages/subscribers/index.php",
+        "pages/subscribers/view.php"
+      ],
+      "ajax": [
+        "ajax/subscribers/delete.php",
+        "ajax/subscribers/execute_ppp.php",
+        "ajax/subscribers/nas_profiles.php",
+        "ajax/subscribers/plan_attributes.php",
+        "ajax/subscribers/quick_update.php",
+        "ajax/subscribers/radius_push.php",
+        "ajax/subscribers/save.php",
+        "ajax/subscribers/save_profile.php",
+        "ajax/subscribers/search.php"
+      ],
+      "permissions": [
+        "networks.view",
+        "subscribers.manage",
+        "subscribers.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "suppliers": {
+      "pages": [
+        "pages/suppliers/index.php"
+      ],
+      "ajax": [],
+      "permissions": [],
+      "placeholder": true,
+      "placeholder_pages": 1,
+      "status": "placeholder"
+    },
+    "teams": {
+      "pages": [
+        "pages/teams/index.php",
+        "pages/teams/leader-dashboard.php",
+        "pages/teams/technician-dashboard.php"
+      ],
+      "ajax": [
+        "ajax/teams/delete.php",
+        "ajax/teams/save.php",
+        "ajax/teams/toggle.php"
+      ],
+      "permissions": [
+        "teams.manage",
+        "teams.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "technician": {
+      "pages": [
+        "pages/technician/_sidebar.php",
+        "pages/technician/_ticket_affected_table.php",
+        "pages/technician/_ticket_page_end.php",
+        "pages/technician/_ticket_page_start.php",
+        "pages/technician/_ticket_process_form.php",
+        "pages/technician/_ticket_setup.php",
+        "pages/technician/_ticket_status_cards.php",
+        "pages/technician/_topbar.php",
+        "pages/technician/billing.php",
+        "pages/technician/dashboard.php",
+        "pages/technician/index.php",
+        "pages/technician/live-maps.php",
+        "pages/technician/login.php",
+        "pages/technician/logout.php",
+        "pages/technician/nodes.php",
+        "pages/technician/ticket-install.php",
+        "pages/technician/ticket-internal.php",
+        "pages/technician/ticket-repair.php",
+        "pages/technician/ticket.php",
+        "pages/technician/tickets.php"
+      ],
+      "ajax": [
+        "ajax/technician/composition_save.php",
+        "ajax/technician/document_image.php",
+        "ajax/technician/location_update.php",
+        "ajax/technician/node_images.php",
+        "ajax/technician/node_save.php",
+        "ajax/technician/payment_proofs.php",
+        "ajax/technician/payment_save.php",
+        "ajax/technician/payment_subscriber_search.php",
+        "ajax/technician/roster_save.php",
+        "ajax/technician/ticket_account_lookup.php",
+        "ajax/technician/ticket_download.php",
+        "ajax/technician/ticket_health.php",
+        "ajax/technician/ticket_process.php",
+        "ajax/technician/ticket_subscriber_search.php",
+        "ajax/technician/ticket_tag_subscriber.php"
+      ],
+      "permissions": [
+        "payments.collect",
+        "tickets.process",
+        "tickets.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "tickets": {
+      "pages": [
+        "pages/tickets/escalated.php",
+        "pages/tickets/index.php",
+        "pages/tickets/new.php",
+        "pages/tickets/qos.php",
+        "pages/tickets/view.php"
+      ],
+      "ajax": [
+        "ajax/tickets/close.php",
+        "ajax/tickets/delete.php",
+        "ajax/tickets/process.php",
+        "ajax/tickets/save.php",
+        "ajax/tickets/subscriber_health.php",
+        "ajax/tickets/team_location.php",
+        "ajax/tickets/technician_location.php"
+      ],
+      "permissions": [
+        "tickets.create",
+        "tickets.manage",
+        "tickets.process",
+        "tickets.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "users": {
+      "pages": [
+        "pages/users/index.php"
+      ],
+      "ajax": [
+        "ajax/users/delete.php",
+        "ajax/users/employee_search.php",
+        "ajax/users/save.php"
+      ],
+      "permissions": [
+        "users.manage",
+        "users.view"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "internal": {
+      "pages": [],
+      "ajax": [
+        "ajax/internal/ip_config_delete.php",
+        "ajax/internal/ip_config_note_delete.php",
+        "ajax/internal/ip_config_note_move.php",
+        "ajax/internal/ip_config_note_save.php",
+        "ajax/internal/ip_config_save.php"
+      ],
+      "permissions": [
+        "internal.manage"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    },
+    "message-queue": {
+      "pages": [],
+      "ajax": [
+        "ajax/message-queue/process.php"
+      ],
+      "permissions": [
+        "email_gateway.manage"
+      ],
+      "placeholder": false,
+      "placeholder_pages": 0,
+      "status": "active"
+    }
+  },
+  "pages": [
+    {
+      "path": "pages/audit/index.php",
+      "module": "audit",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "audit.view"
+      ],
+      "roles": [],
+      "active_page": "audit",
+      "title": "Audit Log",
+      "lines": 118
+    },
+    {
+      "path": "pages/branches/index.php",
+      "module": "branches",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "branches.manage",
+        "branches.view"
+      ],
+      "roles": [],
+      "active_page": "branches",
+      "title": "Branches",
+      "lines": 155
+    },
+    {
+      "path": "pages/company-info/index.php",
+      "module": "company-info",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "email_gateway.manage"
+      ],
+      "roles": [],
+      "active_page": "company-info",
+      "title": "Company Information",
+      "lines": 139
+    },
+    {
+      "path": "pages/cron-jobs/index.php",
+      "module": "cron-jobs",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "cron_jobs.manage",
+        "cron_jobs.view"
+      ],
+      "roles": [],
+      "active_page": "cron-jobs",
+      "title": "CRON Job",
+      "lines": 661
+    },
+    {
+      "path": "pages/database-backup/index.php",
+      "module": "database-backup",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "backups.manage",
+        "backups.view"
+      ],
+      "roles": [],
+      "active_page": "database-backup",
+      "title": "Database Backup",
+      "lines": 201
+    },
+    {
+      "path": "pages/departments/index.php",
+      "module": "departments",
+      "partial": false,
+      "placeholder": true,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": "departments",
+      "title": "Departments",
+      "lines": 9
+    },
+    {
+      "path": "pages/email-gateway/index.php",
+      "module": "email-gateway",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "email_gateway.manage",
+        "email_gateway.view"
+      ],
+      "roles": [],
+      "active_page": "email-gateway",
+      "title": "Email Gateway",
+      "lines": 264
+    },
+    {
+      "path": "pages/employees/index.php",
+      "module": "employees",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "employees.manage",
+        "employees.view"
+      ],
+      "roles": [],
+      "active_page": "employees",
+      "title": "Employees",
+      "lines": 228
+    },
+    {
+      "path": "pages/finance/field-collection-detail.php",
+      "module": "finance",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "active_page": "finance-payments",
+      "title": "Technician Payment Detail",
+      "lines": 287
+    },
+    {
+      "path": "pages/finance/field-collections.php",
+      "module": "finance",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "active_page": "finance-payments",
+      "title": "Field Collections",
+      "lines": 235
+    },
+    {
+      "path": "pages/finance/payment-proofs.php",
+      "module": "finance",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "active_page": "finance-proofs",
+      "title": "Payment Proofs",
+      "lines": 139
+    },
+    {
+      "path": "pages/finance/retention-pipeline.php",
+      "module": "finance",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "subscribers.manage",
+        "subscribers.view",
+        "tickets.create"
+      ],
+      "roles": [],
+      "active_page": "retention-pipeline",
+      "title": "Retention Pipeline",
+      "lines": 578
+    },
+    {
+      "path": "pages/finance/soa.php",
+      "module": "finance",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 57
+    },
+    {
+      "path": "pages/finance/transactions.php",
+      "module": "finance",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "active_page": "finance-transactions",
+      "title": "Transactions",
+      "lines": 724
+    },
+    {
+      "path": "pages/inventory/index.php",
+      "module": "inventory",
+      "partial": false,
+      "placeholder": true,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": "inventory",
+      "title": "Inventory",
+      "lines": 9
+    },
+    {
+      "path": "pages/items/index.php",
+      "module": "items",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "items.manage",
+        "items.view"
+      ],
+      "roles": [],
+      "active_page": "items-services",
+      "title": "Items and Services",
+      "lines": 187
+    },
+    {
+      "path": "pages/items/internet-plan-form.php",
+      "module": "items",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "items.manage"
+      ],
+      "roles": [],
+      "active_page": "items-services",
+      "title": null,
+      "lines": 263
+    },
+    {
+      "path": "pages/live-maps/index.php",
+      "module": "live-maps",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.view"
+      ],
+      "roles": [],
+      "active_page": "live-maps",
+      "title": "Subscribers Live Maps",
+      "lines": 250
+    },
+    {
+      "path": "pages/main/internal.php",
+      "module": "main",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "internal.manage",
+        "internal.view"
+      ],
+      "roles": [],
+      "active_page": "internal",
+      "title": "Internal",
+      "lines": 193
+    },
+    {
+      "path": "pages/main/ip-config-view.php",
+      "module": "main",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "internal.manage",
+        "internal.view"
+      ],
+      "roles": [],
+      "active_page": "internal",
+      "title": "IP Configuration - Internal",
+      "lines": 236
+    },
+    {
+      "path": "pages/main/monitoring.php",
+      "module": "main",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.manage",
+        "networks.view",
+        "subscribers.view"
+      ],
+      "roles": [],
+      "active_page": "monitoring",
+      "title": "Monitoring",
+      "lines": 493
+    },
+    {
+      "path": "pages/masterfile/index.php",
+      "module": "masterfile",
+      "partial": false,
+      "placeholder": true,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": "masterfile",
+      "title": "Masterfile",
+      "lines": 9
+    },
+    {
+      "path": "pages/networks/health-monitoring.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": true,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": "health-monitoring",
+      "title": "Health Monitoring",
+      "lines": 9
+    },
+    {
+      "path": "pages/networks/high-readings.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.view",
+        "tickets.create"
+      ],
+      "roles": [],
+      "active_page": "high-readings",
+      "title": "High Readings",
+      "lines": 210
+    },
+    {
+      "path": "pages/networks/ip-pool.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": true,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": "ip-pool",
+      "title": "IP Pool",
+      "lines": 9
+    },
+    {
+      "path": "pages/networks/live-map.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.view"
+      ],
+      "roles": [],
+      "active_page": "live-map",
+      "title": "Live Map",
+      "lines": 150
+    },
+    {
+      "path": "pages/networks/los-subscribers.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.view",
+        "sms_gateway.manage",
+        "tickets.create"
+      ],
+      "roles": [],
+      "active_page": "los-subscribers",
+      "title": "LOS Subscribers",
+      "lines": 1013
+    },
+    {
+      "path": "pages/networks/nas-view.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.manage",
+        "networks.view"
+      ],
+      "roles": [],
+      "active_page": "nas",
+      "title": "NAS - ",
+      "lines": 242
+    },
+    {
+      "path": "pages/networks/nas.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.manage",
+        "networks.view"
+      ],
+      "roles": [],
+      "active_page": "nas",
+      "title": "NAS",
+      "lines": 240
+    },
+    {
+      "path": "pages/networks/node-view.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.manage",
+        "networks.view"
+      ],
+      "roles": [],
+      "active_page": "nodes",
+      "title": "Node - ",
+      "lines": 486
+    },
+    {
+      "path": "pages/networks/nodes.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.manage",
+        "networks.view"
+      ],
+      "roles": [],
+      "active_page": "nodes",
+      "title": "Nodes",
+      "lines": 535
+    },
+    {
+      "path": "pages/networks/olt-management.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.manage",
+        "networks.view"
+      ],
+      "roles": [],
+      "active_page": "olt-management",
+      "title": "OLT Management",
+      "lines": 370
+    },
+    {
+      "path": "pages/networks/onu-authorize.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.view",
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "active_page": "waiting-auth",
+      "title": "Authorize ONU",
+      "lines": 349
+    },
+    {
+      "path": "pages/networks/onu-info.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.manage",
+        "networks.view",
+        "subscribers.manage",
+        "subscribers.view"
+      ],
+      "roles": [],
+      "active_page": "monitoring",
+      "title": "ONU Information",
+      "lines": 942
+    },
+    {
+      "path": "pages/networks/topology-tree.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": true,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": "topology-tree",
+      "title": "Topology Tree",
+      "lines": 9
+    },
+    {
+      "path": "pages/networks/unauthorized-onu-view.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.view",
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "active_page": "unauthorized-onu",
+      "title": "Unauthorized ONU - View",
+      "lines": 302
+    },
+    {
+      "path": "pages/networks/unauthorized-onu.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.manage",
+        "networks.view",
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "active_page": "unauthorized-onu",
+      "title": "Unauthorized ONU",
+      "lines": 382
+    },
+    {
+      "path": "pages/networks/vlans.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.manage",
+        "networks.view"
+      ],
+      "roles": [],
+      "active_page": "vlans",
+      "title": "VLANs",
+      "lines": 221
+    },
+    {
+      "path": "pages/networks/waiting-auth.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.view",
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "active_page": "waiting-auth",
+      "title": "Waiting Auth",
+      "lines": 340
+    },
+    {
+      "path": "pages/networks/zones.php",
+      "module": "networks",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.manage",
+        "networks.view"
+      ],
+      "roles": [],
+      "active_page": "zones",
+      "title": "Zones",
+      "lines": 212
+    },
+    {
+      "path": "pages/reports/index.php",
+      "module": "reports",
+      "partial": false,
+      "placeholder": true,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": "reports",
+      "title": "Report Manager",
+      "lines": 9
+    },
+    {
+      "path": "pages/roles/index.php",
+      "module": "roles",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "roles.manage",
+        "roles.view"
+      ],
+      "roles": [],
+      "active_page": "roles",
+      "title": "Roles",
+      "lines": 190
+    },
+    {
+      "path": "pages/sms-gateway/index.php",
+      "module": "sms-gateway",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "sms_gateway.manage",
+        "sms_gateway.view"
+      ],
+      "roles": [],
+      "active_page": "sms-gateway",
+      "title": "SMS Gateway",
+      "lines": 359
+    },
+    {
+      "path": "pages/subscriber-portal/_sidebar.php",
+      "module": "subscriber-portal",
+      "partial": true,
+      "placeholder": false,
+      "bootstrap": false,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 30
+    },
+    {
+      "path": "pages/subscriber-portal/_topbar.php",
+      "module": "subscriber-portal",
+      "partial": true,
+      "placeholder": false,
+      "bootstrap": false,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 60
+    },
+    {
+      "path": "pages/subscriber-portal/account.php",
+      "module": "subscriber-portal",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "sub_portal_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": "sub-accounts",
+      "title": null,
+      "lines": 337
+    },
+    {
+      "path": "pages/subscriber-portal/index.php",
+      "module": "subscriber-portal",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "sub_portal_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": "sub-accounts",
+      "title": "My Accounts",
+      "lines": 127
+    },
+    {
+      "path": "pages/subscriber-portal/login.php",
+      "module": "subscriber-portal",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "sub_portal_check"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 131
+    },
+    {
+      "path": "pages/subscriber-portal/logout.php",
+      "module": "subscriber-portal",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 13
+    },
+    {
+      "path": "pages/subscriber-portal/register.php",
+      "module": "subscriber-portal",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "sub_portal_check"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 150
+    },
+    {
+      "path": "pages/subscribers/_form.php",
+      "module": "subscribers",
+      "partial": true,
+      "placeholder": false,
+      "bootstrap": false,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 236
+    },
+    {
+      "path": "pages/subscribers/add.php",
+      "module": "subscribers",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "active_page": "subscribers",
+      "title": "Add New Subscriber",
+      "lines": 90
+    },
+    {
+      "path": "pages/subscribers/edit.php",
+      "module": "subscribers",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "active_page": "subscribers",
+      "title": "Edit Subscriber",
+      "lines": 68
+    },
+    {
+      "path": "pages/subscribers/index.php",
+      "module": "subscribers",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "subscribers.manage",
+        "subscribers.view"
+      ],
+      "roles": [],
+      "active_page": "subscribers",
+      "title": "Subscribers",
+      "lines": 186
+    },
+    {
+      "path": "pages/subscribers/view.php",
+      "module": "subscribers",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "subscribers.manage",
+        "subscribers.view"
+      ],
+      "roles": [],
+      "active_page": "subscribers",
+      "title": "Subscriber Profile",
+      "lines": 2353
+    },
+    {
+      "path": "pages/suppliers/index.php",
+      "module": "suppliers",
+      "partial": false,
+      "placeholder": true,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": "supplier",
+      "title": "Supplier",
+      "lines": 9
+    },
+    {
+      "path": "pages/teams/index.php",
+      "module": "teams",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "teams.manage",
+        "teams.view"
+      ],
+      "roles": [],
+      "active_page": "team-list",
+      "title": "Team",
+      "lines": 322
+    },
+    {
+      "path": "pages/teams/leader-dashboard.php",
+      "module": "teams",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "teams.manage",
+        "teams.view"
+      ],
+      "roles": [],
+      "active_page": "team-leader",
+      "title": "Team Leader Dashboard",
+      "lines": 266
+    },
+    {
+      "path": "pages/teams/technician-dashboard.php",
+      "module": "teams",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "teams.view"
+      ],
+      "roles": [],
+      "active_page": "technician-dashboard",
+      "title": "Technician Dashboard",
+      "lines": 222
+    },
+    {
+      "path": "pages/technician/_sidebar.php",
+      "module": "technician",
+      "partial": true,
+      "placeholder": false,
+      "bootstrap": false,
+      "guards": [
+        "tech_can"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 70
+    },
+    {
+      "path": "pages/technician/_ticket_affected_table.php",
+      "module": "technician",
+      "partial": true,
+      "placeholder": false,
+      "bootstrap": false,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 109
+    },
+    {
+      "path": "pages/technician/_ticket_page_end.php",
+      "module": "technician",
+      "partial": true,
+      "placeholder": false,
+      "bootstrap": false,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 279
+    },
+    {
+      "path": "pages/technician/_ticket_page_start.php",
+      "module": "technician",
+      "partial": true,
+      "placeholder": false,
+      "bootstrap": false,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 211
+    },
+    {
+      "path": "pages/technician/_ticket_process_form.php",
+      "module": "technician",
+      "partial": true,
+      "placeholder": false,
+      "bootstrap": false,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 38
+    },
+    {
+      "path": "pages/technician/_ticket_setup.php",
+      "module": "technician",
+      "partial": true,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 163
+    },
+    {
+      "path": "pages/technician/_ticket_status_cards.php",
+      "module": "technician",
+      "partial": true,
+      "placeholder": false,
+      "bootstrap": false,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 73
+    },
+    {
+      "path": "pages/technician/_topbar.php",
+      "module": "technician",
+      "partial": true,
+      "placeholder": false,
+      "bootstrap": false,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 23
+    },
+    {
+      "path": "pages/technician/billing.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "tech_require",
+        "tech_require_permission"
+      ],
+      "permissions": [
+        "payments.collect"
+      ],
+      "roles": [],
+      "active_page": "tech-billing",
+      "title": "Payment Received",
+      "lines": 325
+    },
+    {
+      "path": "pages/technician/dashboard.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": "tech-dashboard",
+      "title": null,
+      "lines": 455
+    },
+    {
+      "path": "pages/technician/index.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 12
+    },
+    {
+      "path": "pages/technician/live-maps.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": "live-maps",
+      "title": "Live Maps",
+      "lines": 245
+    },
+    {
+      "path": "pages/technician/login.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "tech_check"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 127
+    },
+    {
+      "path": "pages/technician/logout.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 13
+    },
+    {
+      "path": "pages/technician/nodes.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": "nodes",
+      "title": "Nodes",
+      "lines": 555
+    },
+    {
+      "path": "pages/technician/ticket-install.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 377
+    },
+    {
+      "path": "pages/technician/ticket-internal.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 86
+    },
+    {
+      "path": "pages/technician/ticket-repair.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 154
+    },
+    {
+      "path": "pages/technician/ticket.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": null,
+      "title": null,
+      "lines": 39
+    },
+    {
+      "path": "pages/technician/tickets.php",
+      "module": "technician",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "active_page": "tech-tickets",
+      "title": "Tickets",
+      "lines": 277
+    },
+    {
+      "path": "pages/tickets/escalated.php",
+      "module": "tickets",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "tickets.manage",
+        "tickets.view"
+      ],
+      "roles": [],
+      "active_page": "ticket-escalated",
+      "title": "Escalated Tickets",
+      "lines": 203
+    },
+    {
+      "path": "pages/tickets/index.php",
+      "module": "tickets",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "tickets.create",
+        "tickets.manage",
+        "tickets.process",
+        "tickets.view"
+      ],
+      "roles": [],
+      "active_page": "ticket-list",
+      "title": "Ticket List",
+      "lines": 265
+    },
+    {
+      "path": "pages/tickets/new.php",
+      "module": "tickets",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "tickets.create"
+      ],
+      "roles": [],
+      "active_page": "ticket-new",
+      "title": "New Ticket",
+      "lines": 626
+    },
+    {
+      "path": "pages/tickets/qos.php",
+      "module": "tickets",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "tickets.manage",
+        "tickets.view"
+      ],
+      "roles": [],
+      "active_page": "ticket-qos",
+      "title": "Quality of Service - QoS",
+      "lines": 446
+    },
+    {
+      "path": "pages/tickets/view.php",
+      "module": "tickets",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "tickets.create",
+        "tickets.manage",
+        "tickets.process",
+        "tickets.view"
+      ],
+      "roles": [],
+      "active_page": "ticket-list",
+      "title": "Ticket #",
+      "lines": 664
+    },
+    {
+      "path": "pages/users/index.php",
+      "module": "users",
+      "partial": false,
+      "placeholder": false,
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission",
+        "auth_can"
+      ],
+      "permissions": [
+        "users.manage",
+        "users.view"
+      ],
+      "roles": [],
+      "active_page": "users",
+      "title": "Users",
+      "lines": 268
+    }
+  ],
+  "ajax": [
+    {
+      "path": "ajax/branches/delete.php",
+      "module": "branches",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "branches.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 31
+    },
+    {
+      "path": "ajax/branches/save.php",
+      "module": "branches",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "branches.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 49
+    },
+    {
+      "path": "ajax/company-info/config_save.php",
+      "module": "company-info",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "email_gateway.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 67
+    },
+    {
+      "path": "ajax/cron-jobs/delete.php",
+      "module": "cron-jobs",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "cron_jobs.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 38
+    },
+    {
+      "path": "ajax/cron-jobs/olt_poll_config_save.php",
+      "module": "cron-jobs",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "cron_jobs.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 54
+    },
+    {
+      "path": "ajax/cron-jobs/onu_alert_config_save.php",
+      "module": "cron-jobs",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "cron_jobs.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 91
+    },
+    {
+      "path": "ajax/cron-jobs/onu_alert_resolve.php",
+      "module": "cron-jobs",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "cron_jobs.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 44
+    },
+    {
+      "path": "ajax/cron-jobs/ping_check.php",
+      "module": "cron-jobs",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "cron_jobs.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 78
+    },
+    {
+      "path": "ajax/cron-jobs/ping_delete.php",
+      "module": "cron-jobs",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "cron_jobs.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 38
+    },
+    {
+      "path": "ajax/cron-jobs/ping_save.php",
+      "module": "cron-jobs",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "cron_jobs.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 86
+    },
+    {
+      "path": "ajax/cron-jobs/run.php",
+      "module": "cron-jobs",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "cron_jobs.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 47
+    },
+    {
+      "path": "ajax/cron-jobs/save.php",
+      "module": "cron-jobs",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "cron_jobs.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 78
+    },
+    {
+      "path": "ajax/database-backup/create.php",
+      "module": "database-backup",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "backups.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 18
+    },
+    {
+      "path": "ajax/database-backup/delete.php",
+      "module": "database-backup",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "backups.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 19
+    },
+    {
+      "path": "ajax/database-backup/download.php",
+      "module": "database-backup",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "backups.manage"
+      ],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": true,
+      "lines": 35
+    },
+    {
+      "path": "ajax/email-gateway/config_save.php",
+      "module": "email-gateway",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "email_gateway.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 55
+    },
+    {
+      "path": "ajax/email-gateway/send_test.php",
+      "module": "email-gateway",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "email_gateway.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 43
+    },
+    {
+      "path": "ajax/employees/delete.php",
+      "module": "employees",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "employees.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 37
+    },
+    {
+      "path": "ajax/employees/save.php",
+      "module": "employees",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "employees.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 207
+    },
+    {
+      "path": "ajax/finance/office_payment_save.php",
+      "module": "finance",
+      "bootstrap": true,
+      "guards": [
+        "auth_check",
+        "auth_can"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 206
+    },
+    {
+      "path": "ajax/finance/or_config_save.php",
+      "module": "finance",
+      "bootstrap": true,
+      "guards": [
+        "auth_check",
+        "auth_can"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 71
+    },
+    {
+      "path": "ajax/finance/payment_proofs.php",
+      "module": "finance",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": false,
+      "get": true,
+      "lines": 33
+    },
+    {
+      "path": "ajax/finance/payment_remit.php",
+      "module": "finance",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 76
+    },
+    {
+      "path": "ajax/finance/prepaid_payment_save.php",
+      "module": "finance",
+      "bootstrap": true,
+      "guards": [
+        "auth_check",
+        "auth_can"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 213
+    },
+    {
+      "path": "ajax/finance/retention_interaction_save.php",
+      "module": "finance",
+      "bootstrap": true,
+      "guards": [
+        "auth_check",
+        "auth_can"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 88
+    },
+    {
+      "path": "ajax/finance/retention_interactions_list.php",
+      "module": "finance",
+      "bootstrap": true,
+      "guards": [
+        "auth_check",
+        "auth_can"
+      ],
+      "permissions": [
+        "subscribers.view"
+      ],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": true,
+      "lines": 43
+    },
+    {
+      "path": "ajax/finance/send_soa.php",
+      "module": "finance",
+      "bootstrap": true,
+      "guards": [
+        "auth_check",
+        "auth_can"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 79
+    },
+    {
+      "path": "ajax/finance/send_soa_payment.php",
+      "module": "finance",
+      "bootstrap": true,
+      "guards": [
+        "auth_check",
+        "auth_can"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 87
+    },
+    {
+      "path": "ajax/finance/subscriber_search.php",
+      "module": "finance",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "payments.reconcile"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": false,
+      "get": true,
+      "lines": 17
+    },
+    {
+      "path": "ajax/internal/ip_config_delete.php",
+      "module": "internal",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "internal.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 38
+    },
+    {
+      "path": "ajax/internal/ip_config_note_delete.php",
+      "module": "internal",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "internal.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 34
+    },
+    {
+      "path": "ajax/internal/ip_config_note_move.php",
+      "module": "internal",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "internal.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 40
+    },
+    {
+      "path": "ajax/internal/ip_config_note_save.php",
+      "module": "internal",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "internal.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 84
+    },
+    {
+      "path": "ajax/internal/ip_config_save.php",
+      "module": "internal",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "internal.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 76
+    },
+    {
+      "path": "ajax/items/plan_delete.php",
+      "module": "items",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "items.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 32
+    },
+    {
+      "path": "ajax/items/plan_save.php",
+      "module": "items",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "items.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 219
+    },
+    {
+      "path": "ajax/message-queue/process.php",
+      "module": "message-queue",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "email_gateway.manage"
+      ],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": false,
+      "lines": 14
+    },
+    {
+      "path": "ajax/networks/delete.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 31
+    },
+    {
+      "path": "ajax/networks/delete_nas.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 31
+    },
+    {
+      "path": "ajax/networks/node_approve.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 32
+    },
+    {
+      "path": "ajax/networks/node_image_delete.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 33
+    },
+    {
+      "path": "ajax/networks/node_image_upload.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 69
+    },
+    {
+      "path": "ajax/networks/node_images.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.view"
+      ],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": true,
+      "lines": 26
+    },
+    {
+      "path": "ajax/networks/olt_delete.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 30
+    },
+    {
+      "path": "ajax/networks/olt_poll.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 30
+    },
+    {
+      "path": "ajax/networks/olt_poll_all.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": false,
+      "get": false,
+      "lines": 29
+    },
+    {
+      "path": "ajax/networks/olt_save.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 108
+    },
+    {
+      "path": "ajax/networks/onu_authorize.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 156
+    },
+    {
+      "path": "ajax/networks/onu_config_push.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": false,
+      "get": false,
+      "lines": 57
+    },
+    {
+      "path": "ajax/networks/onu_live_fetch.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.view"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 55
+    },
+    {
+      "path": "ajax/networks/ppp_profile_delete.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 31
+    },
+    {
+      "path": "ajax/networks/ppp_profile_save.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 55
+    },
+    {
+      "path": "ajax/networks/save.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 146
+    },
+    {
+      "path": "ajax/networks/save_nas.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 73
+    },
+    {
+      "path": "ajax/networks/search_nodes.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.view"
+      ],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": true,
+      "lines": 40
+    },
+    {
+      "path": "ajax/networks/tag_onu.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 101
+    },
+    {
+      "path": "ajax/networks/unauthorized_onu_remove.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_check",
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 62
+    },
+    {
+      "path": "ajax/networks/unauthorized_onu_tag.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 123
+    },
+    {
+      "path": "ajax/networks/vlan_delete.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 29
+    },
+    {
+      "path": "ajax/networks/vlan_save.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 56
+    },
+    {
+      "path": "ajax/networks/zone_delete.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 29
+    },
+    {
+      "path": "ajax/networks/zone_save.php",
+      "module": "networks",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "networks.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 53
+    },
+    {
+      "path": "ajax/roles/delete.php",
+      "module": "roles",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "roles.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 39
+    },
+    {
+      "path": "ajax/roles/save.php",
+      "module": "roles",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "roles.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 98
+    },
+    {
+      "path": "ajax/sms-gateway/config_save.php",
+      "module": "sms-gateway",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "sms_gateway.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 45
+    },
+    {
+      "path": "ajax/sms-gateway/send.php",
+      "module": "sms-gateway",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "sms_gateway.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 80
+    },
+    {
+      "path": "ajax/sms-gateway/template_delete.php",
+      "module": "sms-gateway",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "sms_gateway.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 33
+    },
+    {
+      "path": "ajax/sms-gateway/template_save.php",
+      "module": "sms-gateway",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "sms_gateway.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 57
+    },
+    {
+      "path": "ajax/subscriber-portal/add_account.php",
+      "module": "subscriber-portal",
+      "bootstrap": true,
+      "guards": [
+        "sub_portal_check"
+      ],
+      "permissions": [],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 62
+    },
+    {
+      "path": "ajax/subscribers/delete.php",
+      "module": "subscribers",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 33
+    },
+    {
+      "path": "ajax/subscribers/execute_ppp.php",
+      "module": "subscribers",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 87
+    },
+    {
+      "path": "ajax/subscribers/nas_profiles.php",
+      "module": "subscribers",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.view"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 28
+    },
+    {
+      "path": "ajax/subscribers/plan_attributes.php",
+      "module": "subscribers",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.view"
+      ],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": true,
+      "lines": 40
+    },
+    {
+      "path": "ajax/subscribers/quick_update.php",
+      "module": "subscribers",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 374
+    },
+    {
+      "path": "ajax/subscribers/radius_push.php",
+      "module": "subscribers",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 96
+    },
+    {
+      "path": "ajax/subscribers/save.php",
+      "module": "subscribers",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 157
+    },
+    {
+      "path": "ajax/subscribers/save_profile.php",
+      "module": "subscribers",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "subscribers.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 91
+    },
+    {
+      "path": "ajax/subscribers/search.php",
+      "module": "subscribers",
+      "bootstrap": true,
+      "guards": [
+        "auth_can"
+      ],
+      "permissions": [
+        "networks.view",
+        "subscribers.view"
+      ],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": true,
+      "lines": 58
+    },
+    {
+      "path": "ajax/teams/delete.php",
+      "module": "teams",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "teams.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 31
+    },
+    {
+      "path": "ajax/teams/save.php",
+      "module": "teams",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "teams.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 113
+    },
+    {
+      "path": "ajax/teams/toggle.php",
+      "module": "teams",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "teams.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 33
+    },
+    {
+      "path": "ajax/technician/composition_save.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 106
+    },
+    {
+      "path": "ajax/technician/document_image.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require",
+        "tech_require_permission"
+      ],
+      "permissions": [
+        "tickets.process"
+      ],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": true,
+      "lines": 29
+    },
+    {
+      "path": "ajax/technician/location_update.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 127
+    },
+    {
+      "path": "ajax/technician/node_images.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": true,
+      "lines": 28
+    },
+    {
+      "path": "ajax/technician/node_save.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 133
+    },
+    {
+      "path": "ajax/technician/payment_proofs.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require",
+        "tech_require_permission"
+      ],
+      "permissions": [
+        "payments.collect"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": false,
+      "get": true,
+      "lines": 35
+    },
+    {
+      "path": "ajax/technician/payment_save.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require",
+        "tech_require_permission"
+      ],
+      "permissions": [
+        "payments.collect"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 181
+    },
+    {
+      "path": "ajax/technician/payment_subscriber_search.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require",
+        "tech_require_permission"
+      ],
+      "permissions": [
+        "payments.collect"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": false,
+      "get": true,
+      "lines": 19
+    },
+    {
+      "path": "ajax/technician/roster_save.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 96
+    },
+    {
+      "path": "ajax/technician/ticket_account_lookup.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require",
+        "tech_require_permission"
+      ],
+      "permissions": [
+        "tickets.view"
+      ],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": true,
+      "lines": 72
+    },
+    {
+      "path": "ajax/technician/ticket_download.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require"
+      ],
+      "permissions": [],
+      "roles": [],
+      "csrf": true,
+      "post": false,
+      "get": false,
+      "lines": 27
+    },
+    {
+      "path": "ajax/technician/ticket_health.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require",
+        "tech_require_permission"
+      ],
+      "permissions": [
+        "tickets.process"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 87
+    },
+    {
+      "path": "ajax/technician/ticket_process.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require",
+        "tech_require_permission"
+      ],
+      "permissions": [
+        "tickets.process"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 266
+    },
+    {
+      "path": "ajax/technician/ticket_subscriber_search.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require",
+        "tech_require_permission"
+      ],
+      "permissions": [
+        "tickets.process"
+      ],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": true,
+      "lines": 86
+    },
+    {
+      "path": "ajax/technician/ticket_tag_subscriber.php",
+      "module": "technician",
+      "bootstrap": true,
+      "guards": [
+        "tech_require",
+        "tech_require_permission"
+      ],
+      "permissions": [
+        "tickets.process"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 60
+    },
+    {
+      "path": "ajax/tickets/close.php",
+      "module": "tickets",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "tickets.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 73
+    },
+    {
+      "path": "ajax/tickets/delete.php",
+      "module": "tickets",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "tickets.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 30
+    },
+    {
+      "path": "ajax/tickets/process.php",
+      "module": "tickets",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "tickets.process"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 48
+    },
+    {
+      "path": "ajax/tickets/save.php",
+      "module": "tickets",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "tickets.create",
+        "tickets.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 236
+    },
+    {
+      "path": "ajax/tickets/subscriber_health.php",
+      "module": "tickets",
+      "bootstrap": true,
+      "guards": [
+        "auth_can"
+      ],
+      "permissions": [
+        "tickets.manage",
+        "tickets.process"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 91
+    },
+    {
+      "path": "ajax/tickets/team_location.php",
+      "module": "tickets",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_role"
+      ],
+      "permissions": [],
+      "roles": [
+        "admin"
+      ],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 139
+    },
+    {
+      "path": "ajax/tickets/technician_location.php",
+      "module": "tickets",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_role"
+      ],
+      "permissions": [],
+      "roles": [
+        "admin"
+      ],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 116
+    },
+    {
+      "path": "ajax/users/delete.php",
+      "module": "users",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "users.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 46
+    },
+    {
+      "path": "ajax/users/employee_search.php",
+      "module": "users",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "users.manage"
+      ],
+      "roles": [],
+      "csrf": false,
+      "post": false,
+      "get": true,
+      "lines": 34
+    },
+    {
+      "path": "ajax/users/save.php",
+      "module": "users",
+      "bootstrap": true,
+      "guards": [
+        "auth_require_permission"
+      ],
+      "permissions": [
+        "users.manage"
+      ],
+      "roles": [],
+      "csrf": true,
+      "post": true,
+      "get": false,
+      "lines": 187
+    }
+  ],
+  "helpers": [
+    {
+      "path": "helpers/audit.php",
+      "functions": [
+        "audit_actor",
+        "audit_add_columns",
+        "audit_created_by",
+        "audit_encode",
+        "audit_log",
+        "audit_update_columns",
+        "soft_delete"
+      ],
+      "lines": 68
+    },
+    {
+      "path": "helpers/auth.php",
+      "functions": [
+        "auth_can",
+        "auth_check",
+        "auth_json_error",
+        "auth_login",
+        "auth_logout",
+        "auth_require",
+        "auth_require_any_role",
+        "auth_require_permission",
+        "auth_require_role",
+        "auth_role_permissions",
+        "auth_user",
+        "auth_user_id",
+        "auth_user_role",
+        "auth_wants_json"
+      ],
+      "lines": 197
+    },
+    {
+      "path": "helpers/company.php",
+      "functions": [
+        "company_config",
+        "company_config_save",
+        "company_logo",
+        "company_name"
+      ],
+      "lines": 56
+    },
+    {
+      "path": "helpers/cron_jobs.php",
+      "functions": [
+        "cron_db_timestamp_to_epoch",
+        "cron_format_db_time",
+        "cron_format_epoch",
+        "cron_job_custom_delete",
+        "cron_job_custom_get",
+        "cron_job_custom_list",
+        "cron_job_custom_log_key",
+        "cron_job_custom_save",
+        "cron_job_get",
+        "cron_job_is_due",
+        "cron_job_last_run",
+        "cron_job_log",
+        "cron_job_run",
+        "cron_job_run_custom",
+        "cron_job_runs_list",
+        "cron_jobs_list",
+        "cron_php_binary",
+        "cron_run_due",
+        "cron_schedule_next_run",
+        "cron_schedule_parse",
+        "cron_timezone"
+      ],
+      "lines": 428
+    },
+    {
+      "path": "helpers/csrf.php",
+      "functions": [
+        "csrf_field",
+        "csrf_require",
+        "csrf_token",
+        "csrf_validate"
+      ],
+      "lines": 34
+    },
+    {
+      "path": "helpers/database_backup.php",
+      "functions": [
+        "db_backup_create",
+        "db_backup_create_table_sql",
+        "db_backup_delete",
+        "db_backup_dir",
+        "db_backup_driver",
+        "db_backup_dump",
+        "db_backup_format_bytes",
+        "db_backup_get",
+        "db_backup_list",
+        "db_backup_quote_value",
+        "db_backup_table_columns",
+        "db_backup_tables"
+      ],
+      "lines": 310
+    },
+    {
+      "path": "helpers/db_helper.php",
+      "functions": [
+        "db_count",
+        "db_delete",
+        "db_fetch_all",
+        "db_fetch_one",
+        "db_insert",
+        "db_query",
+        "db_update"
+      ],
+      "lines": 51
+    },
+    {
+      "path": "helpers/email_gateway.php",
+      "functions": [
+        "email_gateway_config",
+        "email_gateway_config_save",
+        "email_gateway_send"
+      ],
+      "lines": 326
+    },
+    {
+      "path": "helpers/env.php",
+      "functions": [
+        "env",
+        "load_env"
+      ],
+      "lines": 54
+    },
+    {
+      "path": "helpers/freeradius.php",
+      "functions": [
+        "freeradius_alternate_username",
+        "freeradius_plan_check_attributes",
+        "freeradius_plan_rate",
+        "freeradius_plan_reply_attributes",
+        "freeradius_reject_apply",
+        "freeradius_reject_clear",
+        "freeradius_subscriber_check_attributes",
+        "freeradius_subscriber_reply_attributes",
+        "freeradius_sync_subscriber",
+        "freeradius_username"
+      ],
+      "lines": 284
+    },
+    {
+      "path": "helpers/ip_configuration.php",
+      "functions": [
+        "ip_config_delete",
+        "ip_config_get",
+        "ip_config_list",
+        "ip_config_note_delete",
+        "ip_config_note_get",
+        "ip_config_note_list",
+        "ip_config_note_move",
+        "ip_config_note_save",
+        "ip_config_save"
+      ],
+      "lines": 113
+    },
+    {
+      "path": "helpers/message_queue.php",
+      "functions": [
+        "message_queue_list",
+        "message_queue_process",
+        "message_queue_push",
+        "message_queue_push_batch",
+        "message_queue_stats"
+      ],
+      "lines": 216
+    },
+    {
+      "path": "helpers/mikrotik.php",
+      "functions": [
+        "mikrotik_api_execute",
+        "mikrotik_api_ret_token",
+        "mikrotik_execute",
+        "mikrotik_login_protocols",
+        "mikrotik_ppp_secret_command",
+        "mikrotik_ppp_secret_upsert_command",
+        "mikrotik_telnet_execute",
+        "mikrotik_telnet_normalize_paths"
+      ],
+      "lines": 427
+    },
+    {
+      "path": "helpers/olt.php",
+      "functions": [
+        "close",
+        "normalizeAliveTime",
+        "normalizeDetailValue",
+        "normalizeOnuTime",
+        "normalizeReason",
+        "olt_deregist_badge",
+        "olt_driver",
+        "olt_link_status_by_serial",
+        "olt_parse_vsol_state",
+        "olt_refresh_device",
+        "olt_resolve_live_onu_by_serial",
+        "olt_sample_onus",
+        "olt_state_color",
+        "olt_state_label",
+        "olt_state_short",
+        "olt_states",
+        "olt_upsert_link_status",
+        "stripAnsi",
+        "stripTelnet"
+      ],
+      "lines": 864
+    },
+    {
+      "path": "helpers/onu_alert.php",
+      "functions": [
+        "onu_alert_config",
+        "onu_alert_config_defaults",
+        "onu_alert_config_save",
+        "onu_alert_create",
+        "onu_alert_list",
+        "onu_alert_message",
+        "onu_alert_offenders",
+        "onu_alert_open_count",
+        "onu_alert_open_for_onu",
+        "onu_alert_resolve",
+        "onu_alert_resolve_recovered",
+        "onu_alert_send_sms",
+        "onu_alert_send_webhook",
+        "onu_alert_sms_message",
+        "onu_alert_states",
+        "onu_alert_subscriber_name",
+        "onu_alert_tick",
+        "onu_alert_trigger_states",
+        "onu_alert_webhook_payload"
+      ],
+      "lines": 473
+    },
+    {
+      "path": "helpers/onu_config.php",
+      "functions": [
+        "onu_config_ethernet_ports",
+        "onu_config_mark_pushed",
+        "onu_config_replace_rows",
+        "onu_config_save",
+        "onu_config_service_ports",
+        "onu_config_wifi_ssids",
+        "onu_get_config",
+        "onu_null_str"
+      ],
+      "lines": 183
+    },
+    {
+      "path": "helpers/payments.php",
+      "functions": [
+        "payment_postpaid_email_parts",
+        "payment_postpaid_receipt_message",
+        "payment_prepaid_email_parts",
+        "payment_prepaid_receipt_message",
+        "prepaid_apply_extension",
+        "prepaid_extension"
+      ],
+      "lines": 1396
+    },
+    {
+      "path": "helpers/permissions.php",
+      "functions": [
+        "permissions_all",
+        "permissions_catalog",
+        "role_permissions_from_db"
+      ],
+      "lines": 82
+    },
+    {
+      "path": "helpers/ping_monitor.php",
+      "functions": [
+        "ping_device",
+        "ping_monitor_check",
+        "ping_monitor_tick",
+        "ping_run_action",
+        "ping_target_delete",
+        "ping_target_get",
+        "ping_target_save",
+        "ping_targets_list"
+      ],
+      "lines": 213
+    },
+    {
+      "path": "helpers/sms_gateway.php",
+      "functions": [
+        "sms_blast_latest",
+        "sms_blast_record",
+        "sms_failures_summary",
+        "sms_gateway_build_payload",
+        "sms_gateway_config",
+        "sms_gateway_config_save",
+        "sms_gateway_send",
+        "sms_normalize_phone",
+        "sms_parse_recipients",
+        "sms_sent_after_for_phones",
+        "sms_template_delete",
+        "sms_template_get",
+        "sms_template_save",
+        "sms_templates_list"
+      ],
+      "lines": 285
+    },
+    {
+      "path": "helpers/soa_pdf.php",
+      "functions": [
+        "soa_generate_pdf",
+        "soa_pdf_dir",
+        "soa_render_html"
+      ],
+      "lines": 297
+    },
+    {
+      "path": "helpers/subscriber_portal.php",
+      "functions": [
+        "sub_portal_can_access_subscriber",
+        "sub_portal_check",
+        "sub_portal_find_subscriber_by_account_number",
+        "sub_portal_is_linked",
+        "sub_portal_link_account",
+        "sub_portal_linked_accounts",
+        "sub_portal_login",
+        "sub_portal_logout",
+        "sub_portal_parse_account_number",
+        "sub_portal_require",
+        "sub_portal_user",
+        "sub_portal_user_id"
+      ],
+      "lines": 152
+    },
+    {
+      "path": "helpers/subscribers.php",
+      "functions": [
+        "subscriber_account_id",
+        "subscriber_client_types",
+        "subscriber_full_name",
+        "subscriber_genders",
+        "subscriber_generate_pin",
+        "subscriber_generate_username",
+        "subscriber_link_health_by_ids",
+        "subscriber_parse_dob",
+        "subscriber_statuses",
+        "subscriber_suspend_expired"
+      ],
+      "lines": 215
+    },
+    {
+      "path": "helpers/teams.php",
+      "functions": [
+        "_ticket_to_point",
+        "team_composition",
+        "team_list_all_active",
+        "team_list_for_user",
+        "team_members_with_counts",
+        "team_roster_by_role",
+        "team_roster_employees",
+        "team_roster_for_date",
+        "team_tickets_with_coords",
+        "teams_for_branch",
+        "technician_candidates",
+        "technician_latest_locations",
+        "technician_today_for_user",
+        "technician_workload",
+        "technicians_for_date"
+      ],
+      "lines": 432
+    },
+    {
+      "path": "helpers/technician.php",
+      "functions": [
+        "tech_can",
+        "tech_check",
+        "tech_is_team",
+        "tech_login",
+        "tech_logout",
+        "tech_pin_hash",
+        "tech_pin_verify",
+        "tech_require",
+        "tech_require_permission",
+        "tech_team_id",
+        "tech_user",
+        "tech_user_id",
+        "tech_user_role"
+      ],
+      "lines": 117
+    },
+    {
+      "path": "helpers/validation.php",
+      "functions": [
+        "json_response",
+        "normalize_mac",
+        "trim_inputs",
+        "validate_email",
+        "validate_length",
+        "validate_mac",
+        "validate_required"
+      ],
+      "lines": 56
+    },
+    {
+      "path": "helpers/vendor/PhpTelnet.php",
+      "functions": [
+        "assertConnected",
+        "matches"
+      ],
+      "lines": 224
+    }
+  ],
+  "migrations": {
+    "count": 123,
+    "latest": "20260824090000_create_subscriber_portal_tables.sql",
+    "recent": [
+      "20260820100000_create_company_info.sql",
+      "20260820110000_create_message_queue.sql",
+      "20260820120000_add_attachments_to_message_queue.sql",
+      "20260821120000_create_transactions_tables.sql",
+      "20260821130000_add_collector_id_to_transactions.sql",
+      "20260821150000_truncate_transactions_tables.sql",
+      "20260821160000_add_or_number_fields.sql",
+      "20260821170000_create_retention_interactions.sql",
+      "20260823230400_extend_audit_actions_enum_run_close_online_offline.sql",
+      "20260824090000_create_subscriber_portal_tables.sql"
+    ],
+    "tables": [
+      "audit_logs",
+      "branches",
+      "company_info",
+      "cron_job_runs",
+      "cron_jobs",
+      "db_backups",
+      "email_gateway_config",
+      "email_logs",
+      "employees",
+      "internet_plan_check",
+      "internet_plan_reply",
+      "internet_plans",
+      "ip_configuration_notes",
+      "ip_configurations",
+      "message_queue",
+      "naps",
+      "nas",
+      "nas_ppp_profiles",
+      "nasreload",
+      "node_images",
+      "nodes",
+      "office_payments",
+      "olt_devices",
+      "onu_alert_config",
+      "onu_alerts",
+      "onu_config",
+      "onu_ethernet_ports",
+      "onu_link_status",
+      "onu_service_ports",
+      "onu_wifi_ssids",
+      "ping_targets",
+      "radacct",
+      "radcheck",
+      "radgroupcheck",
+      "radgroupmember",
+      "radgroupreply",
+      "radippool",
+      "radpostauth",
+      "radreply",
+      "radusergroup",
+      "retention_interactions",
+      "role_permissions",
+      "roles",
+      "sms_blasts",
+      "sms_gateway_config",
+      "sms_logs",
+      "sms_templates",
+      "subscriber_check",
+      "subscriber_documents",
+      "subscriber_onu",
+      "subscriber_portal_accounts",
+      "subscriber_portal_users",
+      "subscriber_reply",
+      "subscribers",
+      "team",
+      "team_composition",
+      "team_compositions",
+      "team_members",
+      "team_rosters",
+      "teams",
+      "technician_locations",
+      "technician_payment_proofs",
+      "technician_payments",
+      "technicians",
+      "ticket_images",
+      "ticket_qos_images",
+      "ticket_subscribers",
+      "tickets",
+      "transaction_mode_information",
+      "transaction_proof",
+      "transactions",
+      "users",
+      "vlans",
+      "zones"
+    ]
+  },
+  "tests": {
+    "count": 107,
+    "latest": "test_waiting_auth_20260804120000.php",
+    "recent": [
+      "test_technician_tracking_20260814150000.php",
+      "test_telnet_slash_path_normalization_20260813_092723.php",
+      "test_ticket_account_id_lookup_20260817180000.php",
+      "test_ticket_affected_subscribers_20260810120000.php",
+      "test_ticket_branch_map_20260816_143430.php",
+      "test_ticket_category_restore_20260811_160000.php",
+      "test_ticket_install_location_20260817150000.php",
+      "test_ticket_locate_team_20260815170000.php",
+      "test_tickets_20260804110000.php",
+      "test_tickets_service_tabs_20260806_170000.php",
+      "test_tickets_views_20260806_150000.php",
+      "test_users_20260806_120000.php",
+      "test_users_branch_employee_20260814_100000.php",
+      "test_vlans_20260805130000.php",
+      "test_waiting_auth_20260804120000.php"
+    ]
+  },
+  "assets": {
+    "js": [
+      {
+        "path": "assets/js/crud.js",
+        "bytes": 106115
+      },
+      {
+        "path": "assets/js/technician.js",
+        "bytes": 28180
+      },
+      {
+        "path": "assets/js/team-location-map.js",
+        "bytes": 13708
+      },
+      {
+        "path": "assets/js/offline-tickets.js",
+        "bytes": 9686
+      },
+      {
+        "path": "assets/js/technician-map.js",
+        "bytes": 8865
+      },
+      {
+        "path": "assets/js/tech-ticket-map.js",
+        "bytes": 8668
+      },
+      {
+        "path": "assets/js/subscribers-map.js",
+        "bytes": 8047
+      },
+      {
+        "path": "assets/js/dashboard.js",
+        "bytes": 7639
+      },
+      {
+        "path": "assets/js/los-map.js",
+        "bytes": 6636
+      },
+      {
+        "path": "assets/js/live-map.js",
+        "bytes": 4225
+      },
+      {
+        "path": "assets/js/team-leader-dashboard.js",
+        "bytes": 3820
+      },
+      {
+        "path": "assets/js/technician-dashboard.js",
+        "bytes": 2934
+      },
+      {
+        "path": "assets/js/main.js",
+        "bytes": 2455
+      },
+      {
+        "path": "assets/js/subscriber-portal.js",
+        "bytes": 2363
+      },
+      {
+        "path": "assets/js/subscriber-pwa.js",
+        "bytes": 930
+      },
+      {
+        "path": "assets/js/pwa-register.js",
+        "bytes": 529
+      }
+    ],
+    "css": [
+      {
+        "path": "assets/css/dashboard.css",
+        "bytes": 12759
+      },
+      {
+        "path": "assets/css/style.css",
+        "bytes": 9758
+      },
+      {
+        "path": "assets/css/auth.css",
+        "bytes": 3146
+      },
+      {
+        "path": "assets/css/technician.css",
+        "bytes": 765
+      }
+    ]
+  },
+  "conventions": [
+    {
+      "id": "migrations",
+      "rule": "Schema changes are append-only. Never edit, rename, delete or rewrite an existing file in `database/migrations/`. Create ONE new migration named `YYYYMMDDHHMMSS_action_description.sql`."
+    },
+    {
+      "id": "destructive-db",
+      "rule": "Never run destructive database commands (DROP, TRUNCATE, reset, force sync, mass DELETE) without explicit user approval. Prefer additive migrations."
+    },
+    {
+      "id": "bootstrap",
+      "rule": "Every web entry point requires `bootstrap.php` once. Do not add `session_start()` or repeat the core `config/` and `helpers/` requires in pages."
+    },
+    {
+      "id": "auth",
+      "rule": "Every page and every AJAX endpoint must enforce authentication and the narrowest permission that fits (`auth_require_permission()` / `tech_require_permission()`). Admin has wildcard access."
+    },
+    {
+      "id": "csrf",
+      "rule": "Every mutating request (POST/PUT/PATCH/DELETE) must call `csrf_require()` before touching data. GET requests that only read data may skip CSRF."
+    },
+    {
+      "id": "input",
+      "rule": "Trim every incoming string with `trim_inputs()` or `trim()` before validation/storage. Validate server-side; never trust client data. Escape output with `htmlspecialchars()`."
+    },
+    {
+      "id": "json",
+      "rule": "AJAX endpoints return JSON via `json_response(bool $success, string $message, array $data = [], int $status = 200)`. Never echo raw HTML from an AJAX endpoint."
+    },
+    {
+      "id": "audit",
+      "rule": "Mutations of business records must write an audit entry with `audit_log()` and persist `created_by` / `updated_by` using `audit_add_columns()` / `audit_update_columns()`."
+    },
+    {
+      "id": "soft-delete",
+      "rule": "Business records are soft-deleted with `soft_delete()` (`deleted_at`, `deleted_by`, `deleted_remarks`). Never hard-delete a business record. Exclude `deleted_at IS NULL` in default queries."
+    },
+    {
+      "id": "datatables",
+      "rule": "Every DataTable shows a sequential `#` column as its first column, numbered from 1 within the currently displayed dataset."
+    },
+    {
+      "id": "db-portability",
+      "rule": "Use `db_helper.php` functions (`db_query`, `db_fetch_all`, `db_fetch_one`, `db_insert`, `db_update`, `db_delete`, `db_count`). Do not use raw PDO/mysqli in pages or AJAX. Keep SQL compatible with the MySQL/SQLite translation layer."
+    },
+    {
+      "id": "tests",
+      "rule": "Every implementation must add a PHP test script `tests/test_<feature>_<YYYYMMDD_HHMMSS>.php` and run it. Cover happy path, validation, authorization and data integrity. Exit code 0 on success."
+    },
+    {
+      "id": "docs-hold",
+      "rule": "Documentation creation is suspended. Do NOT create files under `docs/` unless the user explicitly re-enables documentation. Code, migrations and PHP tests are still required."
+    },
+    {
+      "id": "naming",
+      "rule": "Files and database columns use snake_case; JavaScript uses camelCase; CSS classes/IDs use kebab-case. Match existing module naming."
+    },
+    {
+      "id": "ui",
+      "rule": "Use Bootstrap 5 components and the existing page/modal/DataTable patterns. Primary actions use `btn-primary`; destructive actions use `btn-danger`; include `csrf_field()` in modal forms."
+    }
+  ],
+  "known_gaps": [
+    {
+      "id": "placeholder-pages",
+      "summary": "8 module pages are still placeholder templates.",
+      "items": [
+        "pages/departments/index.php",
+        "pages/inventory/index.php",
+        "pages/masterfile/index.php",
+        "pages/networks/health-monitoring.php",
+        "pages/networks/ip-pool.php",
+        "pages/networks/topology-tree.php",
+        "pages/reports/index.php",
+        "pages/suppliers/index.php"
+      ]
+    },
+    {
+      "id": "sqlite-translation-empty",
+      "summary": "MySQLToSQLitePDO is an empty class, so the documented SQLite translation layer is not implemented.",
+      "items": [
+        "config/database.php"
+      ]
+    },
+    {
+      "id": "setup-empty",
+      "summary": "setup.php exists but is empty.",
+      "items": [
+        "setup.php"
+      ]
+    }
+  ]
+}

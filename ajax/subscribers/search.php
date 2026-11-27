@@ -2,11 +2,8 @@
 
 declare(strict_types=1);
 
-session_start();
+require_once __DIR__ . '/../../bootstrap.php';
 
-require_once __DIR__ . '/../../config/config.php';
-require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../helpers/auth.php';
 require_once __DIR__ . '/../../helpers/subscribers.php';
 
 header('Content-Type: application/json');

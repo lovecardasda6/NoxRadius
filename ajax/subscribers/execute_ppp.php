@@ -2,18 +2,12 @@
 
 declare(strict_types=1);
 
-session_start();
+require_once __DIR__ . '/../../bootstrap.php';
 
 // Telnet sessions can take up to ~37 s in worst-case (connect + login + command timeouts).
 // Raise the execution limit so PHP does not kill the script mid-flight.
 set_time_limit(90);
 
-require_once __DIR__ . '/../../config/config.php';
-require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../helpers/auth.php';
-require_once __DIR__ . '/../../helpers/csrf.php';
-require_once __DIR__ . '/../../helpers/validation.php';
-require_once __DIR__ . '/../../helpers/audit.php';
 require_once __DIR__ . '/../../helpers/subscribers.php';
 require_once __DIR__ . '/../../helpers/mikrotik.php';
 

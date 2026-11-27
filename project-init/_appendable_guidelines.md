@@ -352,6 +352,18 @@ To avoid duplication across map handlers (`btnNodeMap`, `btnUnconfirmedMap`, etc
 
 ---
 
+## 21. Documentation Hold Lifted for Blueprint Studio Change Log
+
+### Status: Re-enabled by explicit user request on 2026-11-27
+
+- The user explicitly requested a change log for the Python blueprint application and asked that the open-source project be highlighted so users can implement new features with it.
+- Documentation creation is allowed for this change only, following the immutable append-only rules.
+- Do not edit or overwrite any existing documentation file.
+- Create new timestamped records for the Blueprint Studio change log, walkthrough, implementation history, prompt records, and usage guide.
+- If future documentation is requested, create new timestamped files rather than modifying these records.
+
+---
+
 ## Changelog
 
 | Date | Added By | Section | Summary |
@@ -372,3 +384,4 @@ To avoid duplication across map handlers (`btnNodeMap`, `btnUnconfirmedMap`, etc
 | 2026-08-06 | User request | 16. Authorization & Roles | Roles & permissions are now database-driven (roles + role_permissions tables, `auth_can()` reads the DB with a hardcoded fallback). Added roles.view/roles.manage; admin role is always `*`. Custom roles are created/assigned under System → Roles |
 | 2026-08-07 | User request | 19. Documentation Hold (SUSPENDED) | Documentation creation is suspended until further notice. Do not create walkthroughs, changes, prompts, or feature changelogs. Code, migrations, and PHP tests still required. |
 | 2026-08-19 | User request | 20. Node Map Display Rules | Added node map display conventions: green pin for active, red for inactive, gray for unconfirmed; radius circles use the same status color; connection lines always drawn with node's line_color. |
+| 2026-11-27 | User request | 21. Documentation Hold Lifted | Allowed append-only documentation for the Blueprint Studio change log and open-source usage highlight. |

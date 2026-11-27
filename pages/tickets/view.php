@@ -2,12 +2,7 @@
 
 declare(strict_types=1);
 
-session_start();
-
-require_once __DIR__ . '/../../config/config.php';
-require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../helpers/auth.php';
-require_once __DIR__ . '/../../helpers/csrf.php';
+require_once __DIR__ . '/../../bootstrap.php';
 
 auth_require_permission('tickets.view');
 
@@ -39,7 +34,6 @@ $subscribers = db_fetch_all('SELECT id, CONCAT(first_name, " ", last_name) AS na
 
 require_once __DIR__ . '/../../helpers/olt.php';
 require_once __DIR__ . '/../../helpers/subscribers.php';
-require_once __DIR__ . '/../../helpers/company.php';
 
 // Affected subscribers + their post-repair health: live ONU state from the OLT
 // poller (read every page load) alongside the last technician snapshot.

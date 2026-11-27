@@ -61,10 +61,20 @@ if (!function_exists('role_permissions_from_db')) {
                 ['role' => $role]
             );
 
-            $GLOBALS['__nx_role_perms'][$role] = $rows ? array_column($rows, 'permission') : [];
+            $perms = $rows ? array_column($rows, 'permission') : [];
+
+            // The admin role must always keep wildcard access, even if the
+            // database has not been seeded with role_permissions yet.
+            if ($perms === [] && $role === 'admin') {
+                $perms = ['*'];
+            }
+
+            $GLOBALS['__nx_role_perms'][$role] = $perms;
         } catch (Throwable $e) {
             // Fall back to the hardcoded map if the roles tables are not yet available.
-            $GLOBALS['__nx_role_perms'][$role] = auth_role_permissions($role);
+            $GLOBALS['__nx_role_perms'][$role] = function_exists('auth_role_permissions')
+                ? auth_role_permissions($role)
+                : [];
         }
 
         return $GLOBALS['__nx_role_perms'][$role];

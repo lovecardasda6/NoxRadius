@@ -2,14 +2,8 @@
 
 declare(strict_types=1);
 
-session_start();
+require_once __DIR__ . '/../../bootstrap.php';
 
-require_once __DIR__ . '/../../config/config.php';
-require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../helpers/auth.php';
-require_once __DIR__ . '/../../helpers/csrf.php';
-require_once __DIR__ . '/../../helpers/validation.php';
-require_once __DIR__ . '/../../helpers/audit.php';
 require_once __DIR__ . '/../../helpers/cron_jobs.php';
 require_once __DIR__ . '/../../helpers/ping_monitor.php';
 

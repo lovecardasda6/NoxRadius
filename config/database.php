@@ -30,6 +30,10 @@ class DatabaseFactory
         self::$connection = new MySQLToSQLitePDO($dsn, $db['username'] ?? null, $db['password'] ?? null);
         self::$connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
+        if ($driver === 'sqlite') {
+            self::$connection->exec('PRAGMA foreign_keys = ON');
+        }
+
         return self::$connection;
     }
 }
