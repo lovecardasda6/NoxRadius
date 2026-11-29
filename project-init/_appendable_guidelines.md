@@ -385,3 +385,407 @@ To avoid duplication across map handlers (`btnNodeMap`, `btnUnconfirmedMap`, etc
 | 2026-08-07 | User request | 19. Documentation Hold (SUSPENDED) | Documentation creation is suspended until further notice. Do not create walkthroughs, changes, prompts, or feature changelogs. Code, migrations, and PHP tests still required. |
 | 2026-08-19 | User request | 20. Node Map Display Rules | Added node map display conventions: green pin for active, red for inactive, gray for unconfirmed; radius circles use the same status color; connection lines always drawn with node's line_color. |
 | 2026-11-27 | User request | 21. Documentation Hold Lifted | Allowed append-only documentation for the Blueprint Studio change log and open-source usage highlight. |
+
+---
+
+## 22. Module Mapper Replaces Blueprint Studio
+
+### Status: Added by explicit user request on 2026-11-29
+
+- The Blueprint Studio application code was removed (Python app, PHP kit, empty
+  Django scaffold, launcher, bytecode and blueprint-specific tests). Historical
+  Blueprint documentation and all migrations remain untouched.
+- The replacement is a standalone Tkinter desktop app: `module_map_app/` plus
+  `module_map_launcher.pyw`, with its own JSON file at
+  `module_map/module_map.json`.
+- It maps modules as Area -> Sidebar Menu -> Page/Section -> Tab and records
+  features, change logs, ideas and bug fixes against a module, including the
+  source table and the exact columns a feature may use.
+- It never opens a NoxRadius database connection and never creates or edits a
+  migration. Any real schema change still requires a NEW timestamped migration.
+- New append-only documentation for this replacement is permitted under the
+  Blueprint-related allowance in Section 21; see
+  `docs/walkthroughs/2026-11-29_115338_module-mapper.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User request | 22. Module Mapper Replaces Blueprint Studio | Added standalone Tkinter module mapper; removed Blueprint Studio code only. |
+
+---
+
+## 23. Full Project Module Map
+
+### Status: Added by explicit user request on 2026-11-29
+
+- The Module Mapper JSON (`module_map/module_map.json`) now covers the entire
+  repository: sidebar areas/menus, all `pages/` files, AJAX endpoints, helpers,
+  config, cron jobs, scripts, root entry points and all migrated tables.
+- The curated idempotent generator is `scripts/build_full_module_map.py`.
+  Run `python -m module_map_app validate` after any regeneration.
+- The map is planning data only. It never opens the NoxRadius database and does
+  not replace the requirement for a NEW timestamped migration for real schema
+  changes.
+- See `docs/walkthroughs/2026-11-29_120151_full-module-map.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User request | 23. Full Project Module Map | Expanded mapper to 378 modules, 8 entries and 28 connections across the whole repo. |
+
+---
+
+## 24. Module Mapper Project Menu Order
+
+### Status: Added by explicit user request on 2026-11-29
+
+- The Module Mapper tree MUST follow `templates/partials/sidebar.php`:
+  Dashboard, Main, Masterfile, CRM, Finance, Networks, Inventory, Ticket,
+  System, then the portal/technical areas.
+- Within each application area, direct sidebar menus come before auxiliary,
+  detail, partial and orphaned pages.
+- CRM order is Subscribers, LOS Subscribers, Live Maps, then Monitor (Proposed).
+- The canonical order is defined by `PROJECT_ORDERS` and applied by
+  `apply_project_order()` in `scripts/build_full_module_map.py`. Rerun the
+  generator and `python -m module_map_app validate` after sidebar changes.
+- This is mapper-only planning data. Do not edit the PHP sidebar or any
+  migration to satisfy a mapping/order request.
+- See `docs/walkthroughs/2026-11-29_122025_menu-order.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User request | 24. Module Mapper Project Menu Order | Reordered the mapper tree to match the project sidebar; added canonical generator ordering. |
+
+---
+
+## 25. Module Mapper Tree Expansion State
+
+### Status: Added by explicit user request on 2026-11-29
+
+- `refresh_tree()` MUST preserve the user's expanded/collapsed branches across
+  add, edit, delete, reorder and other refreshes.
+- Track branch state with `<<TreeviewOpen>>` / `<<TreeviewClose>>` bindings and
+  `_expanded_node_ids`; do not force a default depth-based open state after the
+  initial load.
+- After adding or editing a module, reveal its ancestor path and focus/see the
+  selected node so the result is visible.
+- Search may fully expand results, but clearing search MUST restore the saved
+  expansion state.
+- Baseline tests for generated maps MUST use temporary generated copies so
+  manual GUI edits to `module_map/module_map.json` do not invalidate them.
+- See `docs/walkthroughs/2026-11-29_123838_tree-expansion.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User request | 25. Module Mapper Tree Expansion State | Preserve expanded branches after add/edit/reorder; reveal new nodes and make baseline tests deterministic. |
+
+---
+
+## 26. Module Mapper In-App Action Buttons
+
+### Status: Added by explicit user request on 2026-11-29
+
+- Common Module Mapper CLI operations MUST also be available as in-app buttons
+  in `module_map_app/gui.py`.
+- The ACTIONS panel MUST contain Validate, Export Report, Regenerate Map and
+  Run Tests.
+- Validate MUST call `Store.validate()` and MUST not modify the map.
+- Export Report MUST reuse the existing Report tab export handler; do not
+  duplicate report export logic.
+- Regenerate Map MUST ask for confirmation, reuse
+  `build_full_module_map.build()`, preserve existing nodes/entries/links and
+  warn that canonical project order will be reapplied. It MUST NOT touch PHP
+  source, migrations or the database.
+- Run Tests MUST discover `tests/test_*.py` and execute them with
+  `sys.executable`; PHP tests are out of scope for this button.
+- Button tests MUST operate on temporary map copies so the live user-edited
+  map is never regenerated or overwritten by a test.
+- See `docs/walkthroughs/2026-11-29_125255_in-app-action-buttons.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User request | 26. Module Mapper In-App Action Buttons | Added Validate, Export Report, Regenerate Map and Run Tests inside the mapper GUI. |
+
+---
+
+## 27. Module Mapper Implementation Handoff Workflow
+
+### Status: Added by explicit user request on 2026-11-29
+
+- The Module Mapper MUST expose **Implement** and **Record Result** actions for
+  the selected module or feature in `module_map_app/gui.py`.
+- Adding or editing a module/feature MUST offer a detection modal that asks
+  whether to generate the AI implementation command immediately.
+- The generated command MUST be a complete handoff prompt for an MCP server or
+  AI agent. It MUST include the selected module/feature context, recorded
+  connections, source table and columns.
+- The prompt MUST enforce this order: Module Mapper → Implement Module/Feature →
+  AI Code → Brainstorming → Blueprint and action steps → English and Tagalog Q&A
+  → English and Tagalog approval gate → approved implementation → tests →
+  Module Mapper change log and documentation.
+- The Q&A and approval steps MUST be bilingual and MUST instruct the agent to
+  STOP until the client answers and explicitly approves the blueprint.
+- Generated prompts MUST be copyable and saveable. The default save location is
+  `module_map/ai_prompts/` with timestamped, append-only filenames.
+- The mapper MUST NOT execute generated code, open the NoxRadius database or
+  change PHP source, migrations, seeders or config.
+- Completed implementations MUST be written back with
+  `python -m module_map_app implement-complete` or the GUI **Record Result**
+  button. Write-back MUST append an auditable change log with summary, files,
+  migration, tests and documentation, preserve the original requirement, and
+  mark the feature `Done`.
+- CLI commands `implement` and `implement-complete` MUST remain headless and
+  tests MUST use temporary map copies so the live user-edited map is preserved.
+- See `docs/walkthroughs/2026-11-29_130357-implementation-workflow.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User request | 27. Module Mapper Implementation Handoff Workflow | Added Implement/Record Result, detection modal, bilingual AI handoff prompt and auditable mapper write-back. |
+
+---
+
+## 28. PHP Test Execution Path
+
+### Status: Added by explicit user correction on 2026-11-29
+
+- PHP regression tests MUST be run when a PHP CLI is available. "Not on `PATH`"
+  does not mean PHP is unavailable; check known Laragon PHP directories first.
+- The supplied installation is
+  `C:\laragon\bin\php\php-8.1.10-Win32-vs16-x64`.
+- That directory does not contain `php.exe`. The working CLI binary is
+  `php-back.exe` (`PHP 8.1.10 (cli)`).
+- Use the full path when invoking it, for example:
+
+  ```powershell
+  & 'C:\laragon\bin\php\php-8.1.10-Win32-vs16-x64\php-back.exe' tests\test_implementation_workflow_20261129_130357.php
+  ```
+
+- The in-app Module Mapper **Run Tests** button currently runs Python tests
+  only. Do not claim PHP tests were run by that button.
+- Corrections to prior verification records MUST be new append-only documents;
+  never edit the older walkthroughs or change logs.
+- See `docs/technical/2026-11-29_131111_php-test-execution-path.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User correction | 28. PHP Test Execution Path | Recorded the working Laragon PHP CLI path and requirement to run PHP regression tests when available. |
+
+---
+
+## 29. Module Mapper Run Tests Includes PHP
+
+### Status: Added by explicit user request on 2026-11-29
+
+- The Module Mapper **Run Tests** button MUST discover and execute both
+  `tests/test_*.py` and `tests/test_*.php`.
+- Python files MUST run with `sys.executable`. PHP files MUST run with a
+  detected PHP CLI.
+- PHP CLI detection MUST prefer `php` from `PATH`, then check known Laragon PHP
+  version folders for `php.exe`, `php-back.exe` and `php-win.exe`.
+- Do not use `php-cgi.exe` or `phpdbg.exe` as the test CLI.
+- When no PHP CLI is found, PHP tests MUST be skipped with a clear message;
+  Python execution MUST continue.
+- Results MUST report Python and PHP counts separately and include the detected
+  PHP CLI path. Failures from either language MUST appear in the error dialog.
+- Running all PHP tests can surface pre-existing legacy failures. Do not hide
+  them; report them as separate from mapper-specific results.
+- Tests MUST use temporary map copies so the live user-edited map is preserved.
+- See `docs/walkthroughs/2026-11-29_131237_run-tests-php-execution.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User request | 29. Module Mapper Run Tests Includes PHP | Added PHP CLI detection and PHP test execution to the in-app Run Tests button. |
+
+---
+
+## 30. CRM Subscriber Monitoring
+
+### Status: Added by explicit user approval on 2026-11-29
+
+- The CRM Monitoring page is `pages/subscribers/monitoring/index.php` with
+  Authorized and Unauthorized tab partials.
+- It MUST remain read-only. Tagging, removal, and ONU authorization stay on the
+  existing Networks pages and their CSRF-protected endpoints.
+- Base page permission is `networks.view`. Subscriber profile links require
+  `subscribers.view`; Poll All requires `networks.manage`.
+- OLT-side readings MUST include MAC address, serial, OLT/PON/ONU identity, OLT
+  status, derived offline cause, disconnect time, and ONU RX / OLT RX only when
+  the OLT reports the ONU as online.
+- Offline cause MUST be derived from canonical state, raw state, and
+  deregistration reason: Power Off, Onu Los, Wired Down, Waiting Auth, or
+  generic Offline.
+- RADIUS status MUST use active `radacct` sessions and the latest `radpostauth`
+  result. Resolve the RADIUS identity through `freeradius_username()` so future
+  IPoE uses the normalized MAC address.
+- OLT/RADIUS mismatches MUST be visible, especially OLT online with RADIUS
+  offline or authentication rejected.
+- Authorized filters are All, Online, Long Offline (7+ days), High Reading
+  (`onu_rx > -23 dBm`), and LOS / Wired Down. Invalid filter input MUST fall back
+  to `all`.
+- The first DataTables column MUST be a sequential row number.
+- No migration is required for this read-only view. Do not add schema objects
+  unless a later approved blueprint requires them.
+- See `docs/walkthroughs/2026-11-29_132823_crm-subscriber-monitoring.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User approval | 30. CRM Subscriber Monitoring | Added read-only OLT/RADIUS subscriber monitoring page with tabs, derived offline cause, optical readings, and permission-gated actions. |
+
+---
+
+## 31. Long Offline Excludes Waiting Auth
+
+### Status: Added by explicit user approval on 2026-11-29
+
+- `monitoring_is_long_offline()` MUST return `false` for the `wait_auth` state,
+  regardless of how old `link_last_change` or `link_last_seen` is.
+- `wait_auth` means the ONU is reachable on the PON but not authenticated. It is
+  not the same condition as a subscriber ONU that has been offline for 7+ days.
+- Waiting-auth rows MUST still appear under All and MUST still show the
+  `Waiting Auth` offline cause. They MUST NOT be counted by the Long Offline
+  filter or its badge.
+- Any new canonical state that represents reachable-but-unauthenticated ONUs
+  MUST receive the same exclusion.
+- See `docs/walkthroughs/2026-11-29_133502_long-offline-wait-auth-exclusion.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User approval | 31. Long Offline Excludes Waiting Auth | Excluded `wait_auth` ONUs from the 7+ day Long Offline filter while keeping them visible under All. |
+
+---
+
+## 32. CRM Monitoring OLT/PON Filter
+
+### Status: Added by explicit user approval on 2026-11-29
+
+- The CRM Monitoring Authorized tab MUST offer OLT and PON filters. The
+  Unauthorized tab is not filtered unless a later approved request says so.
+- Filters MUST be read-only GET parameters (`olt`, `pon`). No POST, mutation, or
+  CSRF token is required for filtering.
+- `olt` and `pon` MUST be normalized to positive integers. Empty, non-numeric,
+  zero, negative, and unknown values MUST fall back to “All”.
+- A PON without a valid OLT MUST be ignored.
+- Matching MUST use the live OLT/PON slot when both live values are present, and
+  fall back to the subscriber mapping otherwise. This keeps the filter aligned
+  with the OLT-side display.
+- PON options MUST include the OLT’s configured `pon_port_count` and any PON
+  actually present in the authorized rows, so a misconfigured port is still
+  reachable.
+- The OLT dropdown MUST list all non-deleted OLTs and label inactive devices
+  `(inactive)`.
+- Authorized stat tiles, the Authorized tab badge, and status filter badges MUST
+  be scoped to the selected OLT/PON. The active-filter chip SHOULD show `X of Y`.
+- Refresh and status filter links MUST preserve `olt` and `pon`.
+- Filter values MUST NOT be concatenated into SQL. The filter runs over the rows
+  the page already loads; no migration or index is required at current scale.
+- The page permission remains `networks.view`. No new permission is introduced.
+- See `docs/walkthroughs/2026-11-29_135606_crm-monitoring-olt-pon-filter.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User approval | 32. CRM Monitoring OLT/PON Filter | Added server-side OLT/PON filtering with dependent PON options, scoped counts, and filter-preserving links. |
+
+---
+
+## 33. Unauthorized ONU NAP Box and Port
+
+### Status: Added by explicit user approval on 2026-11-29
+
+- The Unauthorized ONU detail page MUST show the NAP box and NAP port for a
+  tagged ONU in both ONU Details and Quick Info. Untagged or unset values MUST
+  be shown as `Not set` / `—`, never as an empty value.
+- The Tag to Subscriber form on that page MUST include a required NAP box select
+  and a required NAP port input. Both MUST be validated client-side and
+  server-side.
+- NAP boxes MUST be non-deleted `nodes` rows with `type IN ("NAP", "Access Point")`.
+  Splitters, deleted nodes and unknown ids MUST be rejected.
+- NAP box and port MUST be stored on the subscriber in the existing
+  `subscribers.node_id` and `subscribers.port_number` columns. No migration is
+  required for this feature.
+- NAP port MUST be trimmed text, non-empty, and at most 50 characters. It MUST
+  remain free text so values such as `2A` stay valid; it MUST NOT be range-checked
+  against `nodes.ports`.
+- The tag endpoint MUST keep `subscribers.manage` and `csrf_require()` guards.
+  Node id MUST be cast to an integer and never concatenated into SQL.
+- The audit record for tagging MUST include the NAP node id, NAP name and NAP
+  port, and the success message MUST name the NAP and port.
+- The CRM Monitoring module and its OLT/PON filter MUST remain unchanged.
+- See `docs/walkthroughs/2026-11-29_140826_unauthorized-onu-nap-fields.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User approval | 33. Unauthorized ONU NAP Box and Port | Added required NAP box/port fields to the unauthorized ONU tag form, subscriber storage, and detail-page display. |
+
+---
+
+## 34. Shared Unauthorized ONU Tag Forms
+
+### Status: Added by explicit user approval on 2026-11-29
+
+- Every caller of `ajax/networks/unauthorized_onu_tag.php` MUST supply `node_id`
+  and `port_number`. The endpoint makes both required, so adding a new tag form
+  without these fields breaks tagging.
+- Both the Unauthorized ONU list tag modal and the Unauthorized ONU detail tag
+  form MUST offer the same required NAP box select and NAP port input.
+- Reusable modal forms MUST clear NAP fields when opened so values do not carry
+  over between ONUs.
+- See `docs/walkthroughs/2026-11-29_141548_unauthorized-onu-list-tag-nap-fields.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User approval | 34. Shared Unauthorized ONU Tag Forms | Extended the list-page tag modal with the required NAP box/port fields to keep the shared endpoint usable. |
+
+---
+
+## 35. Hidden Sidebar Menu Entries
+
+### Status: Added by explicit user approval on 2026-11-29
+
+- Before removing any sidebar menu entry, the target page MUST be checked for
+  inbound application links outside the sidebar, tests, docs, and module-map
+  metadata. The audit result MUST be recorded in the walkthrough.
+- The following sidebar entries are hidden: Main → Monitoring, Main → High
+  Readings, Main → Unauthorized ONU, and CRM → LOS Subscribers.
+- Hiding a menu entry MUST NOT delete its page file. `pages/main/monitoring.php`
+  and the Unauthorized ONU pages still have inbound application links; High
+  Readings and LOS Subscribers are retained for direct URL access and future
+  restoration.
+- Badge count queries and badge markup for hidden menus MUST be removed so the
+  sidebar does not query unused counts on every render.
+- CRM Monitoring (`crm-monitoring`) and Networks Health Monitoring MUST remain
+  in the sidebar. The CRM Monitoring OLT/PON filter and permission model MUST
+  remain unchanged.
+- The module map MUST not represent a hidden page as a `Sidebar Menu`. Retained
+  pages MUST be mapped as unlinked/auxiliary pages, and generated map markdown
+  MUST be regenerated after the change.
+- See `docs/walkthroughs/2026-11-29_142258_hide-sidebar-menus.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User approval | 35. Hidden Sidebar Menu Entries | Added reference-audit requirements and recorded the four hidden sidebar entries with retained page files. |

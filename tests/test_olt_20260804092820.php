@@ -143,7 +143,8 @@ check('olt delete soft deletes', strpos($oltDelete, "soft_delete('olt_devices'")
 // --- sidebar gates OLT Management by permission ---
 $sidebar = file_get_contents('C:/laragon/www/NoxRadius/templates/partials/sidebar.php');
 check('sidebar gates OLT Management by permission', strpos($sidebar, "'page' => 'olt-management'") !== false && strpos($sidebar, "'permission' => 'networks.view'") !== false);
-check('sidebar gates Monitoring by permission', strpos($sidebar, "'page' => 'monitoring'") !== false && strpos($sidebar, "'permission' => 'networks.view'") !== false);
+check('sidebar no longer has Main Monitoring menu', strpos($sidebar, "'page' => 'monitoring'") === false);
+check('main Monitoring page file is retained', is_file('C:/laragon/www/NoxRadius/pages/main/monitoring.php'));
 
 // --- subscriber live maps link_state integration ---
 $subMap = file_get_contents('C:/laragon/www/NoxRadius/pages/live-maps/index.php');

@@ -19,6 +19,13 @@ $unauthorizedRows = db_fetch_all(
      ORDER BY ol.olt_id, ol.pon_port, ol.onu_index'
 );
 
+$napNodes = db_fetch_all(
+    'SELECT id, name, type, ports
+     FROM nodes
+     WHERE deleted_at IS NULL AND type IN ("NAP", "Access Point")
+     ORDER BY name'
+);
+
 $total = count($unauthorizedRows);
 $online = 0;
 foreach ($unauthorizedRows as &$row) {
@@ -201,6 +208,25 @@ $activePage = 'unauthorized-onu';
                     </div>
                     <div class="form-text" id="tagSubscriberCurrent">No subscriber selected.</div>
                 </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="tagNapNode" class="form-label">NAP Box <span class="text-danger">*</span></label>
+                        <select class="form-select" id="tagNapNode" name="node_id" required>
+                            <option value="">Select NAP box...</option>
+                            <?php foreach ($napNodes as $nap): ?>
+                                <option value="<?= (int) $nap['id'] ?>"><?= htmlspecialchars($nap['name']) ?> (<?= htmlspecialchars($nap['type']) ?>)<?= (int) ($nap['ports'] ?? 0) > 0 ? ' &mdash; ' . (int) $nap['ports'] . ' ports' : '' ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php if (count($napNodes) === 0): ?>
+                            <div class="form-text text-danger">No NAP / Access Point nodes yet. Add one under Networks &rsaquo; Nodes.</div>
+                        <?php endif; ?>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="tagNapPort" class="form-label">NAP Port <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="tagNapPort" name="port_number" maxlength="50" placeholder="e.g. 1, 2A" required>
+                        <div class="form-text">Port where this ONU is inserted.</div>
+                    </div>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -279,6 +305,8 @@ $activePage = 'unauthorized-onu';
             $("#tagSubscriberId").val("");
             $("#tagSubscriberDatalist").empty();
             $("#tagSubscriberCurrent").text("No subscriber selected.");
+            $("#tagNapNode").val("");
+            $("#tagNapPort").val("");
             tagModal.show();
         });
 
@@ -308,6 +336,14 @@ $activePage = 'unauthorized-onu';
             var $btn = $("#tagForm button[type=submit]");
             if (!$("#tagSubscriberId").val()) {
                 tagToast("error", "Select a subscriber from the list.");
+                return;
+            }
+            if (!$("#tagNapNode").val()) {
+                tagToast("error", "Select the NAP box this ONU is inserted into.");
+                return;
+            }
+            if ($.trim($("#tagNapPort").val()) === "") {
+                tagToast("error", "Enter the NAP port number.");
                 return;
             }
             $btn.prop("disabled", true);

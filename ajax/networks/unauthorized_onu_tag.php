@@ -17,6 +17,8 @@ $onuIndex = (int) ($input['onu_index'] ?? 0);
 $subscriberId = (int) ($input['subscriber_id'] ?? 0);
 $ontSerial = trim((string) ($input['ont_serial'] ?? ''));
 $macAddress = trim((string) ($input['mac_address'] ?? ''));
+$nodeId = (int) ($input['node_id'] ?? 0);
+$portNumber = trim((string) ($input['port_number'] ?? ''));
 
 if ($oltId <= 0 || $ponPort <= 0 || $onuIndex <= 0) {
     json_response(false, 'Invalid OLT / PON / ONU reference.');
@@ -35,6 +37,27 @@ try {
     $olt = db_fetch_one('SELECT id, model, management_ip FROM olt_devices WHERE id = :id AND deleted_at IS NULL', ['id' => $oltId]);
     if ($olt === null) {
         json_response(false, 'OLT device not found.');
+    }
+
+    if ($nodeId <= 0) {
+        json_response(false, 'Select the NAP box this ONU is inserted into.');
+    }
+
+    if ($portNumber === '') {
+        json_response(false, 'Enter the NAP port number.');
+    }
+
+    if (mb_strlen($portNumber) > 50) {
+        json_response(false, 'NAP port number must be 50 characters or fewer.');
+    }
+
+    $nap = db_fetch_one(
+        'SELECT id, name, type, ports FROM nodes
+         WHERE id = :id AND deleted_at IS NULL AND type IN ("NAP", "Access Point")',
+        ['id' => $nodeId]
+    );
+    if ($nap === null) {
+        json_response(false, 'Invalid Network Access Point (NAP).');
     }
 
     if ($ontSerial === '') {
@@ -95,16 +118,24 @@ try {
     ]);
 
     if ($macAddress !== '') {
-        db_update('subscribers', [
-            'mac_address' => strtoupper($macAddress),
-        ], 'id = :id', ['id' => $subscriberId]);
+        $macAddress = strtoupper($macAddress);
     }
+
+    $subUpdate = [
+        'node_id' => $nodeId,
+        'port_number' => $portNumber,
+    ];
+    if ($macAddress !== '') {
+        $subUpdate['mac_address'] = $macAddress;
+    }
+
+    db_update('subscribers', audit_update_columns($subUpdate), 'id = :id', ['id' => $subscriberId]);
 
     $name = subscriber_full_name($subscriber);
     audit_log(
         'subscribers',
         'add',
-        'Tagged ONU ' . $olt['model'] . ' PON ' . $ponPort . ' / ONU ' . $onuIndex . ' to subscriber ' . $name,
+        'Tagged ONU ' . $olt['model'] . ' PON ' . $ponPort . ' / ONU ' . $onuIndex . ' to subscriber ' . $name . ' at NAP ' . $nap['name'] . ' port ' . $portNumber,
         null,
         [
             'subscriber_id' => $subscriberId,
@@ -113,10 +144,13 @@ try {
             'onu_index' => $onuIndex,
             'ont_serial' => $ontSerial,
             'mac_address' => $macAddress,
+            'node_id' => $nodeId,
+            'nap_name' => $nap['name'],
+            'port_number' => $portNumber,
         ]
     );
 
-    json_response(true, $name . ' tagged to this ONU.', ['subscriber_id' => $subscriberId]);
+    json_response(true, $name . ' tagged to this ONU at NAP ' . $nap['name'] . ' port ' . $portNumber . '.', ['subscriber_id' => $subscriberId]);
 } catch (Throwable $e) {
     json_response(false, 'Database error occurred.', [], 500);
 }

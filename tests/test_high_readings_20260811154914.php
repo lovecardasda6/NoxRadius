@@ -45,9 +45,9 @@ check('page shows warning badge for high reading', strpos($page, 'bg-warning tex
 check('page supports create ticket action', strpos($page, "auth_can('tickets.create')") !== false);
 
 $sidebar = file_get_contents($root . '/templates/partials/sidebar.php');
-check('sidebar has High Readings menu', strpos($sidebar, "'high-readings'") !== false);
-check('sidebar links to high-readings page', strpos($sidebar, 'pages/networks/high-readings.php') !== false);
-check('sidebar High Readings under Main section', strpos($sidebar, "'high-readings'") !== false && strpos($sidebar, "'monitoring'") !== false);
+check('sidebar no longer has High Readings menu', strpos($sidebar, "'high-readings'") === false);
+check('sidebar no longer links to high-readings page', strpos($sidebar, 'pages/networks/high-readings.php') === false);
+check('high-readings page file is retained', is_file($root . '/pages/networks/high-readings.php'));
 
 // --- data semantics (transactional) ---
 db_query('START TRANSACTION');

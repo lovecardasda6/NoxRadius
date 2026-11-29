@@ -76,10 +76,10 @@ $crud = file_get_contents($root . '/assets/js/crud.js');
 check('crud.js prefills category on edit', strpos($crud, '$("#category").val($btn.data("category"));') !== false);
 check('crud.js sends category on submit', strpos($crud, 'category: type === "install" ? "installation" : $("#category").val()') !== false);
 
-// --- sidebar LOS badge still intact ---
+// --- sidebar LOS badge removed with the hidden LOS menu ---
 $side = file_get_contents($root . '/templates/partials/sidebar.php');
-check('sidebar has los badge count block', strpos($side, '$losBadgeCount') !== false);
-check('sidebar renders los badge markup', strpos($side, "if (\$child['page'] === 'los-subscribers' && \$losBadgeCount > 0)") !== false);
+check('sidebar no longer has los badge count block', strpos($side, '$losBadgeCount') === false);
+check('sidebar no longer renders los badge markup', strpos($side, "if (\$child['page'] === 'los-subscribers' && \$losBadgeCount > 0)") === false);
 
 echo "\nResult: $passed passed, $failed failed\n";
 exit($failed > 0 ? 1 : 0);

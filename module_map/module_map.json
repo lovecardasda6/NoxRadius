@@ -1,0 +1,4028 @@
+{
+  "version": 1,
+  "generated_at": "2026-11-29T11:56:05+08:00",
+  "app": "NoxRadius Module Mapper",
+  "nodes": [
+    {
+      "id": "n-crm",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "CRM",
+      "path": "templates/partials/sidebar.php",
+      "description": "CRM group in the application sidebar.",
+      "order": 3
+    },
+    {
+      "id": "n-crm-subscribers",
+      "parent_id": "n-crm",
+      "kind": "Sidebar Menu",
+      "name": "Subscribers",
+      "path": "pages/subscribers/index.php",
+      "description": "Subscriber Menu: list, add, edit and read/update.",
+      "order": 0
+    },
+    {
+      "id": "n-crm-subscribers-list",
+      "parent_id": "n-crm-subscribers",
+      "kind": "Page",
+      "name": "Subscriber List",
+      "path": "pages/subscribers/index.php",
+      "description": "Searchable subscriber list.",
+      "order": 0
+    },
+    {
+      "id": "n-crm-subscribers-add",
+      "parent_id": "n-crm-subscribers",
+      "kind": "Page",
+      "name": "Add Subscriber",
+      "path": "pages/subscribers/add.php",
+      "description": "Create a subscriber record.",
+      "order": 1
+    },
+    {
+      "id": "n-crm-subscribers-edit",
+      "parent_id": "n-crm-subscribers",
+      "kind": "Page",
+      "name": "Edit Subscriber",
+      "path": "pages/subscribers/edit.php",
+      "description": "Update subscriber record fields.",
+      "order": 2
+    },
+    {
+      "id": "n-crm-subscribers-readupdate",
+      "parent_id": "n-crm-subscribers",
+      "kind": "Section",
+      "name": "Read/Update",
+      "path": "pages/subscribers/view.php",
+      "description": "Subscriber profile with tabbed read/update sections.",
+      "order": 3
+    },
+    {
+      "id": "n-tab-personal",
+      "parent_id": "n-crm-subscribers-readupdate",
+      "kind": "Tab",
+      "name": "Personal",
+      "path": "pages/subscribers/view.php",
+      "description": "Existing 'Personal' tab in the subscriber profile.",
+      "order": 0
+    },
+    {
+      "id": "n-tab-network",
+      "parent_id": "n-crm-subscribers-readupdate",
+      "kind": "Tab",
+      "name": "Network",
+      "path": "pages/subscribers/view.php",
+      "description": "Existing 'Network' tab in the subscriber profile.",
+      "order": 1
+    },
+    {
+      "id": "n-tab-billing",
+      "parent_id": "n-crm-subscribers-readupdate",
+      "kind": "Tab",
+      "name": "Billing",
+      "path": "pages/subscribers/view.php",
+      "description": "Existing 'Billing' tab in the subscriber profile.",
+      "order": 2
+    },
+    {
+      "id": "n-tab-monitoring",
+      "parent_id": "n-crm-subscribers-readupdate",
+      "kind": "Tab",
+      "name": "Monitoring",
+      "path": "pages/subscribers/view.php",
+      "description": "Existing 'Monitoring' tab in the subscriber profile.",
+      "order": 3
+    },
+    {
+      "id": "n-tab-auth",
+      "parent_id": "n-crm-subscribers-readupdate",
+      "kind": "Tab",
+      "name": "Auth",
+      "path": "pages/subscribers/view.php",
+      "description": "Existing 'Auth' tab in the subscriber profile.",
+      "order": 4
+    },
+    {
+      "id": "n-tab-tickets",
+      "parent_id": "n-crm-subscribers-readupdate",
+      "kind": "Tab",
+      "name": "Tickets",
+      "path": "pages/subscribers/view.php",
+      "description": "Existing 'Tickets' tab in the subscriber profile.",
+      "order": 5
+    },
+    {
+      "id": "n-tab-documents",
+      "parent_id": "n-crm-subscribers-readupdate",
+      "kind": "Tab",
+      "name": "Documents",
+      "path": "pages/subscribers/view.php",
+      "description": "Existing 'Documents' tab in the subscriber profile.",
+      "order": 6
+    },
+    {
+      "id": "n-tab-inventory",
+      "parent_id": "n-crm-subscribers-readupdate",
+      "kind": "Tab",
+      "name": "Inventory",
+      "path": "pages/subscribers/view.php",
+      "description": "Existing 'Inventory' tab in the subscriber profile.",
+      "order": 7
+    },
+    {
+      "id": "n-tab-audit",
+      "parent_id": "n-crm-subscribers-readupdate",
+      "kind": "Tab",
+      "name": "Audit",
+      "path": "pages/subscribers/view.php",
+      "description": "Existing 'Audit' tab in the subscriber profile.",
+      "order": 8
+    },
+    {
+      "id": "n-tab-proposed",
+      "parent_id": "n-crm-subscribers-readupdate",
+      "kind": "Tab",
+      "name": "New Tab (example: Bla Bla Bla)",
+      "path": "pages/subscribers/view.php",
+      "description": "Planned tab. Replace the placeholder name and details with the real requirement before implementation.",
+      "order": 9
+    },
+    {
+      "id": "n-crm-livemaps",
+      "parent_id": "n-crm",
+      "kind": "Sidebar Menu",
+      "name": "Live Maps",
+      "path": "pages/live-maps/index.php",
+      "description": "Existing live node/subscriber maps.",
+      "order": 1
+    },
+    {
+      "id": "area-main",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Main",
+      "path": "templates/partials/sidebar.php",
+      "description": "Main operations dashboard, internal IP records and ONU monitoring.",
+      "order": 1
+    },
+    {
+      "id": "area-masterfile",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Masterfile",
+      "path": "templates/partials/sidebar.php",
+      "description": "Supplier and items/services master records.",
+      "order": 2
+    },
+    {
+      "id": "area-finance",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Finance",
+      "path": "templates/partials/sidebar.php",
+      "description": "Payments, collections and retention.",
+      "order": 4
+    },
+    {
+      "id": "area-networks",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Networks",
+      "path": "templates/partials/sidebar.php",
+      "description": "NAS, OLT, zones, nodes, topology and health monitoring.",
+      "order": 5
+    },
+    {
+      "id": "area-inventory",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Inventory",
+      "path": "pages/inventory/index.php",
+      "description": "Standalone top-level inventory menu.",
+      "order": 6
+    },
+    {
+      "id": "area-ticket",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Ticket",
+      "path": "templates/partials/sidebar.php",
+      "description": "Support ticket workflow and field teams.",
+      "order": 7
+    },
+    {
+      "id": "area-system",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "System",
+      "path": "templates/partials/sidebar.php",
+      "description": "Administration, gateways, jobs, roles and audit.",
+      "order": 8
+    },
+    {
+      "id": "nav-internal",
+      "parent_id": "area-main",
+      "kind": "Sidebar Menu",
+      "name": "Internal",
+      "path": "pages/main/internal.php",
+      "description": "Sidebar page key 'internal'. Permission: internal.view.",
+      "order": 0
+    },
+    {
+      "id": "nav-supplier",
+      "parent_id": "area-masterfile",
+      "kind": "Sidebar Menu",
+      "name": "Supplier",
+      "path": "pages/suppliers/index.php",
+      "description": "Sidebar page key 'supplier'. Permission: (none declared).",
+      "order": 0
+    },
+    {
+      "id": "nav-items-services",
+      "parent_id": "area-masterfile",
+      "kind": "Sidebar Menu",
+      "name": "Items and Services",
+      "path": "pages/items/index.php",
+      "description": "Sidebar page key 'items-services'. Permission: (none declared).",
+      "order": 1
+    },
+    {
+      "id": "nav-finance-transactions",
+      "parent_id": "area-finance",
+      "kind": "Sidebar Menu",
+      "name": "Transactions",
+      "path": "pages/finance/transactions.php",
+      "description": "Sidebar page key 'finance-transactions'. Permission: payments.reconcile.",
+      "order": 0
+    },
+    {
+      "id": "nav-finance-payments",
+      "parent_id": "area-finance",
+      "kind": "Sidebar Menu",
+      "name": "Field Collections",
+      "path": "pages/finance/field-collections.php",
+      "description": "Sidebar page key 'finance-payments'. Permission: payments.reconcile.",
+      "order": 1
+    },
+    {
+      "id": "nav-retention-pipeline",
+      "parent_id": "area-finance",
+      "kind": "Sidebar Menu",
+      "name": "Retention Pipeline",
+      "path": "pages/finance/retention-pipeline.php",
+      "description": "Sidebar page key 'retention-pipeline'. Permission: subscribers.view.",
+      "order": 2
+    },
+    {
+      "id": "nav-nas",
+      "parent_id": "area-networks",
+      "kind": "Sidebar Menu",
+      "name": "NAS",
+      "path": "pages/networks/nas.php",
+      "description": "Sidebar page key 'nas'. Permission: networks.view.",
+      "order": 0
+    },
+    {
+      "id": "nav-olt-management",
+      "parent_id": "area-networks",
+      "kind": "Sidebar Menu",
+      "name": "OLT Management",
+      "path": "pages/networks/olt-management.php",
+      "description": "Sidebar page key 'olt-management'. Permission: networks.view.",
+      "order": 1
+    },
+    {
+      "id": "nav-zones",
+      "parent_id": "area-networks",
+      "kind": "Sidebar Menu",
+      "name": "Zones",
+      "path": "pages/networks/zones.php",
+      "description": "Sidebar page key 'zones'. Permission: networks.view.",
+      "order": 2
+    },
+    {
+      "id": "nav-nodes",
+      "parent_id": "area-networks",
+      "kind": "Sidebar Menu",
+      "name": "Nodes",
+      "path": "pages/networks/nodes.php",
+      "description": "Sidebar page key 'nodes'. Permission: networks.view.",
+      "order": 3
+    },
+    {
+      "id": "nav-topology-tree",
+      "parent_id": "area-networks",
+      "kind": "Sidebar Menu",
+      "name": "Topology Tree",
+      "path": "pages/networks/topology-tree.php",
+      "description": "Sidebar page key 'topology-tree'. Permission: (none declared).",
+      "order": 4
+    },
+    {
+      "id": "nav-live-map",
+      "parent_id": "area-networks",
+      "kind": "Sidebar Menu",
+      "name": "Live Map",
+      "path": "pages/networks/live-map.php",
+      "description": "Sidebar page key 'live-map'. Permission: networks.view.",
+      "order": 5
+    },
+    {
+      "id": "nav-health-monitoring",
+      "parent_id": "area-networks",
+      "kind": "Sidebar Menu",
+      "name": "Health Monitoring",
+      "path": "pages/networks/health-monitoring.php",
+      "description": "Sidebar page key 'health-monitoring'. Permission: (none declared).",
+      "order": 6
+    },
+    {
+      "id": "nav-ticket-new",
+      "parent_id": "area-ticket",
+      "kind": "Sidebar Menu",
+      "name": "New",
+      "path": "pages/tickets/new.php",
+      "description": "Sidebar page key 'ticket-new'. Permission: tickets.create.",
+      "order": 0
+    },
+    {
+      "id": "nav-ticket-list",
+      "parent_id": "area-ticket",
+      "kind": "Sidebar Menu",
+      "name": "List",
+      "path": "pages/tickets/index.php",
+      "description": "Sidebar page key 'ticket-list'. Permission: tickets.view.",
+      "order": 1
+    },
+    {
+      "id": "nav-ticket-escalated",
+      "parent_id": "area-ticket",
+      "kind": "Sidebar Menu",
+      "name": "Escalated",
+      "path": "pages/tickets/escalated.php",
+      "description": "Sidebar page key 'ticket-escalated'. Permission: tickets.view.",
+      "order": 2
+    },
+    {
+      "id": "nav-ticket-qos",
+      "parent_id": "area-ticket",
+      "kind": "Sidebar Menu",
+      "name": "Quality of Service",
+      "path": "pages/tickets/qos.php",
+      "description": "Sidebar page key 'ticket-qos'. Permission: tickets.view.",
+      "order": 3
+    },
+    {
+      "id": "nav-team-list",
+      "parent_id": "area-ticket",
+      "kind": "Sidebar Menu",
+      "name": "Team",
+      "path": "pages/teams/index.php",
+      "description": "Sidebar page key 'team-list'. Permission: teams.view.",
+      "order": 4
+    },
+    {
+      "id": "nav-company-info",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "Company Information",
+      "path": "pages/company-info/index.php",
+      "description": "Sidebar page key 'company-info'. Permission: email_gateway.manage.",
+      "order": 0
+    },
+    {
+      "id": "nav-sms-gateway",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "SMS Gateway",
+      "path": "pages/sms-gateway/index.php",
+      "description": "Sidebar page key 'sms-gateway'. Permission: sms_gateway.view.",
+      "order": 1
+    },
+    {
+      "id": "nav-email-gateway",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "Email Gateway",
+      "path": "pages/email-gateway/index.php",
+      "description": "Sidebar page key 'email-gateway'. Permission: email_gateway.view.",
+      "order": 2
+    },
+    {
+      "id": "nav-cron-jobs",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "CRON Job",
+      "path": "pages/cron-jobs/index.php",
+      "description": "Sidebar page key 'cron-jobs'. Permission: cron_jobs.view.",
+      "order": 3
+    },
+    {
+      "id": "nav-database-backup",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "Database Backup",
+      "path": "pages/database-backup/index.php",
+      "description": "Sidebar page key 'database-backup'. Permission: backups.view.",
+      "order": 4
+    },
+    {
+      "id": "nav-branches",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "Branch",
+      "path": "pages/branches/index.php",
+      "description": "Sidebar page key 'branches'. Permission: branches.view.",
+      "order": 5
+    },
+    {
+      "id": "nav-departments",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "Department",
+      "path": "pages/departments/index.php",
+      "description": "Sidebar page key 'departments'. Permission: (none).",
+      "order": 6
+    },
+    {
+      "id": "nav-employees",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "Employee",
+      "path": "pages/employees/index.php",
+      "description": "Sidebar page key 'employees'. Permission: employees.view.",
+      "order": 7
+    },
+    {
+      "id": "nav-users",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "Users",
+      "path": "pages/users/index.php",
+      "description": "Sidebar page key 'users'. Permission: users.view.",
+      "order": 8
+    },
+    {
+      "id": "nav-roles",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "Roles",
+      "path": "pages/roles/index.php",
+      "description": "Sidebar page key 'roles'. Permission: roles.view.",
+      "order": 9
+    },
+    {
+      "id": "nav-reports",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "Report Manager",
+      "path": "pages/reports/index.php",
+      "description": "Sidebar page key 'reports'. Permission: (none).",
+      "order": 10
+    },
+    {
+      "id": "nav-audit",
+      "parent_id": "area-system",
+      "kind": "Sidebar Menu",
+      "name": "Audit Log",
+      "path": "pages/audit/index.php",
+      "description": "Sidebar page key 'audit'. Permission: audit.view.",
+      "order": 11
+    },
+    {
+      "id": "page-area-main-ip-config-view",
+      "parent_id": "area-main",
+      "kind": "Page",
+      "name": "IP Configuration Detail (aux)",
+      "path": "pages/main/ip-config-view.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 1
+    },
+    {
+      "id": "page-area-masterfile-index",
+      "parent_id": "area-masterfile",
+      "kind": "Page",
+      "name": "Masterfile Placeholder (unreferenced)",
+      "path": "pages/masterfile/index.php",
+      "description": "No in-app link found; requires manual verification.",
+      "order": 2
+    },
+    {
+      "id": "page-nav-supplier-index",
+      "parent_id": "nav-supplier",
+      "kind": "Page",
+      "name": "Supplier Index",
+      "path": "pages/suppliers/index.php",
+      "description": "Direct sidebar target page.",
+      "order": 0
+    },
+    {
+      "id": "page-nav-items-services-index",
+      "parent_id": "nav-items-services",
+      "kind": "Page",
+      "name": "Items Index",
+      "path": "pages/items/index.php",
+      "description": "Direct sidebar target page.",
+      "order": 0
+    },
+    {
+      "id": "page-nav-items-services-internet-plan-form",
+      "parent_id": "nav-items-services",
+      "kind": "Page",
+      "name": "Internet Plan Form (aux)",
+      "path": "pages/items/internet-plan-form.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 1
+    },
+    {
+      "id": "page-n-crm-form",
+      "parent_id": "n-crm",
+      "kind": "Page",
+      "name": "Subscriber Form Partial",
+      "path": "pages/subscribers/_form.php",
+      "description": "Included view partial, not a standalone route.",
+      "order": 4
+    },
+    {
+      "id": "page-n-crm-los-subscribers",
+      "parent_id": "n-crm",
+      "kind": "Page",
+      "name": "LOS Subscribers (unlinked)",
+      "path": "pages/networks/los-subscribers.php",
+      "description": "No in-app link found; CRM sidebar menu removed.",
+      "order": 3
+    },
+    {
+      "id": "page-n-crm-livemaps-index",
+      "parent_id": "n-crm-livemaps",
+      "kind": "Page",
+      "name": "Live Maps Index",
+      "path": "pages/live-maps/index.php",
+      "description": "Direct sidebar target page.",
+      "order": 0
+    },
+    {
+      "id": "page-area-finance-field-collection-detail",
+      "parent_id": "area-finance",
+      "kind": "Page",
+      "name": "Field Collection Detail (aux)",
+      "path": "pages/finance/field-collection-detail.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 3
+    },
+    {
+      "id": "page-area-finance-soa",
+      "parent_id": "area-finance",
+      "kind": "Page",
+      "name": "Statement of Account (aux)",
+      "path": "pages/finance/soa.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 5
+    },
+    {
+      "id": "page-area-finance-payment-proofs",
+      "parent_id": "area-finance",
+      "kind": "Page",
+      "name": "Payment Proofs (unlinked)",
+      "path": "pages/finance/payment-proofs.php",
+      "description": "No in-app link found; requires manual verification.",
+      "order": 4
+    },
+    {
+      "id": "page-area-networks-high-readings",
+      "parent_id": "area-networks",
+      "kind": "Page",
+      "name": "High Readings (unlinked)",
+      "path": "pages/networks/high-readings.php",
+      "description": "No in-app link found; sidebar menu removed.",
+      "order": 7
+    },
+    {
+      "id": "page-area-networks-unauthorized-onu",
+      "parent_id": "area-networks",
+      "kind": "Page",
+      "name": "Unauthorized ONU (unlinked)",
+      "path": "pages/networks/unauthorized-onu.php",
+      "description": "Auxiliary/detail page reached from CRM Monitoring; sidebar menu removed.",
+      "order": 14
+    },
+    {
+      "id": "page-area-networks-unauthorized-onu-view",
+      "parent_id": "area-networks",
+      "kind": "Page",
+      "name": "Unauthorized ONU Detail (aux)",
+      "path": "pages/networks/unauthorized-onu-view.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 13
+    },
+    {
+      "id": "page-area-networks-nas-view",
+      "parent_id": "area-networks",
+      "kind": "Page",
+      "name": "NAS Detail (aux)",
+      "path": "pages/networks/nas-view.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 9
+    },
+    {
+      "id": "page-area-networks-node-view",
+      "parent_id": "area-networks",
+      "kind": "Page",
+      "name": "Node Detail (aux)",
+      "path": "pages/networks/node-view.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 10
+    },
+    {
+      "id": "page-area-networks-onu-info",
+      "parent_id": "area-networks",
+      "kind": "Page",
+      "name": "ONU Info (aux from Monitoring)",
+      "path": "pages/networks/onu-info.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 12
+    },
+    {
+      "id": "page-area-networks-waiting-auth",
+      "parent_id": "area-networks",
+      "kind": "Page",
+      "name": "Waiting Authorization (aux)",
+      "path": "pages/networks/waiting-auth.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 16
+    },
+    {
+      "id": "page-area-networks-onu-authorize",
+      "parent_id": "area-networks",
+      "kind": "Page",
+      "name": "ONU Authorize (aux)",
+      "path": "pages/networks/onu-authorize.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 11
+    },
+    {
+      "id": "page-area-networks-vlans",
+      "parent_id": "area-networks",
+      "kind": "Page",
+      "name": "VLANs (unlinked)",
+      "path": "pages/networks/vlans.php",
+      "description": "No in-app link found; requires manual verification.",
+      "order": 15
+    },
+    {
+      "id": "page-area-networks-ip-pool",
+      "parent_id": "area-networks",
+      "kind": "Page",
+      "name": "IP Pool Placeholder (unreferenced)",
+      "path": "pages/networks/ip-pool.php",
+      "description": "No in-app link found; requires manual verification.",
+      "order": 8
+    },
+    {
+      "id": "page-area-inventory-index",
+      "parent_id": "area-inventory",
+      "kind": "Page",
+      "name": "Inventory Index",
+      "path": "pages/inventory/index.php",
+      "description": "Direct sidebar target page.",
+      "order": 1
+    },
+    {
+      "id": "page-area-ticket-new",
+      "parent_id": "area-ticket",
+      "kind": "Page",
+      "name": "New Ticket",
+      "path": "pages/tickets/new.php",
+      "description": "Direct sidebar target page.",
+      "order": 9
+    },
+    {
+      "id": "page-area-ticket-index",
+      "parent_id": "area-ticket",
+      "kind": "Page",
+      "name": "Ticket List",
+      "path": "pages/tickets/index.php",
+      "description": "Direct sidebar target page.",
+      "order": 8
+    },
+    {
+      "id": "page-area-ticket-view",
+      "parent_id": "area-ticket",
+      "kind": "Page",
+      "name": "Ticket Detail (aux)",
+      "path": "pages/tickets/view.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 10
+    },
+    {
+      "id": "page-area-ticket-escalated",
+      "parent_id": "area-ticket",
+      "kind": "Page",
+      "name": "Escalated Tickets",
+      "path": "pages/tickets/escalated.php",
+      "description": "Direct sidebar target page.",
+      "order": 7
+    },
+    {
+      "id": "page-area-ticket-technician-dashboard",
+      "parent_id": "area-ticket",
+      "kind": "Page",
+      "name": "Technician Dashboard (role home)",
+      "path": "pages/teams/technician-dashboard.php",
+      "description": "Direct sidebar target page.",
+      "order": 6
+    },
+    {
+      "id": "page-area-ticket-leader-dashboard",
+      "parent_id": "area-ticket",
+      "kind": "Page",
+      "name": "Team Leader Dashboard (unlinked)",
+      "path": "pages/teams/leader-dashboard.php",
+      "description": "No in-app link found; requires manual verification.",
+      "order": 5
+    },
+    {
+      "id": "page-area-system-index",
+      "parent_id": "area-system",
+      "kind": "Page",
+      "name": "CRON Jobs",
+      "path": "pages/cron-jobs/index.php",
+      "description": "Direct sidebar target page.",
+      "order": 12
+    },
+    {
+      "id": "area-tech-portal",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Technician Portal",
+      "path": "pages/technician/",
+      "description": "Separate field-technician portal with its own sidebar.",
+      "order": 9
+    },
+    {
+      "id": "area-sub-portal",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Subscriber Portal",
+      "path": "pages/subscriber-portal/",
+      "description": "Subscriber self-service portal with its own sidebar.",
+      "order": 10
+    },
+    {
+      "id": "page-area-tech-portal-dashboard",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Technician Dashboard",
+      "path": "pages/technician/dashboard.php",
+      "description": "Own sidebar navigation target.",
+      "order": 0
+    },
+    {
+      "id": "page-area-tech-portal-tickets",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Technician Tickets",
+      "path": "pages/technician/tickets.php",
+      "description": "Own sidebar navigation target.",
+      "order": 1
+    },
+    {
+      "id": "page-area-tech-portal-live-maps",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Technician Live Maps",
+      "path": "pages/technician/live-maps.php",
+      "description": "Own sidebar navigation target.",
+      "order": 2
+    },
+    {
+      "id": "page-area-tech-portal-nodes",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Technician Nodes",
+      "path": "pages/technician/nodes.php",
+      "description": "Own sidebar navigation target.",
+      "order": 3
+    },
+    {
+      "id": "page-area-tech-portal-billing",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Technician Billing",
+      "path": "pages/technician/billing.php",
+      "description": "Own sidebar navigation target.",
+      "order": 4
+    },
+    {
+      "id": "page-area-tech-portal-ticket",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Ticket Workspace",
+      "path": "pages/technician/ticket.php",
+      "description": "Auxiliary page reached from the portal.",
+      "order": 5
+    },
+    {
+      "id": "page-area-tech-portal-ticket-install",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Install Ticket",
+      "path": "pages/technician/ticket-install.php",
+      "description": "Auxiliary page reached from the portal.",
+      "order": 6
+    },
+    {
+      "id": "page-area-tech-portal-ticket-internal",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Internal Ticket",
+      "path": "pages/technician/ticket-internal.php",
+      "description": "Auxiliary page reached from the portal.",
+      "order": 7
+    },
+    {
+      "id": "page-area-tech-portal-ticket-repair",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Repair Ticket",
+      "path": "pages/technician/ticket-repair.php",
+      "description": "Auxiliary page reached from the portal.",
+      "order": 8
+    },
+    {
+      "id": "page-area-tech-portal-index",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Portal Entry",
+      "path": "pages/technician/index.php",
+      "description": "Portal authentication route.",
+      "order": 9
+    },
+    {
+      "id": "page-area-tech-portal-login",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Portal Login",
+      "path": "pages/technician/login.php",
+      "description": "Portal authentication route.",
+      "order": 10
+    },
+    {
+      "id": "page-area-tech-portal-logout",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Portal Logout",
+      "path": "pages/technician/logout.php",
+      "description": "Portal authentication route.",
+      "order": 11
+    },
+    {
+      "id": "page-area-tech-portal-sidebar",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Portal Sidebar Partial",
+      "path": "pages/technician/_sidebar.php",
+      "description": "Included view partial.",
+      "order": 12
+    },
+    {
+      "id": "page-area-tech-portal-topbar",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Portal Topbar Partial",
+      "path": "pages/technician/_topbar.php",
+      "description": "Included view partial.",
+      "order": 13
+    },
+    {
+      "id": "page-area-tech-portal-ticket-affected-table",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Ticket Affected Table Partial",
+      "path": "pages/technician/_ticket_affected_table.php",
+      "description": "Included view partial.",
+      "order": 14
+    },
+    {
+      "id": "page-area-tech-portal-ticket-page-end",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Ticket Page End Partial",
+      "path": "pages/technician/_ticket_page_end.php",
+      "description": "Included view partial.",
+      "order": 15
+    },
+    {
+      "id": "page-area-tech-portal-ticket-page-start",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Ticket Page Start Partial",
+      "path": "pages/technician/_ticket_page_start.php",
+      "description": "Included view partial.",
+      "order": 16
+    },
+    {
+      "id": "page-area-tech-portal-ticket-process-form",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Ticket Process Form Partial",
+      "path": "pages/technician/_ticket_process_form.php",
+      "description": "Included view partial.",
+      "order": 17
+    },
+    {
+      "id": "page-area-tech-portal-ticket-setup",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Ticket Setup Partial",
+      "path": "pages/technician/_ticket_setup.php",
+      "description": "Included view partial.",
+      "order": 18
+    },
+    {
+      "id": "page-area-tech-portal-ticket-status-cards",
+      "parent_id": "area-tech-portal",
+      "kind": "Page",
+      "name": "Ticket Status Cards Partial",
+      "path": "pages/technician/_ticket_status_cards.php",
+      "description": "Included view partial.",
+      "order": 19
+    },
+    {
+      "id": "page-area-sub-portal-index",
+      "parent_id": "area-sub-portal",
+      "kind": "Page",
+      "name": "My Accounts",
+      "path": "pages/subscriber-portal/index.php",
+      "description": "Own sidebar navigation target.",
+      "order": 0
+    },
+    {
+      "id": "page-area-sub-portal-account",
+      "parent_id": "area-sub-portal",
+      "kind": "Page",
+      "name": "Account Detail",
+      "path": "pages/subscriber-portal/account.php",
+      "description": "Auxiliary page reached from the portal.",
+      "order": 1
+    },
+    {
+      "id": "page-area-sub-portal-login",
+      "parent_id": "area-sub-portal",
+      "kind": "Page",
+      "name": "Portal Login",
+      "path": "pages/subscriber-portal/login.php",
+      "description": "Portal authentication route.",
+      "order": 2
+    },
+    {
+      "id": "page-area-sub-portal-register",
+      "parent_id": "area-sub-portal",
+      "kind": "Page",
+      "name": "Portal Register",
+      "path": "pages/subscriber-portal/register.php",
+      "description": "Portal authentication route.",
+      "order": 3
+    },
+    {
+      "id": "page-area-sub-portal-logout",
+      "parent_id": "area-sub-portal",
+      "kind": "Page",
+      "name": "Portal Logout",
+      "path": "pages/subscriber-portal/logout.php",
+      "description": "Portal authentication route.",
+      "order": 4
+    },
+    {
+      "id": "page-area-sub-portal-sidebar",
+      "parent_id": "area-sub-portal",
+      "kind": "Page",
+      "name": "Portal Sidebar Partial",
+      "path": "pages/subscriber-portal/_sidebar.php",
+      "description": "Included view partial.",
+      "order": 5
+    },
+    {
+      "id": "page-area-sub-portal-topbar",
+      "parent_id": "area-sub-portal",
+      "kind": "Page",
+      "name": "Portal Topbar Partial",
+      "path": "pages/subscriber-portal/_topbar.php",
+      "description": "Included view partial.",
+      "order": 6
+    },
+    {
+      "id": "area-entry",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Application Entry Points",
+      "path": ".",
+      "description": "Root bootstrap, authentication, setup and migration runners.",
+      "order": 11
+    },
+    {
+      "id": "entry-index",
+      "parent_id": "area-entry",
+      "kind": "Page",
+      "name": "index.php",
+      "path": "index.php",
+      "description": "Login / entry redirect",
+      "order": 0
+    },
+    {
+      "id": "entry-login",
+      "parent_id": "area-entry",
+      "kind": "Page",
+      "name": "login.php",
+      "path": "login.php",
+      "description": "Authentication",
+      "order": 1
+    },
+    {
+      "id": "entry-logout",
+      "parent_id": "area-entry",
+      "kind": "Page",
+      "name": "logout.php",
+      "path": "logout.php",
+      "description": "Session termination",
+      "order": 2
+    },
+    {
+      "id": "entry-dashboard",
+      "parent_id": "area-entry",
+      "kind": "Page",
+      "name": "dashboard.php",
+      "path": "dashboard.php",
+      "description": "Main dashboard",
+      "order": 3
+    },
+    {
+      "id": "entry-bootstrap",
+      "parent_id": "area-entry",
+      "kind": "Page",
+      "name": "bootstrap.php",
+      "path": "bootstrap.php",
+      "description": "Shared bootstrap",
+      "order": 4
+    },
+    {
+      "id": "entry-setup",
+      "parent_id": "area-entry",
+      "kind": "Page",
+      "name": "setup.php",
+      "path": "setup.php",
+      "description": "Installation wizard",
+      "order": 5
+    },
+    {
+      "id": "entry-migration",
+      "parent_id": "area-entry",
+      "kind": "Page",
+      "name": "migration.php",
+      "path": "migration.php",
+      "description": "Migration runner",
+      "order": 6
+    },
+    {
+      "id": "entry-seeder",
+      "parent_id": "area-entry",
+      "kind": "Page",
+      "name": "seeder.php",
+      "path": "seeder.php",
+      "description": "Seed runner",
+      "order": 7
+    },
+    {
+      "id": "area-backend",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Backend (AJAX Endpoints)",
+      "path": "ajax/",
+      "description": "JSON endpoints backing the UI modules.",
+      "order": 12
+    },
+    {
+      "id": "ajax-branches",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/branches/",
+      "path": "ajax/branches/",
+      "description": "2 AJAX endpoint(s).",
+      "order": 0
+    },
+    {
+      "id": "endpoint-branches-delete",
+      "parent_id": "ajax-branches",
+      "kind": "Page",
+      "name": "delete.php",
+      "path": "ajax/branches/delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-branches-save",
+      "parent_id": "ajax-branches",
+      "kind": "Page",
+      "name": "save.php",
+      "path": "ajax/branches/save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "ajax-company-info",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/company-info/",
+      "path": "ajax/company-info/",
+      "description": "1 AJAX endpoint(s).",
+      "order": 1
+    },
+    {
+      "id": "endpoint-company-info-config-save",
+      "parent_id": "ajax-company-info",
+      "kind": "Page",
+      "name": "config_save.php",
+      "path": "ajax/company-info/config_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "ajax-cron-jobs",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/cron-jobs/",
+      "path": "ajax/cron-jobs/",
+      "description": "9 AJAX endpoint(s).",
+      "order": 2
+    },
+    {
+      "id": "endpoint-cron-jobs-delete",
+      "parent_id": "ajax-cron-jobs",
+      "kind": "Page",
+      "name": "delete.php",
+      "path": "ajax/cron-jobs/delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-cron-jobs-olt-poll-config-save",
+      "parent_id": "ajax-cron-jobs",
+      "kind": "Page",
+      "name": "olt_poll_config_save.php",
+      "path": "ajax/cron-jobs/olt_poll_config_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "endpoint-cron-jobs-onu-alert-config-save",
+      "parent_id": "ajax-cron-jobs",
+      "kind": "Page",
+      "name": "onu_alert_config_save.php",
+      "path": "ajax/cron-jobs/onu_alert_config_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 2
+    },
+    {
+      "id": "endpoint-cron-jobs-onu-alert-resolve",
+      "parent_id": "ajax-cron-jobs",
+      "kind": "Page",
+      "name": "onu_alert_resolve.php",
+      "path": "ajax/cron-jobs/onu_alert_resolve.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 3
+    },
+    {
+      "id": "endpoint-cron-jobs-ping-check",
+      "parent_id": "ajax-cron-jobs",
+      "kind": "Page",
+      "name": "ping_check.php",
+      "path": "ajax/cron-jobs/ping_check.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 4
+    },
+    {
+      "id": "endpoint-cron-jobs-ping-delete",
+      "parent_id": "ajax-cron-jobs",
+      "kind": "Page",
+      "name": "ping_delete.php",
+      "path": "ajax/cron-jobs/ping_delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 5
+    },
+    {
+      "id": "endpoint-cron-jobs-ping-save",
+      "parent_id": "ajax-cron-jobs",
+      "kind": "Page",
+      "name": "ping_save.php",
+      "path": "ajax/cron-jobs/ping_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 6
+    },
+    {
+      "id": "endpoint-cron-jobs-run",
+      "parent_id": "ajax-cron-jobs",
+      "kind": "Page",
+      "name": "run.php",
+      "path": "ajax/cron-jobs/run.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 7
+    },
+    {
+      "id": "endpoint-cron-jobs-save",
+      "parent_id": "ajax-cron-jobs",
+      "kind": "Page",
+      "name": "save.php",
+      "path": "ajax/cron-jobs/save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 8
+    },
+    {
+      "id": "ajax-database-backup",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/database-backup/",
+      "path": "ajax/database-backup/",
+      "description": "3 AJAX endpoint(s).",
+      "order": 3
+    },
+    {
+      "id": "endpoint-database-backup-create",
+      "parent_id": "ajax-database-backup",
+      "kind": "Page",
+      "name": "create.php",
+      "path": "ajax/database-backup/create.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-database-backup-delete",
+      "parent_id": "ajax-database-backup",
+      "kind": "Page",
+      "name": "delete.php",
+      "path": "ajax/database-backup/delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "endpoint-database-backup-download",
+      "parent_id": "ajax-database-backup",
+      "kind": "Page",
+      "name": "download.php",
+      "path": "ajax/database-backup/download.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 2
+    },
+    {
+      "id": "ajax-email-gateway",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/email-gateway/",
+      "path": "ajax/email-gateway/",
+      "description": "2 AJAX endpoint(s).",
+      "order": 4
+    },
+    {
+      "id": "endpoint-email-gateway-config-save",
+      "parent_id": "ajax-email-gateway",
+      "kind": "Page",
+      "name": "config_save.php",
+      "path": "ajax/email-gateway/config_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-email-gateway-send-test",
+      "parent_id": "ajax-email-gateway",
+      "kind": "Page",
+      "name": "send_test.php",
+      "path": "ajax/email-gateway/send_test.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "ajax-employees",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/employees/",
+      "path": "ajax/employees/",
+      "description": "2 AJAX endpoint(s).",
+      "order": 5
+    },
+    {
+      "id": "endpoint-employees-delete",
+      "parent_id": "ajax-employees",
+      "kind": "Page",
+      "name": "delete.php",
+      "path": "ajax/employees/delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-employees-save",
+      "parent_id": "ajax-employees",
+      "kind": "Page",
+      "name": "save.php",
+      "path": "ajax/employees/save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "ajax-finance",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/finance/",
+      "path": "ajax/finance/",
+      "description": "10 AJAX endpoint(s).",
+      "order": 6
+    },
+    {
+      "id": "endpoint-finance-office-payment-save",
+      "parent_id": "ajax-finance",
+      "kind": "Page",
+      "name": "office_payment_save.php",
+      "path": "ajax/finance/office_payment_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-finance-or-config-save",
+      "parent_id": "ajax-finance",
+      "kind": "Page",
+      "name": "or_config_save.php",
+      "path": "ajax/finance/or_config_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "endpoint-finance-payment-proofs",
+      "parent_id": "ajax-finance",
+      "kind": "Page",
+      "name": "payment_proofs.php",
+      "path": "ajax/finance/payment_proofs.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 2
+    },
+    {
+      "id": "endpoint-finance-payment-remit",
+      "parent_id": "ajax-finance",
+      "kind": "Page",
+      "name": "payment_remit.php",
+      "path": "ajax/finance/payment_remit.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 3
+    },
+    {
+      "id": "endpoint-finance-prepaid-payment-save",
+      "parent_id": "ajax-finance",
+      "kind": "Page",
+      "name": "prepaid_payment_save.php",
+      "path": "ajax/finance/prepaid_payment_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 4
+    },
+    {
+      "id": "endpoint-finance-retention-interaction-save",
+      "parent_id": "ajax-finance",
+      "kind": "Page",
+      "name": "retention_interaction_save.php",
+      "path": "ajax/finance/retention_interaction_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 5
+    },
+    {
+      "id": "endpoint-finance-retention-interactions-list",
+      "parent_id": "ajax-finance",
+      "kind": "Page",
+      "name": "retention_interactions_list.php",
+      "path": "ajax/finance/retention_interactions_list.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 6
+    },
+    {
+      "id": "endpoint-finance-send-soa",
+      "parent_id": "ajax-finance",
+      "kind": "Page",
+      "name": "send_soa.php",
+      "path": "ajax/finance/send_soa.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 7
+    },
+    {
+      "id": "endpoint-finance-send-soa-payment",
+      "parent_id": "ajax-finance",
+      "kind": "Page",
+      "name": "send_soa_payment.php",
+      "path": "ajax/finance/send_soa_payment.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 8
+    },
+    {
+      "id": "endpoint-finance-subscriber-search",
+      "parent_id": "ajax-finance",
+      "kind": "Page",
+      "name": "subscriber_search.php",
+      "path": "ajax/finance/subscriber_search.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 9
+    },
+    {
+      "id": "ajax-internal",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/internal/",
+      "path": "ajax/internal/",
+      "description": "5 AJAX endpoint(s).",
+      "order": 7
+    },
+    {
+      "id": "endpoint-internal-ip-config-delete",
+      "parent_id": "ajax-internal",
+      "kind": "Page",
+      "name": "ip_config_delete.php",
+      "path": "ajax/internal/ip_config_delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-internal-ip-config-note-delete",
+      "parent_id": "ajax-internal",
+      "kind": "Page",
+      "name": "ip_config_note_delete.php",
+      "path": "ajax/internal/ip_config_note_delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "endpoint-internal-ip-config-note-move",
+      "parent_id": "ajax-internal",
+      "kind": "Page",
+      "name": "ip_config_note_move.php",
+      "path": "ajax/internal/ip_config_note_move.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 2
+    },
+    {
+      "id": "endpoint-internal-ip-config-note-save",
+      "parent_id": "ajax-internal",
+      "kind": "Page",
+      "name": "ip_config_note_save.php",
+      "path": "ajax/internal/ip_config_note_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 3
+    },
+    {
+      "id": "endpoint-internal-ip-config-save",
+      "parent_id": "ajax-internal",
+      "kind": "Page",
+      "name": "ip_config_save.php",
+      "path": "ajax/internal/ip_config_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 4
+    },
+    {
+      "id": "ajax-items",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/items/",
+      "path": "ajax/items/",
+      "description": "2 AJAX endpoint(s).",
+      "order": 8
+    },
+    {
+      "id": "endpoint-items-plan-delete",
+      "parent_id": "ajax-items",
+      "kind": "Page",
+      "name": "plan_delete.php",
+      "path": "ajax/items/plan_delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-items-plan-save",
+      "parent_id": "ajax-items",
+      "kind": "Page",
+      "name": "plan_save.php",
+      "path": "ajax/items/plan_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "ajax-message-queue",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/message-queue/",
+      "path": "ajax/message-queue/",
+      "description": "1 AJAX endpoint(s).",
+      "order": 9
+    },
+    {
+      "id": "endpoint-message-queue-process",
+      "parent_id": "ajax-message-queue",
+      "kind": "Page",
+      "name": "process.php",
+      "path": "ajax/message-queue/process.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "ajax-networks",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/networks/",
+      "path": "ajax/networks/",
+      "description": "25 AJAX endpoint(s).",
+      "order": 10
+    },
+    {
+      "id": "endpoint-networks-delete",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "delete.php",
+      "path": "ajax/networks/delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-networks-delete-nas",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "delete_nas.php",
+      "path": "ajax/networks/delete_nas.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "endpoint-networks-node-approve",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "node_approve.php",
+      "path": "ajax/networks/node_approve.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 2
+    },
+    {
+      "id": "endpoint-networks-node-image-delete",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "node_image_delete.php",
+      "path": "ajax/networks/node_image_delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 3
+    },
+    {
+      "id": "endpoint-networks-node-image-upload",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "node_image_upload.php",
+      "path": "ajax/networks/node_image_upload.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 4
+    },
+    {
+      "id": "endpoint-networks-node-images",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "node_images.php",
+      "path": "ajax/networks/node_images.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 5
+    },
+    {
+      "id": "endpoint-networks-olt-delete",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "olt_delete.php",
+      "path": "ajax/networks/olt_delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 6
+    },
+    {
+      "id": "endpoint-networks-olt-poll",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "olt_poll.php",
+      "path": "ajax/networks/olt_poll.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 7
+    },
+    {
+      "id": "endpoint-networks-olt-poll-all",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "olt_poll_all.php",
+      "path": "ajax/networks/olt_poll_all.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 8
+    },
+    {
+      "id": "endpoint-networks-olt-save",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "olt_save.php",
+      "path": "ajax/networks/olt_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 9
+    },
+    {
+      "id": "endpoint-networks-onu-authorize",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "onu_authorize.php",
+      "path": "ajax/networks/onu_authorize.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 10
+    },
+    {
+      "id": "endpoint-networks-onu-config-push",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "onu_config_push.php",
+      "path": "ajax/networks/onu_config_push.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 11
+    },
+    {
+      "id": "endpoint-networks-onu-live-fetch",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "onu_live_fetch.php",
+      "path": "ajax/networks/onu_live_fetch.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 12
+    },
+    {
+      "id": "endpoint-networks-ppp-profile-delete",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "ppp_profile_delete.php",
+      "path": "ajax/networks/ppp_profile_delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 13
+    },
+    {
+      "id": "endpoint-networks-ppp-profile-save",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "ppp_profile_save.php",
+      "path": "ajax/networks/ppp_profile_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 14
+    },
+    {
+      "id": "endpoint-networks-save",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "save.php",
+      "path": "ajax/networks/save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 15
+    },
+    {
+      "id": "endpoint-networks-save-nas",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "save_nas.php",
+      "path": "ajax/networks/save_nas.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 16
+    },
+    {
+      "id": "endpoint-networks-search-nodes",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "search_nodes.php",
+      "path": "ajax/networks/search_nodes.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 17
+    },
+    {
+      "id": "endpoint-networks-tag-onu",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "tag_onu.php",
+      "path": "ajax/networks/tag_onu.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 18
+    },
+    {
+      "id": "endpoint-networks-unauthorized-onu-remove",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "unauthorized_onu_remove.php",
+      "path": "ajax/networks/unauthorized_onu_remove.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 19
+    },
+    {
+      "id": "endpoint-networks-unauthorized-onu-tag",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "unauthorized_onu_tag.php",
+      "path": "ajax/networks/unauthorized_onu_tag.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 20
+    },
+    {
+      "id": "endpoint-networks-vlan-delete",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "vlan_delete.php",
+      "path": "ajax/networks/vlan_delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 21
+    },
+    {
+      "id": "endpoint-networks-vlan-save",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "vlan_save.php",
+      "path": "ajax/networks/vlan_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 22
+    },
+    {
+      "id": "endpoint-networks-zone-delete",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "zone_delete.php",
+      "path": "ajax/networks/zone_delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 23
+    },
+    {
+      "id": "endpoint-networks-zone-save",
+      "parent_id": "ajax-networks",
+      "kind": "Page",
+      "name": "zone_save.php",
+      "path": "ajax/networks/zone_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 24
+    },
+    {
+      "id": "ajax-roles",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/roles/",
+      "path": "ajax/roles/",
+      "description": "2 AJAX endpoint(s).",
+      "order": 11
+    },
+    {
+      "id": "endpoint-roles-delete",
+      "parent_id": "ajax-roles",
+      "kind": "Page",
+      "name": "delete.php",
+      "path": "ajax/roles/delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-roles-save",
+      "parent_id": "ajax-roles",
+      "kind": "Page",
+      "name": "save.php",
+      "path": "ajax/roles/save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "ajax-sms-gateway",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/sms-gateway/",
+      "path": "ajax/sms-gateway/",
+      "description": "4 AJAX endpoint(s).",
+      "order": 12
+    },
+    {
+      "id": "endpoint-sms-gateway-config-save",
+      "parent_id": "ajax-sms-gateway",
+      "kind": "Page",
+      "name": "config_save.php",
+      "path": "ajax/sms-gateway/config_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-sms-gateway-send",
+      "parent_id": "ajax-sms-gateway",
+      "kind": "Page",
+      "name": "send.php",
+      "path": "ajax/sms-gateway/send.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "endpoint-sms-gateway-template-delete",
+      "parent_id": "ajax-sms-gateway",
+      "kind": "Page",
+      "name": "template_delete.php",
+      "path": "ajax/sms-gateway/template_delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 2
+    },
+    {
+      "id": "endpoint-sms-gateway-template-save",
+      "parent_id": "ajax-sms-gateway",
+      "kind": "Page",
+      "name": "template_save.php",
+      "path": "ajax/sms-gateway/template_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 3
+    },
+    {
+      "id": "ajax-subscriber-portal",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/subscriber-portal/",
+      "path": "ajax/subscriber-portal/",
+      "description": "1 AJAX endpoint(s).",
+      "order": 13
+    },
+    {
+      "id": "endpoint-subscriber-portal-add-account",
+      "parent_id": "ajax-subscriber-portal",
+      "kind": "Page",
+      "name": "add_account.php",
+      "path": "ajax/subscriber-portal/add_account.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "ajax-subscribers",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/subscribers/",
+      "path": "ajax/subscribers/",
+      "description": "9 AJAX endpoint(s).",
+      "order": 14
+    },
+    {
+      "id": "endpoint-subscribers-delete",
+      "parent_id": "ajax-subscribers",
+      "kind": "Page",
+      "name": "delete.php",
+      "path": "ajax/subscribers/delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-subscribers-execute-ppp",
+      "parent_id": "ajax-subscribers",
+      "kind": "Page",
+      "name": "execute_ppp.php",
+      "path": "ajax/subscribers/execute_ppp.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "endpoint-subscribers-nas-profiles",
+      "parent_id": "ajax-subscribers",
+      "kind": "Page",
+      "name": "nas_profiles.php",
+      "path": "ajax/subscribers/nas_profiles.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 2
+    },
+    {
+      "id": "endpoint-subscribers-plan-attributes",
+      "parent_id": "ajax-subscribers",
+      "kind": "Page",
+      "name": "plan_attributes.php",
+      "path": "ajax/subscribers/plan_attributes.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 3
+    },
+    {
+      "id": "endpoint-subscribers-quick-update",
+      "parent_id": "ajax-subscribers",
+      "kind": "Page",
+      "name": "quick_update.php",
+      "path": "ajax/subscribers/quick_update.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 4
+    },
+    {
+      "id": "endpoint-subscribers-radius-push",
+      "parent_id": "ajax-subscribers",
+      "kind": "Page",
+      "name": "radius_push.php",
+      "path": "ajax/subscribers/radius_push.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 5
+    },
+    {
+      "id": "endpoint-subscribers-save",
+      "parent_id": "ajax-subscribers",
+      "kind": "Page",
+      "name": "save.php",
+      "path": "ajax/subscribers/save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 6
+    },
+    {
+      "id": "endpoint-subscribers-save-profile",
+      "parent_id": "ajax-subscribers",
+      "kind": "Page",
+      "name": "save_profile.php",
+      "path": "ajax/subscribers/save_profile.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 7
+    },
+    {
+      "id": "endpoint-subscribers-search",
+      "parent_id": "ajax-subscribers",
+      "kind": "Page",
+      "name": "search.php",
+      "path": "ajax/subscribers/search.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 8
+    },
+    {
+      "id": "ajax-teams",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/teams/",
+      "path": "ajax/teams/",
+      "description": "3 AJAX endpoint(s).",
+      "order": 15
+    },
+    {
+      "id": "endpoint-teams-delete",
+      "parent_id": "ajax-teams",
+      "kind": "Page",
+      "name": "delete.php",
+      "path": "ajax/teams/delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-teams-save",
+      "parent_id": "ajax-teams",
+      "kind": "Page",
+      "name": "save.php",
+      "path": "ajax/teams/save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "endpoint-teams-toggle",
+      "parent_id": "ajax-teams",
+      "kind": "Page",
+      "name": "toggle.php",
+      "path": "ajax/teams/toggle.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 2
+    },
+    {
+      "id": "ajax-technician",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/technician/",
+      "path": "ajax/technician/",
+      "description": "15 AJAX endpoint(s).",
+      "order": 16
+    },
+    {
+      "id": "endpoint-technician-composition-save",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "composition_save.php",
+      "path": "ajax/technician/composition_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-technician-document-image",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "document_image.php",
+      "path": "ajax/technician/document_image.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "endpoint-technician-location-update",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "location_update.php",
+      "path": "ajax/technician/location_update.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 2
+    },
+    {
+      "id": "endpoint-technician-node-images",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "node_images.php",
+      "path": "ajax/technician/node_images.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 3
+    },
+    {
+      "id": "endpoint-technician-node-save",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "node_save.php",
+      "path": "ajax/technician/node_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 4
+    },
+    {
+      "id": "endpoint-technician-payment-proofs",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "payment_proofs.php",
+      "path": "ajax/technician/payment_proofs.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 5
+    },
+    {
+      "id": "endpoint-technician-payment-save",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "payment_save.php",
+      "path": "ajax/technician/payment_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 6
+    },
+    {
+      "id": "endpoint-technician-payment-subscriber-search",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "payment_subscriber_search.php",
+      "path": "ajax/technician/payment_subscriber_search.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 7
+    },
+    {
+      "id": "endpoint-technician-roster-save",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "roster_save.php",
+      "path": "ajax/technician/roster_save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 8
+    },
+    {
+      "id": "endpoint-technician-ticket-account-lookup",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "ticket_account_lookup.php",
+      "path": "ajax/technician/ticket_account_lookup.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 9
+    },
+    {
+      "id": "endpoint-technician-ticket-download",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "ticket_download.php",
+      "path": "ajax/technician/ticket_download.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 10
+    },
+    {
+      "id": "endpoint-technician-ticket-health",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "ticket_health.php",
+      "path": "ajax/technician/ticket_health.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 11
+    },
+    {
+      "id": "endpoint-technician-ticket-process",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "ticket_process.php",
+      "path": "ajax/technician/ticket_process.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 12
+    },
+    {
+      "id": "endpoint-technician-ticket-subscriber-search",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "ticket_subscriber_search.php",
+      "path": "ajax/technician/ticket_subscriber_search.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 13
+    },
+    {
+      "id": "endpoint-technician-ticket-tag-subscriber",
+      "parent_id": "ajax-technician",
+      "kind": "Page",
+      "name": "ticket_tag_subscriber.php",
+      "path": "ajax/technician/ticket_tag_subscriber.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 14
+    },
+    {
+      "id": "ajax-tickets",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/tickets/",
+      "path": "ajax/tickets/",
+      "description": "7 AJAX endpoint(s).",
+      "order": 17
+    },
+    {
+      "id": "endpoint-tickets-close",
+      "parent_id": "ajax-tickets",
+      "kind": "Page",
+      "name": "close.php",
+      "path": "ajax/tickets/close.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-tickets-delete",
+      "parent_id": "ajax-tickets",
+      "kind": "Page",
+      "name": "delete.php",
+      "path": "ajax/tickets/delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "endpoint-tickets-process",
+      "parent_id": "ajax-tickets",
+      "kind": "Page",
+      "name": "process.php",
+      "path": "ajax/tickets/process.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 2
+    },
+    {
+      "id": "endpoint-tickets-save",
+      "parent_id": "ajax-tickets",
+      "kind": "Page",
+      "name": "save.php",
+      "path": "ajax/tickets/save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 3
+    },
+    {
+      "id": "endpoint-tickets-subscriber-health",
+      "parent_id": "ajax-tickets",
+      "kind": "Page",
+      "name": "subscriber_health.php",
+      "path": "ajax/tickets/subscriber_health.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 4
+    },
+    {
+      "id": "endpoint-tickets-team-location",
+      "parent_id": "ajax-tickets",
+      "kind": "Page",
+      "name": "team_location.php",
+      "path": "ajax/tickets/team_location.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 5
+    },
+    {
+      "id": "endpoint-tickets-technician-location",
+      "parent_id": "ajax-tickets",
+      "kind": "Page",
+      "name": "technician_location.php",
+      "path": "ajax/tickets/technician_location.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 6
+    },
+    {
+      "id": "ajax-users",
+      "parent_id": "area-backend",
+      "kind": "Section",
+      "name": "ajax/users/",
+      "path": "ajax/users/",
+      "description": "3 AJAX endpoint(s).",
+      "order": 18
+    },
+    {
+      "id": "endpoint-users-delete",
+      "parent_id": "ajax-users",
+      "kind": "Page",
+      "name": "delete.php",
+      "path": "ajax/users/delete.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 0
+    },
+    {
+      "id": "endpoint-users-employee-search",
+      "parent_id": "ajax-users",
+      "kind": "Page",
+      "name": "employee_search.php",
+      "path": "ajax/users/employee_search.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 1
+    },
+    {
+      "id": "endpoint-users-save",
+      "parent_id": "ajax-users",
+      "kind": "Page",
+      "name": "save.php",
+      "path": "ajax/users/save.php",
+      "description": "AJAX endpoint; mutating requests require permission check and CSRF.",
+      "order": 2
+    },
+    {
+      "id": "area-support",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Helpers & Configuration",
+      "path": "helpers/",
+      "description": "Shared libraries and configuration loaded by the PHP app.",
+      "order": 13
+    },
+    {
+      "id": "helper-audit",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "audit",
+      "path": "helpers/audit.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 0
+    },
+    {
+      "id": "helper-auth",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "auth",
+      "path": "helpers/auth.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 1
+    },
+    {
+      "id": "helper-company",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "company",
+      "path": "helpers/company.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 2
+    },
+    {
+      "id": "helper-cron-jobs",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "cron_jobs",
+      "path": "helpers/cron_jobs.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 3
+    },
+    {
+      "id": "helper-csrf",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "csrf",
+      "path": "helpers/csrf.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 4
+    },
+    {
+      "id": "helper-database-backup",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "database_backup",
+      "path": "helpers/database_backup.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 5
+    },
+    {
+      "id": "helper-db-helper",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "db_helper",
+      "path": "helpers/db_helper.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 6
+    },
+    {
+      "id": "helper-email-gateway",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "email_gateway",
+      "path": "helpers/email_gateway.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 7
+    },
+    {
+      "id": "helper-env",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "env",
+      "path": "helpers/env.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 8
+    },
+    {
+      "id": "helper-freeradius",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "freeradius",
+      "path": "helpers/freeradius.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 9
+    },
+    {
+      "id": "helper-ip-configuration",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "ip_configuration",
+      "path": "helpers/ip_configuration.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 10
+    },
+    {
+      "id": "helper-message-queue",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "message_queue",
+      "path": "helpers/message_queue.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 11
+    },
+    {
+      "id": "helper-mikrotik",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "mikrotik",
+      "path": "helpers/mikrotik.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 12
+    },
+    {
+      "id": "helper-olt",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "olt",
+      "path": "helpers/olt.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 13
+    },
+    {
+      "id": "helper-onu-alert",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "onu_alert",
+      "path": "helpers/onu_alert.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 14
+    },
+    {
+      "id": "helper-onu-config",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "onu_config",
+      "path": "helpers/onu_config.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 15
+    },
+    {
+      "id": "helper-payments",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "payments",
+      "path": "helpers/payments.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 16
+    },
+    {
+      "id": "helper-permissions",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "permissions",
+      "path": "helpers/permissions.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 17
+    },
+    {
+      "id": "helper-ping-monitor",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "ping_monitor",
+      "path": "helpers/ping_monitor.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 18
+    },
+    {
+      "id": "helper-subscriber-portal",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "subscriber_portal",
+      "path": "helpers/subscriber_portal.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 19
+    },
+    {
+      "id": "helper-subscribers",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "subscribers",
+      "path": "helpers/subscribers.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 20
+    },
+    {
+      "id": "helper-sms-gateway",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "sms_gateway",
+      "path": "helpers/sms_gateway.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 21
+    },
+    {
+      "id": "helper-soa-pdf",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "soa_pdf",
+      "path": "helpers/soa_pdf.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 22
+    },
+    {
+      "id": "helper-technician",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "technician",
+      "path": "helpers/technician.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 23
+    },
+    {
+      "id": "helper-teams",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "teams",
+      "path": "helpers/teams.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 24
+    },
+    {
+      "id": "helper-validation",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "validation",
+      "path": "helpers/validation.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 25
+    },
+    {
+      "id": "helper-vendor-phptelnet",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "PhpTelnet",
+      "path": "helpers/vendor/PhpTelnet.php",
+      "description": "Shared helper; no direct UI route.",
+      "order": 26
+    },
+    {
+      "id": "config-config",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "config.php",
+      "path": "config/config.php",
+      "description": "Application configuration / database factory.",
+      "order": 27
+    },
+    {
+      "id": "config-database",
+      "parent_id": "area-support",
+      "kind": "Other",
+      "name": "database.php",
+      "path": "config/database.php",
+      "description": "Application configuration / database factory.",
+      "order": 28
+    },
+    {
+      "id": "area-cron",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Scheduled Jobs",
+      "path": "cron/",
+      "description": "CLI jobs run by cron/scheduler.php or the OS scheduler.",
+      "order": 14
+    },
+    {
+      "id": "cron-expire-suspender",
+      "parent_id": "area-cron",
+      "kind": "Other",
+      "name": "expire_suspender.php",
+      "path": "cron/expire_suspender.php",
+      "description": "Scheduled job.",
+      "order": 0
+    },
+    {
+      "id": "cron-gps-sync",
+      "parent_id": "area-cron",
+      "kind": "Other",
+      "name": "gps_sync.php",
+      "path": "cron/gps_sync.php",
+      "description": "Scheduled job.",
+      "order": 1
+    },
+    {
+      "id": "cron-olt-onu-status",
+      "parent_id": "area-cron",
+      "kind": "Other",
+      "name": "olt_onu_status.php",
+      "path": "cron/olt_onu_status.php",
+      "description": "Scheduled job.",
+      "order": 2
+    },
+    {
+      "id": "cron-olt-poll",
+      "parent_id": "area-cron",
+      "kind": "Other",
+      "name": "olt_poll.php",
+      "path": "cron/olt_poll.php",
+      "description": "Scheduled job.",
+      "order": 3
+    },
+    {
+      "id": "cron-ping-monitor",
+      "parent_id": "area-cron",
+      "kind": "Other",
+      "name": "ping_monitor.php",
+      "path": "cron/ping_monitor.php",
+      "description": "Scheduled job.",
+      "order": 4
+    },
+    {
+      "id": "cron-process-queue",
+      "parent_id": "area-cron",
+      "kind": "Other",
+      "name": "process_queue.php",
+      "path": "cron/process_queue.php",
+      "description": "Scheduled job.",
+      "order": 5
+    },
+    {
+      "id": "cron-reminders",
+      "parent_id": "area-cron",
+      "kind": "Other",
+      "name": "reminders.php",
+      "path": "cron/reminders.php",
+      "description": "Scheduled job.",
+      "order": 6
+    },
+    {
+      "id": "cron-scheduler",
+      "parent_id": "area-cron",
+      "kind": "Other",
+      "name": "scheduler.php",
+      "path": "cron/scheduler.php",
+      "description": "Scheduled job.",
+      "order": 7
+    },
+    {
+      "id": "cron-soa-cleanup",
+      "parent_id": "area-cron",
+      "kind": "Other",
+      "name": "soa_cleanup.php",
+      "path": "cron/soa_cleanup.php",
+      "description": "Scheduled job.",
+      "order": 8
+    },
+    {
+      "id": "script-generate-pwa-icons",
+      "parent_id": "area-cron",
+      "kind": "Other",
+      "name": "generate_pwa_icons.php",
+      "path": "scripts/generate_pwa_icons.php",
+      "description": "Maintenance/utility script.",
+      "order": 9
+    },
+    {
+      "id": "script-olt-poller",
+      "parent_id": "area-cron",
+      "kind": "Other",
+      "name": "olt_poller.php",
+      "path": "scripts/olt_poller.php",
+      "description": "Maintenance/utility script.",
+      "order": 10
+    },
+    {
+      "id": "area-database",
+      "parent_id": null,
+      "kind": "Area",
+      "name": "Database Tables",
+      "path": "database/migrations/",
+      "description": "Tables created by append-only migrations.",
+      "order": 15
+    },
+    {
+      "id": "db-identity",
+      "parent_id": "area-database",
+      "kind": "Section",
+      "name": "Identity & Access",
+      "path": "database/migrations/",
+      "description": "5 table(s).",
+      "order": 0
+    },
+    {
+      "id": "tbl-users",
+      "parent_id": "db-identity",
+      "kind": "Other",
+      "name": "users",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 0
+    },
+    {
+      "id": "tbl-branches",
+      "parent_id": "db-identity",
+      "kind": "Other",
+      "name": "branches",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 1
+    },
+    {
+      "id": "tbl-employees",
+      "parent_id": "db-identity",
+      "kind": "Other",
+      "name": "employees",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 2
+    },
+    {
+      "id": "tbl-roles",
+      "parent_id": "db-identity",
+      "kind": "Other",
+      "name": "roles",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 3
+    },
+    {
+      "id": "tbl-role-permissions",
+      "parent_id": "db-identity",
+      "kind": "Other",
+      "name": "role_permissions",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 4
+    },
+    {
+      "id": "db-network",
+      "parent_id": "area-database",
+      "kind": "Section",
+      "name": "Network & ONU",
+      "path": "database/migrations/",
+      "description": "15 table(s).",
+      "order": 1
+    },
+    {
+      "id": "tbl-nodes",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "nodes",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 0
+    },
+    {
+      "id": "tbl-olt-devices",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "olt_devices",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 1
+    },
+    {
+      "id": "tbl-zones",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "zones",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 2
+    },
+    {
+      "id": "tbl-vlans",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "vlans",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 3
+    },
+    {
+      "id": "tbl-nas",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "nas",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 4
+    },
+    {
+      "id": "tbl-nas-ppp-profiles",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "nas_ppp_profiles",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 5
+    },
+    {
+      "id": "tbl-subscriber-onu",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "subscriber_onu",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 6
+    },
+    {
+      "id": "tbl-onu-link-status",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "onu_link_status",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 7
+    },
+    {
+      "id": "tbl-onu-config",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "onu_config",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 8
+    },
+    {
+      "id": "tbl-onu-service-ports",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "onu_service_ports",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 9
+    },
+    {
+      "id": "tbl-onu-ethernet-ports",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "onu_ethernet_ports",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 10
+    },
+    {
+      "id": "tbl-onu-wifi-ssids",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "onu_wifi_ssids",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 11
+    },
+    {
+      "id": "tbl-node-images",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "node_images",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 12
+    },
+    {
+      "id": "tbl-ip-configurations",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "ip_configurations",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 13
+    },
+    {
+      "id": "tbl-ip-configuration-notes",
+      "parent_id": "db-network",
+      "kind": "Other",
+      "name": "ip_configuration_notes",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 14
+    },
+    {
+      "id": "db-crm",
+      "parent_id": "area-database",
+      "kind": "Section",
+      "name": "Subscribers & CRM",
+      "path": "database/migrations/",
+      "description": "10 table(s).",
+      "order": 2
+    },
+    {
+      "id": "tbl-internet-plans",
+      "parent_id": "db-crm",
+      "kind": "Other",
+      "name": "internet_plans",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 0
+    },
+    {
+      "id": "tbl-subscribers",
+      "parent_id": "db-crm",
+      "kind": "Other",
+      "name": "subscribers",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 1
+    },
+    {
+      "id": "tbl-subscriber-reply",
+      "parent_id": "db-crm",
+      "kind": "Other",
+      "name": "subscriber_reply",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 2
+    },
+    {
+      "id": "tbl-subscriber-check",
+      "parent_id": "db-crm",
+      "kind": "Other",
+      "name": "subscriber_check",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 3
+    },
+    {
+      "id": "tbl-internet-plan-reply",
+      "parent_id": "db-crm",
+      "kind": "Other",
+      "name": "internet_plan_reply",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 4
+    },
+    {
+      "id": "tbl-internet-plan-check",
+      "parent_id": "db-crm",
+      "kind": "Other",
+      "name": "internet_plan_check",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 5
+    },
+    {
+      "id": "tbl-subscriber-documents",
+      "parent_id": "db-crm",
+      "kind": "Other",
+      "name": "subscriber_documents",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 6
+    },
+    {
+      "id": "tbl-retention-interactions",
+      "parent_id": "db-crm",
+      "kind": "Other",
+      "name": "retention_interactions",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 7
+    },
+    {
+      "id": "tbl-subscriber-portal-users",
+      "parent_id": "db-crm",
+      "kind": "Other",
+      "name": "subscriber_portal_users",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 8
+    },
+    {
+      "id": "tbl-subscriber-portal-accounts",
+      "parent_id": "db-crm",
+      "kind": "Other",
+      "name": "subscriber_portal_accounts",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 9
+    },
+    {
+      "id": "db-tickets",
+      "parent_id": "area-database",
+      "kind": "Section",
+      "name": "Tickets & Teams",
+      "path": "database/migrations/",
+      "description": "12 table(s).",
+      "order": 3
+    },
+    {
+      "id": "tbl-tickets",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "tickets",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 0
+    },
+    {
+      "id": "tbl-ticket-subscribers",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "ticket_subscribers",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 1
+    },
+    {
+      "id": "tbl-ticket-images",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "ticket_images",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 2
+    },
+    {
+      "id": "tbl-ticket-qos-images",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "ticket_qos_images",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 3
+    },
+    {
+      "id": "tbl-teams",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "teams",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 4
+    },
+    {
+      "id": "tbl-team-members",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "team_members",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 5
+    },
+    {
+      "id": "tbl-team-rosters",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "team_rosters",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 6
+    },
+    {
+      "id": "tbl-team-compositions",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "team_compositions",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 7
+    },
+    {
+      "id": "tbl-technicians",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "technicians",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 8
+    },
+    {
+      "id": "tbl-technician-locations",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "technician_locations",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 9
+    },
+    {
+      "id": "tbl-team",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "team",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 10
+    },
+    {
+      "id": "tbl-team-composition",
+      "parent_id": "db-tickets",
+      "kind": "Other",
+      "name": "team_composition",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 11
+    },
+    {
+      "id": "db-finance",
+      "parent_id": "area-database",
+      "kind": "Section",
+      "name": "Finance & Payments",
+      "path": "database/migrations/",
+      "description": "6 table(s).",
+      "order": 4
+    },
+    {
+      "id": "tbl-technician-payments",
+      "parent_id": "db-finance",
+      "kind": "Other",
+      "name": "technician_payments",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 0
+    },
+    {
+      "id": "tbl-technician-payment-proofs",
+      "parent_id": "db-finance",
+      "kind": "Other",
+      "name": "technician_payment_proofs",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 1
+    },
+    {
+      "id": "tbl-office-payments",
+      "parent_id": "db-finance",
+      "kind": "Other",
+      "name": "office_payments",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 2
+    },
+    {
+      "id": "tbl-transactions",
+      "parent_id": "db-finance",
+      "kind": "Other",
+      "name": "transactions",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 3
+    },
+    {
+      "id": "tbl-transaction-mode-information",
+      "parent_id": "db-finance",
+      "kind": "Other",
+      "name": "transaction_mode_information",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 4
+    },
+    {
+      "id": "tbl-transaction-proof",
+      "parent_id": "db-finance",
+      "kind": "Other",
+      "name": "transaction_proof",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 5
+    },
+    {
+      "id": "db-messaging",
+      "parent_id": "area-database",
+      "kind": "Section",
+      "name": "Messaging & Notifications",
+      "path": "database/migrations/",
+      "description": "9 table(s).",
+      "order": 5
+    },
+    {
+      "id": "tbl-sms-gateway-config",
+      "parent_id": "db-messaging",
+      "kind": "Other",
+      "name": "sms_gateway_config",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 0
+    },
+    {
+      "id": "tbl-sms-logs",
+      "parent_id": "db-messaging",
+      "kind": "Other",
+      "name": "sms_logs",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 1
+    },
+    {
+      "id": "tbl-sms-templates",
+      "parent_id": "db-messaging",
+      "kind": "Other",
+      "name": "sms_templates",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 2
+    },
+    {
+      "id": "tbl-sms-blasts",
+      "parent_id": "db-messaging",
+      "kind": "Other",
+      "name": "sms_blasts",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 3
+    },
+    {
+      "id": "tbl-email-gateway-config",
+      "parent_id": "db-messaging",
+      "kind": "Other",
+      "name": "email_gateway_config",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 4
+    },
+    {
+      "id": "tbl-email-logs",
+      "parent_id": "db-messaging",
+      "kind": "Other",
+      "name": "email_logs",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 5
+    },
+    {
+      "id": "tbl-message-queue",
+      "parent_id": "db-messaging",
+      "kind": "Other",
+      "name": "message_queue",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 6
+    },
+    {
+      "id": "tbl-onu-alerts",
+      "parent_id": "db-messaging",
+      "kind": "Other",
+      "name": "onu_alerts",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 7
+    },
+    {
+      "id": "tbl-onu-alert-config",
+      "parent_id": "db-messaging",
+      "kind": "Other",
+      "name": "onu_alert_config",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 8
+    },
+    {
+      "id": "db-system",
+      "parent_id": "area-database",
+      "kind": "Section",
+      "name": "System & Audit",
+      "path": "database/migrations/",
+      "description": "6 table(s).",
+      "order": 6
+    },
+    {
+      "id": "tbl-audit-logs",
+      "parent_id": "db-system",
+      "kind": "Other",
+      "name": "audit_logs",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 0
+    },
+    {
+      "id": "tbl-cron-jobs",
+      "parent_id": "db-system",
+      "kind": "Other",
+      "name": "cron_jobs",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 1
+    },
+    {
+      "id": "tbl-cron-job-runs",
+      "parent_id": "db-system",
+      "kind": "Other",
+      "name": "cron_job_runs",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 2
+    },
+    {
+      "id": "tbl-ping-targets",
+      "parent_id": "db-system",
+      "kind": "Other",
+      "name": "ping_targets",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 3
+    },
+    {
+      "id": "tbl-db-backups",
+      "parent_id": "db-system",
+      "kind": "Other",
+      "name": "db_backups",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 4
+    },
+    {
+      "id": "tbl-company-info",
+      "parent_id": "db-system",
+      "kind": "Other",
+      "name": "company_info",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 5
+    },
+    {
+      "id": "db-freeradius",
+      "parent_id": "area-database",
+      "kind": "Section",
+      "name": "FreeRADIUS",
+      "path": "database/migrations/",
+      "description": "10 table(s).",
+      "order": 7
+    },
+    {
+      "id": "tbl-radacct",
+      "parent_id": "db-freeradius",
+      "kind": "Other",
+      "name": "radacct",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 0
+    },
+    {
+      "id": "tbl-radcheck",
+      "parent_id": "db-freeradius",
+      "kind": "Other",
+      "name": "radcheck",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 1
+    },
+    {
+      "id": "tbl-radgroupcheck",
+      "parent_id": "db-freeradius",
+      "kind": "Other",
+      "name": "radgroupcheck",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 2
+    },
+    {
+      "id": "tbl-radgroupreply",
+      "parent_id": "db-freeradius",
+      "kind": "Other",
+      "name": "radgroupreply",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 3
+    },
+    {
+      "id": "tbl-radreply",
+      "parent_id": "db-freeradius",
+      "kind": "Other",
+      "name": "radreply",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 4
+    },
+    {
+      "id": "tbl-radusergroup",
+      "parent_id": "db-freeradius",
+      "kind": "Other",
+      "name": "radusergroup",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 5
+    },
+    {
+      "id": "tbl-radpostauth",
+      "parent_id": "db-freeradius",
+      "kind": "Other",
+      "name": "radpostauth",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 6
+    },
+    {
+      "id": "tbl-radgroupmember",
+      "parent_id": "db-freeradius",
+      "kind": "Other",
+      "name": "radgroupmember",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 7
+    },
+    {
+      "id": "tbl-radippool",
+      "parent_id": "db-freeradius",
+      "kind": "Other",
+      "name": "radippool",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 8
+    },
+    {
+      "id": "tbl-nasreload",
+      "parent_id": "db-freeradius",
+      "kind": "Other",
+      "name": "nasreload",
+      "path": "database/migrations/",
+      "description": "Table mapped from migration history.",
+      "order": 9
+    },
+    {
+      "id": "nav-dashboard",
+      "parent_id": null,
+      "kind": "Sidebar Menu",
+      "name": "Dashboard",
+      "path": "dashboard.php",
+      "description": "Primary dashboard item: dashboard.php, or pages/teams/technician-dashboard.php for the technician role.",
+      "order": 0
+    },
+    {
+      "id": "nav-inventory",
+      "parent_id": "area-inventory",
+      "kind": "Sidebar Menu",
+      "name": "Inventory",
+      "path": "pages/inventory/index.php",
+      "description": "Standalone top-level sidebar item between Networks and Ticket.",
+      "order": 0
+    },
+    {
+      "id": "n-98e860050e",
+      "parent_id": "n-crm",
+      "kind": "Sidebar Menu",
+      "name": "Monitoring",
+      "path": "pages/subscribers/monitoring/index.php",
+      "description": "",
+      "order": 2
+    },
+    {
+      "id": "n-9e02feea21",
+      "parent_id": "n-98e860050e",
+      "kind": "Page",
+      "name": "Monitoring",
+      "path": "pages/subscribers/monitoring/index.php",
+      "description": "View Subscriber Account ID, Subscriber Name, Radius Status[Online/Offline], Status [Online or Offline]/(if offline show the onu deregistration cause [Power Off or Onu Los/Wired Down], MAC Address, Serial, ONU RX, OLT RX, and view button",
+      "order": 0
+    },
+    {
+      "id": "n-4a6245c76c",
+      "parent_id": "n-9e02feea21",
+      "kind": "Tab",
+      "name": "Authorized",
+      "path": "pages/subscribers/monitoring/authorized.php",
+      "description": "View all authorized onu from the olt, by default show all onus  from offline, online no matter the status is",
+      "order": 0
+    },
+    {
+      "id": "n-3b65d06083",
+      "parent_id": "n-9e02feea21",
+      "kind": "Tab",
+      "name": "Unathorized",
+      "path": "pages/subscribers/monitoring/unauthorized.php",
+      "description": "List of onu that need to be authorized from the OLT",
+      "order": 1
+    },
+    {
+      "id": "n-23ce030b38",
+      "parent_id": "n-4a6245c76c",
+      "kind": "Other",
+      "name": "Online",
+      "path": "",
+      "description": "ajax, pull online onu",
+      "order": 0
+    },
+    {
+      "id": "n-1ec083596f",
+      "parent_id": "n-4a6245c76c",
+      "kind": "Tab",
+      "name": "Long Offline",
+      "path": "",
+      "description": "ajax, show long offline minumum of 7days offline, no matter the status if power off or onu los/wired down.",
+      "order": 1
+    },
+    {
+      "id": "n-58e6f0f30c",
+      "parent_id": "n-4a6245c76c",
+      "kind": "Tab",
+      "name": "Onu Los/Wired Down",
+      "path": "",
+      "description": "Offline [Onu Los/Wired Down] onus",
+      "order": 2
+    },
+    {
+      "id": "page-area-main-monitoring",
+      "parent_id": "area-main",
+      "kind": "Page",
+      "name": "Monitoring (unlinked)",
+      "path": "pages/main/monitoring.php",
+      "description": "Auxiliary/detail page reached from another module.",
+      "order": 2
+    }
+  ],
+  "entries": [
+    {
+      "id": "e-new-tab",
+      "node_id": "n-tab-proposed",
+      "type": "Feature",
+      "title": "Add a new tab to Subscriber Read/Update",
+      "details": "Add a new tab in pages/subscribers/view.php. Placeholder request: \"this tab is bla bla bla\". Replace it with the real purpose, fields, actions, permission check and read-only/edit behaviour. Update the tab whitelist, tab button and matching pane together. Any DataTable on the tab must start with a sequential # column.",
+      "status": "Planned",
+      "target_table": "subscribers",
+      "target_columns": [
+        "id",
+        "first_name",
+        "last_name",
+        "status"
+      ],
+      "linked_node_id": "n-crm-subscribers-readupdate",
+      "author": "Starter seed",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "e-readupdate-changelog",
+      "node_id": "n-crm-subscribers-readupdate",
+      "type": "Change Log",
+      "title": "Mapped existing Read/Update tabs",
+      "details": "Captured the nine existing tabs in pages/subscribers/view.php: Personal, Network, Billing, Monitoring, Auth, Tickets, Documents, Inventory and Audit. Mapping only; no application code changed.",
+      "status": "Done",
+      "target_table": "",
+      "target_columns": [],
+      "linked_node_id": null,
+      "author": "Starter seed",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "e-full-map-20261129-120151",
+      "node_id": "area-entry",
+      "type": "Change Log",
+      "title": "Mapped the entire NoxRadius repository",
+      "details": "Generated from a full inventory of templates/partials/sidebar.php, all pages/**/*.php, ajax/**/*.php, helpers, config, cron, scripts and all CREATE TABLE statements in database/migrations/. UI menus, auxiliary pages, portals, endpoints and tables are now represented as modules. No NoxRadius source, migration or database record was changed.",
+      "status": "Done",
+      "target_table": "",
+      "target_columns": [],
+      "linked_node_id": null,
+      "author": "Module Mapper generator",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "e-orphan-pages-20261129-120151",
+      "node_id": "area-main",
+      "type": "Idea",
+      "title": "Verify pages with no sidebar link",
+      "details": "Unlinked pages found: pages/masterfile/index.php, pages/networks/vlans.php, pages/networks/ip-pool.php, pages/teams/leader-dashboard.php, pages/finance/payment-proofs.php and pages/finance/soa.php. Decide whether to expose, redirect or  retire them. Do not delete code without user approval.",
+      "status": "Planned",
+      "target_table": "",
+      "target_columns": [],
+      "linked_node_id": null,
+      "author": "Module Mapper generator",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "e-e260880610",
+      "node_id": "n-9e02feea21",
+      "type": "Feature",
+      "title": "Subscriber Monitoring",
+      "details": "Original requirement:\nList all ONU that is polled from OLT.\nI want also a tabs for Authorized Onu and Unathorized  Onu.\nUnder the Authorized Onu. i want a filter for Online/Active Onu, Long Offline, High Reading, LOS Onu/Wired Down.\n\n---\nIMPLEMENTATION RESULT\n\nRecorded: 2026-11-29T13:33:25+08:00\n\nImplementation summary: Added a read-only CRM Monitoring page with Authorized and Unauthorized tabs, OLT-side MAC/serial/status/offline cause/disconnect time/ONU RX/OLT RX, and FreeRADIUS session and authentication cross-checks.\nFiles changed: helpers/monitoring.php, pages/subscribers/monitoring/index.php, pages/subscribers/monitoring/authorized.php, pages/subscribers/monitoring/unauthorized.php, templates/partials/sidebar.php, tests/test_crm_subscriber_monitoring_20261129_132823.php\nMigration / schema change: none\nTests performed: php-back.exe -l helpers/monitoring.php pages/subscribers/monitoring/index.php pages/subscribers/monitoring/authorized.php pages/subscribers/monitoring/unauthorized.php; php-back.exe tests/test_crm_subscriber_monitoring_20261129_132823.php; python -m unittest discover -s tests -p test_*.py; python -m module_map_app validate\nDocumentation: docs/prompts/raw/2026-11-29_132823_crm-subscriber-monitoring.md, docs/prompts/2026-11-29_132823_crm-subscriber-monitoring.md, docs/walkthroughs/2026-11-29_132823_crm-subscriber-monitoring.md, docs/feature/changelog/crm/change_log_2026-11-29_132823.md, docs/changes/2026-11-29_132823_crm-subscriber-monitoring.md, docs/history/2026-11-29_132823_crm-subscriber-monitoring.md, docs/technical/2026-11-29_132823_crm-subscriber-monitoring-usage.md\n\nAudit: recorded by the Module Mapper implementation workflow.",
+      "status": "Done",
+      "target_table": "",
+      "target_columns": [
+        "Account ID",
+        "Radius Status [Online/Offline]",
+        "Account Name",
+        "MAC Address",
+        "Serial",
+        "ONU Status (this will be based from the polled data from VSOL OLT",
+        "[Online/Offline with Cause of Offline either Power Off/Onu Los or Wired Down]",
+        "Last Deregistered",
+        "ONU RX",
+        "OLT RX. Action"
+      ],
+      "linked_node_id": "n-9e02feea21",
+      "author": "PAUL JAMES CARTAJENA",
+      "created_at": "2026-11-29T12:49:41+08:00"
+    },
+    {
+      "id": "e-307609f3ec",
+      "node_id": "n-9e02feea21",
+      "type": "Change Log",
+      "title": "Implemented: Subscriber Monitoring",
+      "details": "Recorded: 2026-11-29T13:33:25+08:00\n\nImplementation summary: Added a read-only CRM Monitoring page with Authorized and Unauthorized tabs, OLT-side MAC/serial/status/offline cause/disconnect time/ONU RX/OLT RX, and FreeRADIUS session and authentication cross-checks.\nFiles changed: helpers/monitoring.php, pages/subscribers/monitoring/index.php, pages/subscribers/monitoring/authorized.php, pages/subscribers/monitoring/unauthorized.php, templates/partials/sidebar.php, tests/test_crm_subscriber_monitoring_20261129_132823.php\nMigration / schema change: none\nTests performed: php-back.exe -l helpers/monitoring.php pages/subscribers/monitoring/index.php pages/subscribers/monitoring/authorized.php pages/subscribers/monitoring/unauthorized.php; php-back.exe tests/test_crm_subscriber_monitoring_20261129_132823.php; python -m unittest discover -s tests -p test_*.py; python -m module_map_app validate\nDocumentation: docs/prompts/raw/2026-11-29_132823_crm-subscriber-monitoring.md, docs/prompts/2026-11-29_132823_crm-subscriber-monitoring.md, docs/walkthroughs/2026-11-29_132823_crm-subscriber-monitoring.md, docs/feature/changelog/crm/change_log_2026-11-29_132823.md, docs/changes/2026-11-29_132823_crm-subscriber-monitoring.md, docs/history/2026-11-29_132823_crm-subscriber-monitoring.md, docs/technical/2026-11-29_132823_crm-subscriber-monitoring-usage.md\n\nAudit: recorded by the Module Mapper implementation workflow.",
+      "status": "Done",
+      "target_table": "",
+      "target_columns": [
+        "Account ID",
+        "Radius Status [Online/Offline]",
+        "Account Name",
+        "MAC Address",
+        "Serial",
+        "ONU Status (this will be based from the polled data from VSOL OLT",
+        "[Online/Offline with Cause of Offline either Power Off/Onu Los or Wired Down]",
+        "Last Deregistered",
+        "ONU RX",
+        "OLT RX. Action"
+      ],
+      "linked_node_id": "n-9e02feea21",
+      "author": "AI Agent",
+      "created_at": "2026-11-29T13:33:25+08:00"
+    },
+    {
+      "id": "e-623371c871",
+      "node_id": "n-4a6245c76c",
+      "type": "Feature",
+      "title": "Filter Onu by OLT and PON",
+      "details": "Original requirement:\nAdd New Filter.\nFilter Onu by OLT and PON Number\n\n---\nIMPLEMENTATION RESULT\n\nRecorded: 2026-11-29T13:58:59+08:00\n\nImplementation summary: Added a read-only OLT/PON filter to the CRM Monitoring Authorized tab. Live OLT/PON wins with mapped fallback, invalid values reset to All, PON options depend on the selected OLT, and Authorized stats and badges are scoped to the filter.\nFiles changed: helpers/monitoring.php, pages/subscribers/monitoring/index.php, tests/test_crm_subscriber_monitoring_20261129_132823.php, tests/test_crm_monitoring_olt_pon_filter_20261129_135606.php\nMigration / schema change: none\nTests performed: php-back.exe -l helpers/monitoring.php; php-back.exe -l pages/subscribers/monitoring/index.php; php-back.exe tests/test_crm_monitoring_olt_pon_filter_20261129_135606.php; php-back.exe tests/test_crm_subscriber_monitoring_20261129_132823.php; python -m unittest discover -s tests -p test_*.py; python -m module_map_app validate\nDocumentation: docs/prompts/raw/2026-11-29_135606_crm-monitoring-olt-pon-filter.md, docs/prompts/2026-11-29_135606_crm-monitoring-olt-pon-filter.md, docs/walkthroughs/2026-11-29_135606_crm-monitoring-olt-pon-filter.md, docs/feature/changelog/crm/change_log_2026-11-29_135606.md, docs/changes/2026-11-29_135606_crm-monitoring-olt-pon-filter.md, docs/history/2026-11-29_135606_crm-monitoring-olt-pon-filter.md, docs/technical/2026-11-29_135606_crm-monitoring-olt-pon-filter-usage.md\n\nAudit: recorded by the Module Mapper implementation workflow.",
+      "status": "Done",
+      "target_table": "",
+      "target_columns": [],
+      "linked_node_id": null,
+      "author": "PAUL JAMES CARTAJENA",
+      "created_at": "2026-11-29T13:51:20+08:00"
+    },
+    {
+      "id": "e-3dbc649682",
+      "node_id": "n-4a6245c76c",
+      "type": "Change Log",
+      "title": "Implemented: OLT and PON Filter",
+      "details": "Recorded: 2026-11-29T13:58:59+08:00\n\nImplementation summary: Added a read-only OLT/PON filter to the CRM Monitoring Authorized tab. Live OLT/PON wins with mapped fallback, invalid values reset to All, PON options depend on the selected OLT, and Authorized stats and badges are scoped to the filter.\nFiles changed: helpers/monitoring.php, pages/subscribers/monitoring/index.php, tests/test_crm_subscriber_monitoring_20261129_132823.php, tests/test_crm_monitoring_olt_pon_filter_20261129_135606.php\nMigration / schema change: none\nTests performed: php-back.exe -l helpers/monitoring.php; php-back.exe -l pages/subscribers/monitoring/index.php; php-back.exe tests/test_crm_monitoring_olt_pon_filter_20261129_135606.php; php-back.exe tests/test_crm_subscriber_monitoring_20261129_132823.php; python -m unittest discover -s tests -p test_*.py; python -m module_map_app validate\nDocumentation: docs/prompts/raw/2026-11-29_135606_crm-monitoring-olt-pon-filter.md, docs/prompts/2026-11-29_135606_crm-monitoring-olt-pon-filter.md, docs/walkthroughs/2026-11-29_135606_crm-monitoring-olt-pon-filter.md, docs/feature/changelog/crm/change_log_2026-11-29_135606.md, docs/changes/2026-11-29_135606_crm-monitoring-olt-pon-filter.md, docs/history/2026-11-29_135606_crm-monitoring-olt-pon-filter.md, docs/technical/2026-11-29_135606_crm-monitoring-olt-pon-filter-usage.md\n\nAudit: recorded by the Module Mapper implementation workflow.",
+      "status": "Done",
+      "target_table": "",
+      "target_columns": [],
+      "linked_node_id": null,
+      "author": "AI Agent",
+      "created_at": "2026-11-29T13:58:59+08:00"
+    },
+    {
+      "id": "e-c4f8a19b37",
+      "node_id": "page-area-networks-unauthorized-onu-view",
+      "type": "Feature",
+      "title": "NAP box and port field on unauthorized ONU view",
+      "details": "Original requirement:\nhttps://noxradius.test/pages/networks/unauthorized-onu-view.php?olt_id=1&pon_port=1&onu_index=1&ont_serial=FHTT99D176D0, can you add field, what nap box and what port it is inserted to.\n\nConfirmed: store on subscriber via tag form (no migration); NAP box and port are required.\n\n---\nIMPLEMENTATION RESULT\n\nRecorded: 2026-11-29T14:14:34+08:00\n\nImplementation summary: Added required NAP box and NAP port fields to the Unauthorized ONU tag form. Values are validated server-side, saved to subscribers.node_id and port_number, included in the audit record, and displayed in ONU Details and Quick Info. No migration.\nFiles changed: pages/networks/unauthorized-onu-view.php, ajax/networks/unauthorized_onu_tag.php, tests/test_unauthorized_onu_nap_fields_20261129_140826.php\nMigration / schema change: none\nTests performed: php-back.exe -l pages/networks/unauthorized-onu-view.php; php-back.exe -l ajax/networks/unauthorized_onu_tag.php; php-back.exe tests/test_unauthorized_onu_nap_fields_20261129_140826.php; python -m unittest discover -s tests -p test_*.py; python -m module_map_app validate; live render with requested URL parameters\nDocumentation: docs/prompts/raw/2026-11-29_140826_unauthorized-onu-nap-fields.md, docs/prompts/2026-11-29_140826_unauthorized-onu-nap-fields.md, docs/walkthroughs/2026-11-29_140826_unauthorized-onu-nap-fields.md, docs/feature/changelog/networks/change_log_2026-11-29_140826.md, docs/changes/2026-11-29_140826_unauthorized-onu-nap-fields.md, docs/history/2026-11-29_140826_unauthorized-onu-nap-fields.md, docs/technical/2026-11-29_140826_unauthorized-onu-nap-fields-usage.md\n\nAudit: recorded by the Module Mapper implementation workflow.\n\n---\nIMPLEMENTATION RESULT\n\nRecorded: 2026-11-29T14:16:14+08:00\n\nImplementation summary: Follow-up: added the same required NAP box and NAP port fields to the Unauthorized ONU list tag modal so both callers of the shared tag endpoint supply the required values.\nFiles changed: pages/networks/unauthorized-onu.php, tests/test_unauthorized_onu_nap_fields_20261129_140826.php\nMigration / schema change: none\nTests performed: php-back.exe -l pages/networks/unauthorized-onu.php; php-back.exe tests/test_unauthorized_onu_nap_fields_20261129_140826.php\nDocumentation: docs/walkthroughs/2026-11-29_141548_unauthorized-onu-list-tag-nap-fields.md, docs/changes/2026-11-29_141548_unauthorized-onu-list-tag-nap-fields.md, docs/history/2026-11-29_141548_unauthorized-onu-list-tag-nap-fields.md\n\nAudit: recorded by the Module Mapper implementation workflow.",
+      "status": "Done",
+      "target_table": "subscribers",
+      "target_columns": [
+        "node_id",
+        "port_number"
+      ],
+      "linked_node_id": "endpoint-networks-unauthorized-onu-tag",
+      "author": "PAUL JAMES CARTAJENA",
+      "created_at": "2026-11-29T14:08:26+08:00"
+    },
+    {
+      "id": "e-e1990d576a",
+      "node_id": "page-area-networks-unauthorized-onu-view",
+      "type": "Change Log",
+      "title": "Implemented: NAP box and port on Unauthorized ONU",
+      "details": "Recorded: 2026-11-29T14:14:34+08:00\n\nImplementation summary: Added required NAP box and NAP port fields to the Unauthorized ONU tag form. Values are validated server-side, saved to subscribers.node_id and port_number, included in the audit record, and displayed in ONU Details and Quick Info. No migration.\nFiles changed: pages/networks/unauthorized-onu-view.php, ajax/networks/unauthorized_onu_tag.php, tests/test_unauthorized_onu_nap_fields_20261129_140826.php\nMigration / schema change: none\nTests performed: php-back.exe -l pages/networks/unauthorized-onu-view.php; php-back.exe -l ajax/networks/unauthorized_onu_tag.php; php-back.exe tests/test_unauthorized_onu_nap_fields_20261129_140826.php; python -m unittest discover -s tests -p test_*.py; python -m module_map_app validate; live render with requested URL parameters\nDocumentation: docs/prompts/raw/2026-11-29_140826_unauthorized-onu-nap-fields.md, docs/prompts/2026-11-29_140826_unauthorized-onu-nap-fields.md, docs/walkthroughs/2026-11-29_140826_unauthorized-onu-nap-fields.md, docs/feature/changelog/networks/change_log_2026-11-29_140826.md, docs/changes/2026-11-29_140826_unauthorized-onu-nap-fields.md, docs/history/2026-11-29_140826_unauthorized-onu-nap-fields.md, docs/technical/2026-11-29_140826_unauthorized-onu-nap-fields-usage.md\n\nAudit: recorded by the Module Mapper implementation workflow.",
+      "status": "Done",
+      "target_table": "subscribers",
+      "target_columns": [
+        "node_id",
+        "port_number"
+      ],
+      "linked_node_id": "endpoint-networks-unauthorized-onu-tag",
+      "author": "AI Agent",
+      "created_at": "2026-11-29T14:14:34+08:00"
+    },
+    {
+      "id": "e-adeda39f70",
+      "node_id": "page-area-networks-unauthorized-onu-view",
+      "type": "Change Log",
+      "title": "Implemented: List-page tag modal NAP fields",
+      "details": "Recorded: 2026-11-29T14:16:14+08:00\n\nImplementation summary: Follow-up: added the same required NAP box and NAP port fields to the Unauthorized ONU list tag modal so both callers of the shared tag endpoint supply the required values.\nFiles changed: pages/networks/unauthorized-onu.php, tests/test_unauthorized_onu_nap_fields_20261129_140826.php\nMigration / schema change: none\nTests performed: php-back.exe -l pages/networks/unauthorized-onu.php; php-back.exe tests/test_unauthorized_onu_nap_fields_20261129_140826.php\nDocumentation: docs/walkthroughs/2026-11-29_141548_unauthorized-onu-list-tag-nap-fields.md, docs/changes/2026-11-29_141548_unauthorized-onu-list-tag-nap-fields.md, docs/history/2026-11-29_141548_unauthorized-onu-list-tag-nap-fields.md\n\nAudit: recorded by the Module Mapper implementation workflow.",
+      "status": "Done",
+      "target_table": "subscribers",
+      "target_columns": [
+        "node_id",
+        "port_number"
+      ],
+      "linked_node_id": "endpoint-networks-unauthorized-onu-tag",
+      "author": "AI Agent",
+      "created_at": "2026-11-29T14:16:14+08:00"
+    },
+    {
+      "id": "e-5a9d8c7b6e",
+      "node_id": "area-main",
+      "type": "Feature",
+      "title": "Hide four sidebar menu entries after reference audit",
+      "details": "Original requirement:\nplease remove or hide the Monitoring. High Readings and Unauthorized ONU, please check first before removing it if its unsuded. and also remove the LOS Subscriber under the CRM. before changing or removing trhe menu, check if is unused or if it unreference from other pages.\n\nAudit: Monitoring and Unauthorized ONU pages have inbound app links; High Readings and LOS Subscribers have no inbound app links beyond the sidebar. Decision: remove the four menu entries and retain all page files.\n\n---\nIMPLEMENTATION RESULT\n\nRecorded: 2026-11-29T14:30:46+08:00\n\nImplementation summary: Removed Main Monitoring, High Readings, Unauthorized ONU, and CRM LOS Subscribers from the sidebar after a reference audit. Page files were retained; unused badge queries and markup were removed; module map builder, seed, live map and report were reconciled.\nFiles changed: templates/partials/sidebar.php, scripts/build_full_module_map.py, module_map_app/model.py, module_map/module_map.json, module_map/noxradius-module-map.md, tests/test_hidden_sidebar_menus_20261129_142258.php\nMigration / schema change: none\nTests performed: php -l templates/partials/sidebar.php; php tests/test_hidden_sidebar_menus_20261129_142258.php; php tests/test_menu_order_20261129_122025.php; python -m unittest discover -s tests -p test_*.py; python -m module_map_app validate\nDocumentation: docs/prompts/raw/2026-11-29_142258_hide-sidebar-menus.md, docs/prompts/2026-11-29_142258_hide-sidebar-menus.md, docs/walkthroughs/2026-11-29_142258_hide-sidebar-menus.md, docs/feature/changelog/navigation/change_log_2026-11-29_142258.md, docs/changes/2026-11-29_142258_hide-sidebar-menus.md, docs/history/2026-11-29_142258_hide-sidebar-menus.md\n\nAudit: recorded by the Module Mapper implementation workflow.",
+      "status": "Done",
+      "target_table": "",
+      "target_columns": [],
+      "linked_node_id": "n-crm",
+      "author": "PAUL JAMES CARTAJENA",
+      "created_at": "2026-11-29T14:22:58+08:00"
+    },
+    {
+      "id": "e-02327f96f9",
+      "node_id": "area-main",
+      "type": "Change Log",
+      "title": "Implemented: Hide four sidebar menu entries",
+      "details": "Recorded: 2026-11-29T14:30:46+08:00\n\nImplementation summary: Removed Main Monitoring, High Readings, Unauthorized ONU, and CRM LOS Subscribers from the sidebar after a reference audit. Page files were retained; unused badge queries and markup were removed; module map builder, seed, live map and report were reconciled.\nFiles changed: templates/partials/sidebar.php, scripts/build_full_module_map.py, module_map_app/model.py, module_map/module_map.json, module_map/noxradius-module-map.md, tests/test_hidden_sidebar_menus_20261129_142258.php\nMigration / schema change: none\nTests performed: php -l templates/partials/sidebar.php; php tests/test_hidden_sidebar_menus_20261129_142258.php; php tests/test_menu_order_20261129_122025.php; python -m unittest discover -s tests -p test_*.py; python -m module_map_app validate\nDocumentation: docs/prompts/raw/2026-11-29_142258_hide-sidebar-menus.md, docs/prompts/2026-11-29_142258_hide-sidebar-menus.md, docs/walkthroughs/2026-11-29_142258_hide-sidebar-menus.md, docs/feature/changelog/navigation/change_log_2026-11-29_142258.md, docs/changes/2026-11-29_142258_hide-sidebar-menus.md, docs/history/2026-11-29_142258_hide-sidebar-menus.md\n\nAudit: recorded by the Module Mapper implementation workflow.",
+      "status": "Done",
+      "target_table": "",
+      "target_columns": [],
+      "linked_node_id": "n-crm",
+      "author": "AI Agent",
+      "created_at": "2026-11-29T14:30:46+08:00"
+    }
+  ],
+  "links": [
+    {
+      "id": "l-tab-subscribers",
+      "from_node_id": "n-tab-proposed",
+      "relation": "connected to",
+      "to_node_id": "n-crm-subscribers-readupdate",
+      "table": "subscribers",
+      "columns": [
+        "id",
+        "status"
+      ],
+      "note": "Example data source for the planned tab; replace with real fields.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-subscribers-menu",
+      "from_node_id": "n-crm-subscribers",
+      "relation": "pulls from",
+      "to_node_id": "tbl-subscribers",
+      "table": "subscribers",
+      "columns": [
+        "id",
+        "first_name",
+        "last_name",
+        "status",
+        "plan_id",
+        "zone_id",
+        "node_id",
+        "pppoe_username",
+        "expiration_date"
+      ],
+      "note": "CRM Subscriber list and Read/Update profile.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-subscribers-nas",
+      "from_node_id": "n-crm-subscribers",
+      "relation": "connected to",
+      "to_node_id": "tbl-nas",
+      "table": "nas",
+      "columns": [
+        "id",
+        "name",
+        "nas_ip"
+      ],
+      "note": "PPPoE / RADIUS NAS selection.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-los-onu",
+      "from_node_id": "page-n-crm-los-subscribers",
+      "relation": "pulls from",
+      "to_node_id": "tbl-subscriber-onu",
+      "table": "subscriber_onu",
+      "columns": [
+        "subscriber_id",
+        "olt_id",
+        "pon_port",
+        "onu_index",
+        "ont_serial"
+      ],
+      "note": "Maps a LOS-affected ONU back to a subscriber.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-los-alerts",
+      "from_node_id": "page-n-crm-los-subscribers",
+      "relation": "connected to",
+      "to_node_id": "tbl-onu-link-status",
+      "table": "onu_link_status",
+      "columns": [
+        "olt_id",
+        "pon_port",
+        "onu_index",
+        "state",
+        "last_seen"
+      ],
+      "note": "Latest ONU link state.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-live-map-nodes",
+      "from_node_id": "n-crm-livemaps",
+      "relation": "pulls from",
+      "to_node_id": "tbl-nodes",
+      "table": "nodes",
+      "columns": [
+        "id",
+        "parent_id",
+        "name",
+        "latitude",
+        "longitude",
+        "coverage_m",
+        "is_active"
+      ],
+      "note": "Map pins, coverage circles and parent links.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-olt-devices",
+      "from_node_id": "nav-olt-management",
+      "relation": "pulls from",
+      "to_node_id": "tbl-olt-devices",
+      "table": "olt_devices",
+      "columns": [
+        "id",
+        "name",
+        "node_id",
+        "ip_address"
+      ],
+      "note": "OLT management list.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-node-images",
+      "from_node_id": "nav-nodes",
+      "relation": "connected to",
+      "to_node_id": "tbl-node-images",
+      "table": "node_images",
+      "columns": [
+        "node_id",
+        "image_path"
+      ],
+      "note": "Node photo attachments.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-tickets-subscribers",
+      "from_node_id": "nav-ticket-list",
+      "relation": "connected to",
+      "to_node_id": "tbl-tickets",
+      "table": "tickets",
+      "columns": [
+        "id",
+        "subscriber_id",
+        "status",
+        "category",
+        "assigned_to"
+      ],
+      "note": "Ticket list and detail workflow.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-ticket-affected",
+      "from_node_id": "nav-ticket-list",
+      "relation": "pulls from",
+      "to_node_id": "tbl-ticket-subscribers",
+      "table": "ticket_subscribers",
+      "columns": [
+        "ticket_id",
+        "subscriber_id",
+        "health_snapshot"
+      ],
+      "note": "All subscribers affected by a ticket.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-finance-transactions",
+      "from_node_id": "nav-finance-transactions",
+      "relation": "pulls from",
+      "to_node_id": "tbl-transactions",
+      "table": "transactions",
+      "columns": [
+        "id",
+        "subscriber_id",
+        "plan_id",
+        "amount",
+        "mode",
+        "collector_id"
+      ],
+      "note": "Unified payment ledger.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-finance-collections",
+      "from_node_id": "nav-finance-payments",
+      "relation": "pulls from",
+      "to_node_id": "tbl-technician-payments",
+      "table": "technician_payments",
+      "columns": [
+        "id",
+        "subscriber_id",
+        "collected_by",
+        "amount",
+        "remitted_at"
+      ],
+      "note": "Field collections and remittance.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-retention",
+      "from_node_id": "nav-retention-pipeline",
+      "relation": "pulls from",
+      "to_node_id": "tbl-retention-interactions",
+      "table": "retention_interactions",
+      "columns": [
+        "subscriber_id",
+        "channel",
+        "notes",
+        "created_by"
+      ],
+      "note": "Suspended subscriber touchpoints.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-employees-branches",
+      "from_node_id": "nav-employees",
+      "relation": "connected to",
+      "to_node_id": "tbl-employees",
+      "table": "employees",
+      "columns": [
+        "id",
+        "user_id",
+        "branch_id",
+        "full_name"
+      ],
+      "note": "Employee records with branch assignment.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-roles-permissions",
+      "from_node_id": "nav-roles",
+      "relation": "pulls from",
+      "to_node_id": "tbl-role-permissions",
+      "table": "role_permissions",
+      "columns": [
+        "role_id",
+        "permission"
+      ],
+      "note": "Database-driven permission grants.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-sms-gateway",
+      "from_node_id": "nav-sms-gateway",
+      "relation": "pulls from",
+      "to_node_id": "tbl-sms-logs",
+      "table": "sms_logs",
+      "columns": [
+        "id",
+        "recipient",
+        "message",
+        "status",
+        "created_at"
+      ],
+      "note": "SMS delivery history.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-email-gateway",
+      "from_node_id": "nav-email-gateway",
+      "relation": "pulls from",
+      "to_node_id": "tbl-email-logs",
+      "table": "email_logs",
+      "columns": [
+        "id",
+        "recipient",
+        "subject",
+        "status",
+        "created_at"
+      ],
+      "note": "Email delivery history.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-cron",
+      "from_node_id": "nav-cron-jobs",
+      "relation": "writes to",
+      "to_node_id": "tbl-cron-job-runs",
+      "table": "cron_job_runs",
+      "columns": [
+        "job_id",
+        "status",
+        "started_at",
+        "finished_at"
+      ],
+      "note": "Cron execution log.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-backups",
+      "from_node_id": "nav-database-backup",
+      "relation": "writes to",
+      "to_node_id": "tbl-db-backups",
+      "table": "db_backups",
+      "columns": [
+        "id",
+        "file_name",
+        "size_bytes",
+        "status"
+      ],
+      "note": "Backup registry.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-company",
+      "from_node_id": "nav-company-info",
+      "relation": "pulls from",
+      "to_node_id": "tbl-company-info",
+      "table": "company_info",
+      "columns": [
+        "company_name",
+        "address",
+        "contact",
+        "logo_path"
+      ],
+      "note": "Company / OR settings.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-audit",
+      "from_node_id": "nav-audit",
+      "relation": "pulls from",
+      "to_node_id": "tbl-audit-logs",
+      "table": "audit_logs",
+      "columns": [
+        "id",
+        "user_id",
+        "module",
+        "action",
+        "prev_record",
+        "new_record",
+        "created_at"
+      ],
+      "note": "Append-only audit trail.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-internal-ip",
+      "from_node_id": "nav-internal",
+      "relation": "pulls from",
+      "to_node_id": "tbl-ip-configurations",
+      "table": "ip_configurations",
+      "columns": [
+        "id",
+        "label",
+        "cidr",
+        "created_by"
+      ],
+      "note": "Internal IP configuration records.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-health-onu",
+      "from_node_id": "nav-health-monitoring",
+      "relation": "pulls from",
+      "to_node_id": "tbl-onu-alerts",
+      "table": "onu_alerts",
+      "columns": [
+        "olt_id",
+        "subscriber_id",
+        "state",
+        "created_at"
+      ],
+      "note": "ONU alert history.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-tech-portal",
+      "from_node_id": "area-tech-portal",
+      "relation": "pulls from",
+      "to_node_id": "tbl-technicians",
+      "table": "technicians",
+      "columns": [
+        "employee_id",
+        "date",
+        "team_id"
+      ],
+      "note": "Technician portal attendance and tracking.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    },
+    {
+      "id": "link-sub-portal",
+      "from_node_id": "area-sub-portal",
+      "relation": "pulls from",
+      "to_node_id": "tbl-subscriber-portal-accounts",
+      "table": "subscriber_portal_accounts",
+      "columns": [
+        "portal_user_id",
+        "subscriber_id"
+      ],
+      "note": "Subscriber self-service account links.",
+      "created_at": "2026-11-29T11:56:05+08:00"
+    }
+  ]
+}

@@ -10,6 +10,13 @@ auth_require_permission('networks.view');
 
 $canTag = auth_can('subscribers.manage');
 
+$napNodes = db_fetch_all(
+    'SELECT id, name, type, ports
+     FROM nodes
+     WHERE deleted_at IS NULL AND type IN ("NAP", "Access Point")
+     ORDER BY name'
+);
+
 $oltId = (int) ($_GET['olt_id'] ?? 0);
 $ponPort = (int) ($_GET['pon_port'] ?? 0);
 $onuIndex = (int) ($_GET['onu_index'] ?? 0);
@@ -34,9 +41,12 @@ if ($onu === null) {
 }
 
 $subscriberRow = db_fetch_one(
-    'SELECT so.*, s.first_name, s.last_name, s.suffix, s.id AS sub_id
+    'SELECT so.*, s.first_name, s.last_name, s.suffix, s.id AS sub_id,
+            s.node_id, s.port_number,
+            n.name AS nap_name, n.type AS nap_type, n.ports AS nap_ports
      FROM subscriber_onu so
      JOIN subscribers s ON s.id = so.subscriber_id AND s.deleted_at IS NULL
+     LEFT JOIN nodes n ON n.id = s.node_id AND n.deleted_at IS NULL
      WHERE (so.ont_serial IS NOT NULL AND so.ont_serial = :serial)
         OR (so.olt_id = :olt AND so.pon_port = :pon AND so.onu_index = :onu)',
     ['serial' => $onu['ont_serial'] ?? '', 'olt' => $oltId, 'pon' => $ponPort, 'onu' => $onuIndex]
@@ -44,6 +54,8 @@ $subscriberRow = db_fetch_one(
 
 $isTagged = $subscriberRow !== null;
 $subscriberName = $isTagged ? trim(($subscriberRow['first_name'] ?? '') . ' ' . ($subscriberRow['last_name'] ?? '')) : '';
+$napName = $isTagged ? trim((string) ($subscriberRow['nap_name'] ?? '')) : '';
+$napPort = $isTagged ? trim((string) ($subscriberRow['port_number'] ?? '')) : '';
 
 $pageTitle = 'Unauthorized ONU - View';
 $activePage = 'unauthorized-onu';
@@ -100,6 +112,14 @@ $activePage = 'unauthorized-onu';
                             <div class="col-md-6">
                                 <label class="form-label text-muted-c small">MAC Address</label>
                                 <div class="fw-semibold font-monospace"><?= $onu['mac_address'] !== null ? htmlspecialchars($onu['mac_address']) : '<span class="text-muted-c">&mdash;</span>' ?></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-muted-c small">NAP Box</label>
+                                <div class="fw-semibold"><?= $napName !== '' ? htmlspecialchars($napName) : '<span class="text-muted-c">Not set</span>' ?></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-muted-c small">NAP Port</label>
+                                <div class="fw-semibold"><?= $napPort !== '' ? htmlspecialchars($napPort) : '<span class="text-muted-c">Not set</span>' ?></div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label text-muted-c small">State</label>
@@ -172,6 +192,27 @@ $activePage = 'unauthorized-onu';
                                         </div>
                                         <div class="form-text" id="viewTagSubscriberCurrent">No subscriber selected.</div>
                                     </div>
+                                    <div class="row g-3 mb-3">
+                                        <div class="col-md-6">
+                                            <label for="viewTagNapNode" class="form-label">NAP Box <span class="text-danger">*</span></label>
+                                            <select class="form-select" id="viewTagNapNode" name="node_id" required>
+                                                <option value="">Select NAP box...</option>
+                                                <?php foreach ($napNodes as $nap): ?>
+                                                    <option value="<?= (int) $nap['id'] ?>"><?= htmlspecialchars($nap['name']) ?> (<?= htmlspecialchars($nap['type']) ?>)<?= (int) ($nap['ports'] ?? 0) > 0 ? ' &mdash; ' . (int) $nap['ports'] . ' ports' : '' ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <?php if (count($napNodes) === 0): ?>
+                                                <div class="form-text text-danger">No NAP / Access Point nodes yet. Add one under Networks &rsaquo; Nodes.</div>
+                                            <?php else: ?>
+                                                <div class="form-text">The NAP box this ONU is inserted into.</div>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="viewTagNapPort" class="form-label">NAP Port <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control" id="viewTagNapPort" name="port_number" maxlength="50" placeholder="e.g. 1, 2A" required>
+                                            <div class="form-text">Port number on the selected NAP box.</div>
+                                        </div>
+                                    </div>
                                     <button type="submit" class="btn btn-success">
                                         <i class="bi bi-person-plus me-1"></i> Tag to Subscriber
                                     </button>
@@ -206,6 +247,14 @@ $activePage = 'unauthorized-onu';
                             <tr>
                                 <td class="text-muted-c">MAC</td>
                                 <td class="fw-semibold font-monospace"><?= $onu['mac_address'] !== null ? htmlspecialchars($onu['mac_address']) : '&mdash;' ?></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted-c">NAP Box</td>
+                                <td class="fw-semibold"><?= $napName !== '' ? htmlspecialchars($napName) : '&mdash;' ?></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted-c">NAP Port</td>
+                                <td class="fw-semibold"><?= $napPort !== '' ? htmlspecialchars($napPort) : '&mdash;' ?></td>
                             </tr>
                             <tr>
                                 <td class="text-muted-c">Status</td>
@@ -273,6 +322,14 @@ $activePage = 'unauthorized-onu';
             var $btn = $("#viewTagForm button[type=submit]");
             if (!$("#viewTagSubscriberId").val()) {
                 viewTagToast("error", "Select a subscriber from the list.");
+                return;
+            }
+            if (!$("#viewTagNapNode").val()) {
+                viewTagToast("error", "Select the NAP box this ONU is inserted into.");
+                return;
+            }
+            if ($.trim($("#viewTagNapPort").val()) === "") {
+                viewTagToast("error", "Enter the NAP port number.");
                 return;
             }
             $btn.prop("disabled", true);

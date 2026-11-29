@@ -71,6 +71,7 @@ $sidebar = file_get_contents($root . '/templates/partials/sidebar.php');
 check('sidebar no longer computes LOS badge count', strpos($sidebar, 'losBadgeCount') === false);
 check('sidebar no longer has badge markup', strpos($sidebar, 'nav-item-badge') === false);
 check('sidebar no longer badges LOS menu', strpos($sidebar, "\$child['page'] === 'los-subscribers'") === false);
+check('sidebar no longer has LOS Subscribers menu', strpos($sidebar, "'page' => 'los-subscribers'") === false);
 
 $css = file_get_contents($root . '/assets/css/dashboard.css');
 check('nav-item-badge styled', strpos($css, '.sidebar .nav-link .nav-item-badge') !== false);
