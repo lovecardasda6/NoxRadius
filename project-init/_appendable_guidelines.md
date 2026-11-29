@@ -789,3 +789,39 @@ To avoid duplication across map handlers (`btnNodeMap`, `btnUnconfirmedMap`, etc
 | Date | Added By | Section | Summary |
 |------|----------|---------|---------|
 | 2026-11-29 | User approval | 35. Hidden Sidebar Menu Entries | Added reference-audit requirements and recorded the four hidden sidebar entries with retained page files. |
+
+---
+
+## 36. Public-Release Database Sanitation
+
+### Status: Added by explicit user approval on 2026-11-29
+
+- Before any data-cleanup operation, the agent MUST ask for explicit confirmation
+  of the target database, retained admin identity, backup-file scope, dummy-data
+  volume, and whether uploads/logs are included.
+- A verified recovery dump and file snapshot MUST be created OUTSIDE the project
+  directory before destructive data operations. The recovery copy MUST NOT be
+  committed to the public repository.
+- For a public release, no real administrator password hash may remain in the
+  live database, saved dumps, or seed code. The retained admin account keeps its
+  username and profile fields, but its password hash MUST be replaced with a
+  documented demo hash.
+- All saved and backup `.sql` files in the project MUST be regenerated from the
+  sanitized live database. Leftover dumps containing real names, emails, phone
+  numbers, addresses, account numbers, or password hashes are not acceptable.
+- Uploaded documents, images, and free-text log tables MUST be reviewed and
+  sanitized when the release target is public. Fictional values MUST use
+  reserved documentation domains and obvious demo identifiers.
+- Existing migration files remain immutable. When an older migration contains
+  personal seed data, a NEW timestamped migration MUST overwrite that data at
+  runtime, and the residual text in the historical migration MUST be disclosed
+  to the user because it cannot be edited under the migration rules.
+- Tests that assert personal names from old seed data MUST be updated to the
+  fictional dataset so the suite validates the public-release state.
+- See `docs/walkthroughs/2026-11-29_145123_database-sanitization-demo-data.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User approval | 36. Public-Release Database Sanitation | Added explicit confirmation, recovery-backup, demo-hash, dump regeneration, upload/log sanitation, and immutable-migration disclosure rules. |

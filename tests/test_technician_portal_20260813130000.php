@@ -58,7 +58,7 @@ check('tech_pin_verify rejects null hash', !tech_pin_verify('2468', null));
 // Session helpers
 unset($_SESSION[TECH_SESSION_USER_ID], $_SESSION[TECH_SESSION_USER]);
 check('tech_check false when logged out', !tech_check());
-$fake = ['id' => 41, 'username' => 'leader', 'full_name' => 'Ramon Bautista', 'email' => '', 'role' => 'field_leader'];
+$fake = ['id' => 41, 'username' => 'leader', 'full_name' => 'Demo Leader', 'email' => '', 'role' => 'field_leader'];
 tech_login($fake);
 check('tech_check true after tech_login', tech_check());
 check('tech_user_role field_leader', tech_user_role() === 'field_leader');
