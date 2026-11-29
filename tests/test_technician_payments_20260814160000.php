@@ -101,12 +101,12 @@ check('viewer lacks payments.reconcile', !in_array('payments.reconcile', $viewer
 
 // ---------------------------------------------------------------- tech_can
 $_SESSION['tech_user_id'] = 41;
-$_SESSION['tech_user'] = ['id' => 41, 'username' => 'leader', 'full_name' => 'Ramon Bautista', 'email' => '', 'role' => 'field_leader'];
+$_SESSION['tech_user'] = ['id' => 41, 'username' => 'leader', 'full_name' => 'Demo Leader', 'email' => '', 'role' => 'field_leader'];
 check('tech_can collect as field_leader', tech_can('payments.collect') === true);
 check('tech_can cannot reconcile as field_leader', tech_can('payments.reconcile') === false);
 $_SESSION['tech_user'] = ['id' => 41, 'username' => 'viewer', 'full_name' => 'Viewer', 'email' => '', 'role' => 'viewer'];
 check('tech_can collect denied for viewer', tech_can('payments.collect') === false);
-$_SESSION['tech_user'] = ['id' => 41, 'username' => 'leader', 'full_name' => 'Ramon Bautista', 'email' => '', 'role' => 'field_leader'];
+$_SESSION['tech_user'] = ['id' => 41, 'username' => 'leader', 'full_name' => 'Demo Leader', 'email' => '', 'role' => 'field_leader'];
 
 // ---------------------------------------------------------------- helpers
 check('subscriber search empty term lists subscribers', is_array(payment_subscriber_search('')));

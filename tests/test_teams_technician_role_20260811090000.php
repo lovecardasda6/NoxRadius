@@ -99,8 +99,8 @@ $leaders = array_values(array_filter($members, fn($m) => $m['team_role'] === 'te
 $followers = array_values(array_filter($members, fn($m) => $m['team_role'] === 'team_member'));
 check('team has exactly one leader', count($leaders) === 1);
 check('team has one or more members', count($followers) >= 1);
-check('team leader is Ramon Bautista', isset($leaders[0]) && $leaders[0]['first_name'] === 'Ramon' && $leaders[0]['last_name'] === 'Bautista');
-check('team member is Carlo Reyes', isset($followers[0]) && $followers[0]['first_name'] === 'Carlo' && $followers[0]['last_name'] === 'Reyes');
+check('team leader is Demo Leader', isset($leaders[0]) && $leaders[0]['first_name'] === 'Demo' && $leaders[0]['last_name'] === 'Leader');
+check('team member is Demo Staff', isset($followers[0]) && $followers[0]['first_name'] === 'Demo' && $followers[0]['last_name'] === 'Staff');
 
 $empCount = (int) db_fetch_one('SELECT COUNT(*) AS c FROM employees WHERE deleted_at IS NULL')['c'];
 check('new employees created (total >= 3)', $empCount >= 3);

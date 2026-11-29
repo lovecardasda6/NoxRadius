@@ -16,7 +16,7 @@ ob_start();
 
 session_start();
 $_SESSION['tech_user_id'] = 41;
-$_SESSION['tech_user'] = ['id' => 41, 'username' => 'leader', 'full_name' => 'Ramon Bautista', 'email' => '', 'role' => 'field_leader'];
+$_SESSION['tech_user'] = ['id' => 41, 'username' => 'leader', 'full_name' => 'Demo Leader', 'email' => '', 'role' => 'field_leader'];
 
 require __DIR__ . '/../config/config.php';
 require __DIR__ . '/../config/database.php';
