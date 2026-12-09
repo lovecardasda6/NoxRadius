@@ -23,7 +23,7 @@ $allNodes = db_fetch_all(
 $nodes = array_filter($allNodes, static fn (array $n): bool => (int) $n['is_approved'] === 1);
 $unconfirmedNodes = array_filter($allNodes, static fn (array $n): bool => (int) $n['is_approved'] !== 1);
 
-$nodeTypes = ['NAP', 'OLT', 'ONU', 'Router', 'Switch', 'Splitter', 'Access Point', 'Server', 'Tower', 'Repeater', 'Gateway', 'Other'];
+$nodeTypes = ['NAP', 'Distribution', 'Electric Post', 'Repair Location', 'Subscriber Location', 'OLT', 'ONU', 'Router', 'Switch', 'Splitter', 'Access Point', 'Server', 'Tower', 'Repeater', 'Gateway', 'Other'];
 
 $zones = db_fetch_all('SELECT id, zone_code FROM zones WHERE deleted_at IS NULL ORDER BY zone_code');
 
@@ -64,7 +64,14 @@ $renderNodeRow = static function (array $node, bool $canManage, bool $showApprov
             <?php endif; ?>
         </td>
         <td><?= $node['coverage_m'] !== null ? (float) $node['coverage_m'] : '<span class="text-muted-c">—</span>' ?></td>
-        <td><?= $node['latitude'] !== null && $node['longitude'] !== null ? htmlspecialchars((string) $node['latitude'] . ', ' . (string) $node['longitude']) : '<span class="text-muted-c">—</span>' ?></td>
+        <td>
+            <?php if ($node['latitude'] !== null && $node['longitude'] !== null && (string) $node['latitude'] !== '' && (string) $node['longitude'] !== ''): ?>
+                <?php $nodeMapUrl = 'live-map.php?focus_lat=' . rawurlencode((string) $node['latitude']) . '&focus_lng=' . rawurlencode((string) $node['longitude']) . '&focus_name=' . rawurlencode((string) $node['name']) . '&focus_type=' . rawurlencode((string) $node['type']) . '&focus_id=' . (int) $node['id']; ?>
+                <a href="<?= htmlspecialchars($nodeMapUrl, ENT_QUOTES, 'UTF-8') ?>" class="node-coord-link" title="View on Live Map"><i class="bi bi-geo-alt me-1"></i><?= htmlspecialchars((string) $node['latitude'] . ', ' . (string) $node['longitude']) ?></a>
+            <?php else: ?>
+                <span class="text-muted-c">—</span>
+            <?php endif; ?>
+        </td>
         <td><span class="color-swatch" style="background-color: <?= htmlspecialchars($node['line_color']) ?>;"></span></td>
         <td><?= ($node['zone_name'] ?? '') !== '' ? htmlspecialchars($node['zone_name']) : '<span class="text-muted-c">—</span>' ?></td>
         <td>
@@ -118,6 +125,7 @@ $activePage = 'nodes';
         #nodeMapModal .modal-body { flex: 1 1 auto; padding: 0; overflow: hidden; }
         #nodeMap { height: 100%; width: 100%; z-index: 1; }
         .nx-map-pin { background: none; border: none; }
+        .node-coord-link { white-space: nowrap; }
         @media (max-width: 991.98px) {
             #nodeMapModal .modal-dialog { width: 95vw; max-width: 95vw; height: 90vh; max-height: 90vh; margin: 0; }
         }
@@ -319,7 +327,7 @@ $activePage = 'nodes';
                             <input type="text" class="form-control" id="line_color_hex" value="#2563eb" maxlength="7">
                         </div>
                     </div>
-                    <div class="col-md-6 d-none" id="zoneFieldWrap">
+                    <div class="col-md-6" id="zoneFieldWrap">
                         <label for="zone_id" class="form-label">Zone</label>
                         <select class="form-select" id="zone_id" name="zone_id">
                             <option value="">No Zone</option>
@@ -327,7 +335,7 @@ $activePage = 'nodes';
                                 <option value="<?= (int) $z['id'] ?>"><?= htmlspecialchars($z['zone_code']) ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <div class="form-text">Zone where this NAP is located.</div>
+                        <div class="form-text">Zone where this node is located.</div>
                     </div>
                     <div class="col-md-6">
                         <div class="form-check form-switch mt-4">
@@ -383,17 +391,13 @@ $activePage = 'nodes';
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="../../assets/js/dashboard.js"></script>
-<script src="../../assets/js/crud.js"></script>
+<script src="../../assets/js/crud.js?v=<?= (int) filemtime(__DIR__ . '/../../assets/js/crud.js') ?>"></script>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     initCrud('nodes');
 
     function syncZoneField() {
-        var isNap = ($("#type").val() || "").toUpperCase() === "NAP";
-        $("#zoneFieldWrap").toggleClass("d-none", !isNap);
-        if (!isNap) {
-            $("#zone_id").val("");
-        }
+        $("#zoneFieldWrap").removeClass("d-none");
     }
     $("#type").on("change", syncZoneField);
     syncZoneField();

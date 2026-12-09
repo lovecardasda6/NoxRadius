@@ -61,7 +61,7 @@ check('page has zone_id name attribute', strpos($nodesPage, 'name="zone_id"') !=
 check('page shows zone_name in table row', strpos($nodesPage, 'zone_name') !== false);
 check('page has zoneFieldWrap div', strpos($nodesPage, 'id="zoneFieldWrap"') !== false);
 check('page has syncZoneField JS function', strpos($nodesPage, 'syncZoneField') !== false);
-check('page toggles zone field based on NAP type', strpos($nodesPage, 'toUpperCase() === "NAP"') !== false);
+check('page always shows the zone field', strpos($nodesPage, '<div class="col-md-6" id="zoneFieldWrap">') !== false && strpos($nodesPage, 'removeClass("d-none")') !== false);
 
 // ------------------------------------------------ save.php
 $save = file_get_contents($root . '/ajax/networks/save.php');

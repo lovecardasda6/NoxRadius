@@ -47,8 +47,8 @@ check('live map no longer placeholder', strpos($page, 'templates/placeholder.php
 $js = file_get_contents($root . '/assets/js/live-map.js');
 check('live-map.js initializes map', strpos($js, 'L.map') !== false);
 check('live-map.js uses circle markers', strpos($js, 'L.circleMarker') !== false);
-check('live-map.js markers blue when active', strpos($js, 'markerColor = active ? "#2563eb" : "#dc2626"') !== false);
-check('live-map.js markers red when inactive', strpos($js, '"#dc2626"') !== false);
+check('live-map.js markers coloured by node type', strpos($js, 'markerColor = typeStyle.color') !== false && strpos($js, 'function nodeTypeStyle(') !== false);
+check('live-map.js type palette includes repair red', strpos($js, '"#dc2626"') !== false);
 check('live-map.js draws parent line', strpos($js, 'L.polyline') !== false);
 check('live-map.js uses line color for parent line', strpos($js, 'color: lineColor') !== false);
 check('live-map.js draws coverage radius', strpos($js, 'L.circle([lat, lng]') !== false);

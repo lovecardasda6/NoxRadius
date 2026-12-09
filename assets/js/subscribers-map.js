@@ -26,6 +26,10 @@
       attribution: "&copy; OpenStreetMap contributors"
     }).addTo(map);
 
+    if (hasFocus) {
+      map.setView([focus.lat, focus.lng], 16);
+    }
+
     var napGroup = L.layerGroup().addTo(map);
     var subGroup = L.layerGroup().addTo(map);
     var bounds = [];
@@ -150,8 +154,9 @@
     drawNaps();
     drawSubscribers(null);
 
+    var focusMarker = null;
     if (hasFocus) {
-      L.circleMarker([focus.lat, focus.lng], {
+      focusMarker = L.circleMarker([focus.lat, focus.lng], {
         radius: 14,
         color: "#fff",
         weight: 3,
@@ -202,6 +207,7 @@
 
     if (hasFocus) {
       map.setView([focus.lat, focus.lng], 16);
+      if (focusMarker) focusMarker.openPopup();
     } else if (bounds.length === 1) {
       map.setView(bounds[0], 14);
     } else if (bounds.length > 1) {

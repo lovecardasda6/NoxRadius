@@ -245,6 +245,6 @@ $activePage = 'live-maps';
     window.NX_FOCUS = <?= json_encode(['lat' => $focusLat, 'lng' => $focusLng, 'name' => $focusName]) ?>;
     window.NX_SUB_PROFILE_BASE = <?= json_encode(BASE_URL . '/pages/subscribers/view.php?id=') ?>;
 </script>
-<script src="../../assets/js/subscribers-map.js"></script>
+<script src="../../assets/js/subscribers-map.js?v=<?= (int) filemtime(__DIR__ . '/../../assets/js/subscribers-map.js') ?>"></script>
 </body>
 </html>

@@ -620,6 +620,12 @@
       $("#nodeId").val(row.data("id"));
       $("#name").val(row.data("name"));
       $("#type").val(row.data("type"));
+      if (!$("#type").val()) {
+        var wantedType = String(row.data("type") || "").trim().toLowerCase();
+        $("#type option").each(function () {
+          if (String($(this).val()).trim().toLowerCase() === wantedType) $("#type").val($(this).val());
+        });
+      }
       setParent(row.data("parent-id"), row.data("parent-name"));
       $("#ports").val(row.data("ports") !== "" ? row.data("ports") : "");
       $("#in_reading").val(row.data("in-reading") !== "" ? row.data("in-reading") : "");
