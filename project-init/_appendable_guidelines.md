@@ -825,3 +825,29 @@ To avoid duplication across map handlers (`btnNodeMap`, `btnUnconfirmedMap`, etc
 | Date | Added By | Section | Summary |
 |------|----------|---------|---------|
 | 2026-11-29 | User approval | 36. Public-Release Database Sanitation | Added explicit confirmation, recovery-backup, demo-hash, dump regeneration, upload/log sanitation, and immutable-migration disclosure rules. |
+
+---
+
+## 37. Develop Branch Workflow
+
+### Status: Added by explicit user approval on 2026-11-29
+
+- `main` is the final/public branch. Contributors MUST NOT push directly to
+  `main`; changes reach `main` only through a reviewed Pull Request.
+- `develop` is the shared integration branch. Contributors create a feature
+  branch from `develop`, push that branch, and open a Pull Request targeting
+  `develop`.
+- The repository owner reviews and merges Pull Requests into `develop`. When a
+  release is ready, the owner opens a Pull Request from `develop` into `main`.
+- Branch protection MUST be enabled on GitHub for `main` and SHOULD be enabled
+  for `develop`: require Pull Requests, require approvals, dismiss stale
+  approvals, and block force pushes.
+- Git is installed under Laragon at `C:\laragon\bin\git\cmd\git.exe` but is not
+  on the shell PATH; commands may use the full path or add it to PATH.
+- See `docs/walkthroughs/2026-11-29_150704_develop-branch-workflow.md`.
+
+### Changelog
+
+| Date | Added By | Section | Summary |
+|------|----------|---------|---------|
+| 2026-11-29 | User approval | 37. Develop Branch Workflow | Added the develop/feature-branch Pull Request flow and branch-protection expectations for public releases. |
