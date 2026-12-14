@@ -496,6 +496,7 @@
     }
 
     function setAddingNode(on, type) {
+      if (on && typeof addingCable !== "undefined" && addingCable && typeof setAddingCable === "function") setAddingCable(false);
       if (type) activeAddType = type;
       addingNode = on;
       mapEl.classList.toggle("adding-node", on);
@@ -624,7 +625,7 @@
       });
 
       map.on("click", function (e) {
-        if (!addingNode) return;
+        if (!addingNode || addingCable || editingCable) return;
         if (e.originalEvent && e.originalEvent.target && e.originalEvent.target.closest && e.originalEvent.target.closest("a")) return;
         setAddingNode(false);
         openAddModal(e.latlng);
@@ -663,6 +664,1081 @@
         });
       }
     }
+
+    // -------------------------------------------------- fiber cable lines
+    // Draw a cable by clicking bend points, drag points to bend/move them,
+    // drag a midpoint dot to insert a bend, drag the line itself to move the
+    // whole cable. Endpoints near a node snap to that node (From/To node).
+    var canManageCables = canAddNode;
+    var mapCables = window.NX_MAP_CABLES || [];
+    var fiberCableLayers = {};
+    var addingCable = false;
+    var draftPoints = [];
+    var draftLine = null;
+    var draftMarkers = [];
+    var editingCable = null;
+    var editPoints = [];
+    var editLine = null;
+    var editVertexMarkers = [];
+    var editMidMarkers = [];
+    var cableModalRoute = [];
+    var cableModalSaved = false;
+    var coreColorsCleared = false;
+    var standardFiberColors = [
+      "#2563eb", "#f97316", "#16a34a", "#92400e", "#64748b", "#f8fafc",
+      "#dc2626", "#111827", "#eab308", "#a855f7", "#ec4899", "#06b6d4"
+    ];
+    var cableSnapRadiusM = 30;
+
+    function cableToast(icon, message) {
+      if (typeof window.Swal !== "undefined" && window.Swal) {
+        window.Swal.fire({ icon: icon, title: message, toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+      }
+    }
+
+    function cableCsrfToken() {
+      var form = document.getElementById("mapCableForm");
+      var tokenEl = form ? form.querySelector('input[name="csrf_token"]') : null;
+      return tokenEl ? tokenEl.value : "";
+    }
+
+    function cableLengthMeters(latlngs) {
+      var total = 0;
+      for (var ci = 1; ci < latlngs.length; ci++) {
+        total += latlngs[ci - 1].distanceTo(latlngs[ci]);
+      }
+      return total;
+    }
+
+    function formatCableLength(meters) {
+      if (meters >= 1000) return (meters / 1000).toFixed(2) + " km";
+      return Math.round(meters) + " m";
+    }
+
+    function cableMidpointLatLng(latlngs) {
+      if (!latlngs.length) return L.latLng(14.6, 121.0);
+      if (latlngs.length === 1) return latlngs[0];
+      var total = cableLengthMeters(latlngs);
+      var half = total / 2;
+      var walked = 0;
+      for (var ci = 1; ci < latlngs.length; ci++) {
+        var seg = latlngs[ci - 1].distanceTo(latlngs[ci]);
+        if (walked + seg >= half && seg > 0) {
+          var ratio = (half - walked) / seg;
+          return L.latLng(
+            latlngs[ci - 1].lat + (latlngs[ci].lat - latlngs[ci - 1].lat) * ratio,
+            latlngs[ci - 1].lng + (latlngs[ci].lng - latlngs[ci - 1].lng) * ratio
+          );
+        }
+        walked += seg;
+      }
+      return latlngs[latlngs.length - 1];
+    }
+
+    function routeToLatLngs(route) {
+      var latlngs = [];
+      if (!route) return latlngs;
+      route.forEach(function (point) {
+        var lat = Array.isArray(point) ? parseFloat(point[0]) : parseFloat(point.lat);
+        var lng = Array.isArray(point) ? parseFloat(point[1]) : parseFloat(point.lng);
+        if (!isNaN(lat) && !isNaN(lng)) latlngs.push(L.latLng(lat, lng));
+      });
+      return latlngs;
+    }
+
+    function latLngsToRoute(latlngs) {
+      return latlngs.map(function (ll) {
+        return [Math.round(ll.lat * 10000000) / 10000000, Math.round(ll.lng * 10000000) / 10000000];
+      });
+    }
+
+    function nearestNodeAt(latlng) {
+      var best = null;
+      var bestDist = cableSnapRadiusM;
+      naps.forEach(function (nap) {
+        var nlat = parseFloat(nap.latitude);
+        var nlng = parseFloat(nap.longitude);
+        if (isNaN(nlat) || isNaN(nlng)) return;
+        var dist = latlng.distanceTo(L.latLng(nlat, nlng));
+        if (dist <= bestDist) {
+          bestDist = dist;
+          best = { id: parseInt(nap.id, 10), name: nap.name || "", latlng: L.latLng(nlat, nlng) };
+        }
+      });
+      return best;
+    }
+
+    function endpointsForPoints(latlngs) {
+      var result = { fromId: "", toId: "", fromName: "", toName: "" };
+      if (!latlngs.length) return result;
+      var fromNode = nearestNodeAt(latlngs[0]);
+      if (fromNode) {
+        result.fromId = fromNode.id;
+        result.fromName = fromNode.name;
+      }
+      if (latlngs.length > 1) {
+        var toNode = nearestNodeAt(latlngs[latlngs.length - 1]);
+        if (toNode && String(toNode.id) !== String(result.fromId)) {
+          result.toId = toNode.id;
+          result.toName = toNode.name;
+        }
+      }
+      return result;
+    }
+
+    function cableEndpointText(fromName, toName) {
+      var parts = [];
+      if (fromName) parts.push("From: " + fromName);
+      if (toName) parts.push("To: " + toName);
+      return parts.length ? parts.join(" · ") : "Free route (no node snap)";
+    }
+
+    function refreshCableCountHint() {
+      var hint = document.getElementById("mapCableCountHint");
+      if (hint) hint.textContent = mapCables.length + " cable line(s) on map";
+      var drawCount = document.getElementById("cableDrawHintCount");
+      if (drawCount) drawCount.textContent = String(draftPoints.length);
+    }
+
+    function cablePopupHtml(cable) {
+      var latlngs = routeToLatLngs(cable.route);
+      var dots = "";
+      if (cable.core_colors && cable.core_colors.length) {
+        var shown = cable.core_colors.slice(0, 48);
+        dots = shown.map(function (c) {
+          return '<span class="cable-core-dot" title="' + escHtml(c) + '" style="background:' + escHtml(c) + '"></span>';
+        }).join("");
+        if (cable.core_colors.length > shown.length) {
+          dots += '<span class="small text-muted-c">+' + (cable.core_colors.length - shown.length) + " more</span>";
+        }
+      }
+      var html =
+        '<div class="nap-name">' + escHtml(cable.name || "Fiber Cable") + "</div>" +
+        "<div><strong>Cores:</strong> " + parseInt(cable.core_count, 10) + "C</div>" +
+        '<div><strong>Cable color:</strong> <span class="cable-core-dot" style="background:' + escHtml(cable.color || "#2563eb") + '"></span> ' + escHtml(cable.color || "") + "</div>" +
+        "<div><strong>Length:</strong> " + escHtml(formatCableLength(cableLengthMeters(latlngs))) + "</div>" +
+        "<div><strong>Endpoints:</strong> " + escHtml(cableEndpointText(cable.from_name, cable.to_name)) + "</div>" +
+        (dots ? "<div class=\"mt-1\"><strong>Core colors:</strong> " + dots + "</div>" : "") +
+        (cable.notes ? "<div><strong>Notes:</strong> " + escHtml(cable.notes) + "</div>" : "") +
+        "<div><strong>Status:</strong> <span class='badge bg-" + (parseInt(cable.is_active, 10) === 1 ? "success" : "secondary") + "'>" + (parseInt(cable.is_active, 10) === 1 ? "Active" : "Inactive") + "</span></div>";
+      if (canManageCables && cable.id) {
+        html +=
+          '<div class="mt-2 d-flex flex-wrap gap-1">' +
+          '<button type="button" class="btn btn-sm btn-outline-primary map-edit-cable-route-btn" data-cable-id="' + parseInt(cable.id, 10) + '"><i class="bi bi-bezier2 me-1"></i>Edit Route</button>' +
+          '<button type="button" class="btn btn-sm btn-outline-secondary map-edit-cable-details-btn" data-cable-id="' + parseInt(cable.id, 10) + '"><i class="bi bi-pencil me-1"></i>Edit Details</button>' +
+          '<button type="button" class="btn btn-sm btn-outline-danger map-delete-cable-btn" data-cable-id="' + parseInt(cable.id, 10) + '"><i class="bi bi-trash me-1"></i>Delete</button>' +
+          "</div>" +
+          '<div class="form-text mt-1">Drag the circle handles at both cable ends to reposition them.</div>';
+      }
+      return html;
+    }
+
+    function removeFiberCableLayer(id) {
+      var entry = fiberCableLayers[id];
+      if (!entry) return;
+      if (entry.line && map.hasLayer(entry.line)) map.removeLayer(entry.line);
+      if (entry.label && map.hasLayer(entry.label)) map.removeLayer(entry.label);
+      if (entry.endMarkers) {
+        entry.endMarkers.forEach(function (m) {
+          if (map.hasLayer(m)) map.removeLayer(m);
+        });
+      }
+      delete fiberCableLayers[id];
+    }
+
+    function cableEndHandle(latlng, color, tooltipText, isEdit) {
+      var handle = L.marker(latlng, {
+        icon: L.divIcon({
+          className: "fiber-cable-end-marker" + (isEdit ? " is-edit" : ""),
+          html: '<span style="border-color:' + escHtml(color || "#2563eb") + '"></span>',
+          iconSize: [20, 20],
+          iconAnchor: [10, 10]
+        }),
+        keyboard: false,
+        bubblingMouseEvents: false,
+        zIndexOffset: 600
+      });
+      handle.bindTooltip(tooltipText, { direction: "top", opacity: 0.95, className: "node-label-tooltip" });
+      return handle;
+    }
+
+    function renderFiberCable(cable) {
+      if (!cable || !cable.id || !cable.route || cable.route.length < 2) return null;
+      removeFiberCableLayer(cable.id);
+      var latlngs = routeToLatLngs(cable.route);
+      if (latlngs.length < 2) return null;
+      var isActive = parseInt(cable.is_active, 10) === 1;
+      var line = L.polyline(latlngs, {
+        color: cable.color || "#2563eb",
+        weight: 5,
+        opacity: isActive ? 0.92 : 0.4,
+        lineCap: "round",
+        lineJoin: "round"
+      });
+      line._nxCableId = cable.id;
+      line.bindPopup(cablePopupHtml(cable), { minWidth: 230 });
+      line.bindTooltip(escHtml(cable.name || "Fiber Cable") + " · " + parseInt(cable.core_count, 10) + "C", {
+        direction: "top",
+        opacity: 0.95,
+        className: "node-label-tooltip"
+      });
+      line.addTo(map);
+      var label = L.marker(cableMidpointLatLng(latlngs), {
+        icon: L.divIcon({
+          className: "fiber-cable-mid-label",
+          html: "<span>" + parseInt(cable.core_count, 10) + "C</span>",
+          iconSize: [0, 0]
+        }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 500
+      });
+      label.addTo(map);
+      var endMarkers = [];
+      if (canManageCables) {
+        [0, latlngs.length - 1].forEach(function (pointIndex) {
+          var endMarker = cableEndHandle(
+            latlngs[pointIndex],
+            cable.color || "#2563eb",
+            pointIndex === 0 ? "Start point - drag to reposition the cable end" : "End point - drag to reposition the cable end",
+            false
+          );
+          endMarker.on("mousedown", function (mdEvent) {
+            if (mdEvent.originalEvent) {
+              mdEvent.originalEvent.preventDefault();
+              mdEvent.originalEvent.stopPropagation();
+            }
+            startIdleCableEndDrag(cable, pointIndex, endMarker, line, label);
+          });
+          endMarker.on("dblclick", function (dbEvent) {
+            if (dbEvent.originalEvent) {
+              dbEvent.originalEvent.preventDefault();
+              dbEvent.originalEvent.stopPropagation();
+            }
+            startCableEdit(cable);
+          });
+          endMarker.addTo(map);
+          endMarkers.push(endMarker);
+        });
+      }
+      fiberCableLayers[cable.id] = { line: line, label: label, cable: cable, endMarkers: endMarkers };
+      return line;
+    }
+
+    function findCableById(id) {
+      var wanted = parseInt(id, 10);
+      for (var ci2 = 0; ci2 < mapCables.length; ci2++) {
+        if (parseInt(mapCables[ci2].id, 10) === wanted) return mapCables[ci2];
+      }
+      return null;
+    }
+
+    // ------------------------------------------------ drawing a new cable
+    function clearDraftLayers() {
+      if (draftLine) {
+        if (map.hasLayer(draftLine)) map.removeLayer(draftLine);
+        draftLine = null;
+      }
+      draftMarkers.forEach(function (m) {
+        if (map.hasLayer(m)) map.removeLayer(m);
+      });
+      draftMarkers = [];
+    }
+
+    function renderDraft() {
+      clearDraftLayers();
+      var colorEl = document.getElementById("mapCableColor");
+      var draftColor = colorEl && /^#[0-9a-fA-F]{6}$/.test(colorEl.value) ? colorEl.value : "#2563eb";
+      if (draftPoints.length >= 2) {
+        draftLine = L.polyline(draftPoints, {
+          color: draftColor,
+          weight: 5,
+          opacity: 0.9,
+          dashArray: "10 6",
+          lineCap: "round",
+          lineJoin: "round"
+        }).addTo(map);
+      }
+      draftPoints.forEach(function (ll, idx) {
+        var marker = L.circleMarker(ll, {
+          radius: 7,
+          color: "#ffffff",
+          weight: 2,
+          fillColor: draftColor,
+          fillOpacity: 1,
+          bubblingMouseEvents: false
+        }).addTo(map);
+        var isDraftEnd = idx === 0 || idx === draftPoints.length - 1;
+        marker.bindTooltip(isDraftEnd ? "Cable end point - drag to reposition" : "Bend point - drag to move", { direction: "top", opacity: 0.95, className: "node-label-tooltip" });
+        marker.on("mousedown", function (mdEvent) {
+          if (mdEvent.originalEvent) {
+            mdEvent.originalEvent.preventDefault();
+            mdEvent.originalEvent.stopPropagation();
+          }
+          manualDragLatLng(function (moveLl) {
+            draftPoints[idx] = moveLl;
+            marker.setLatLng(moveLl);
+            if (draftLine) draftLine.setLatLngs(draftPoints);
+          }, function (finalLl) {
+            draftPoints[idx] = finalLl;
+            renderDraft();
+          });
+        });
+        marker.on("dblclick", function () {
+          draftPoints.splice(idx, 1);
+          renderDraft();
+          refreshCableCountHint();
+        });
+        draftMarkers.push(marker);
+      });
+      refreshCableCountHint();
+    }
+
+    function setAddingCable(on) {
+      var wasAdding = addingCable;
+      addingCable = on;
+      mapEl.classList.toggle("adding-cable", on);
+      var drawBar = document.getElementById("cableDrawBar");
+      if (drawBar) drawBar.classList.toggle("d-none", !on);
+      var btnAdd = document.getElementById("btnAddCable");
+      if (btnAdd) {
+        btnAdd.classList.toggle("btn-primary", on);
+        btnAdd.classList.toggle("btn-outline-primary", !on);
+        btnAdd.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      if (on) {
+        if (addingNode) setAddingNode(false);
+        if (editingCable) cancelCableEdit();
+        if (!wasAdding) draftPoints = [];
+        renderDraft();
+        map.doubleClickZoom.disable();
+      } else {
+        draftPoints = [];
+        clearDraftLayers();
+        map.doubleClickZoom.enable();
+      }
+      refreshCableCountHint();
+    }
+
+    map.on("click", function (e) {
+      if (!addingCable || editingCable) return;
+      if (e.originalEvent && e.originalEvent.target && e.originalEvent.target.closest && e.originalEvent.target.closest("a")) return;
+      var ll = e.latlng;
+      var snap = nearestNodeAt(ll);
+      if (snap) ll = L.latLng(snap.latlng.lat, snap.latlng.lng);
+      draftPoints.push(ll);
+      renderDraft();
+    });
+
+    // ------------------------------------------------ editing a cable route
+    function clearEditLayers() {
+      if (editLine) {
+        if (map.hasLayer(editLine)) map.removeLayer(editLine);
+        editLine = null;
+      }
+      editVertexMarkers.forEach(function (m) {
+        if (map.hasLayer(m)) map.removeLayer(m);
+      });
+      editVertexMarkers = [];
+      editMidMarkers.forEach(function (m) {
+        if (map.hasLayer(m)) map.removeLayer(m);
+      });
+      editMidMarkers = [];
+    }
+
+    // Manual point dragging on the map container. Leaflet's SVG-path drag
+    // handler proved unreliable for circle markers, so all cable point/end
+    // dragging goes through this helper (mousemove on the container,
+    // mouseup on container or document).
+    function manualDragLatLng(onMove, onUp) {
+      var container = map.getContainer();
+      var finished = false;
+      map.dragging.disable();
+      function onMouseMove(moveEvent) {
+        if (finished) return;
+        onMove(map.mouseEventToLatLng(moveEvent));
+      }
+      function onMouseUp(upEvent) {
+        if (finished) return;
+        finished = true;
+        container.removeEventListener("mousemove", onMouseMove);
+        container.removeEventListener("mouseup", onMouseUp);
+        document.removeEventListener("mouseup", onMouseUp);
+        map.dragging.enable();
+        if (onUp) onUp(map.mouseEventToLatLng(upEvent));
+      }
+      container.addEventListener("mousemove", onMouseMove);
+      container.addEventListener("mouseup", onMouseUp);
+      document.addEventListener("mouseup", onMouseUp);
+    }
+
+    function snapPointToNode(latlng) {
+      var snap = nearestNodeAt(latlng);
+      return snap ? L.latLng(snap.latlng.lat, snap.latlng.lng) : latlng;
+    }
+
+    function startManualPointDrag(index) {
+      manualDragLatLng(function (ll) {
+        editPoints[index] = ll;
+        if (editLine) editLine.setLatLngs(editPoints);
+      }, function (ll2) {
+        editPoints[index] = ll2;
+        if (editLine) editLine.setLatLngs(editPoints);
+        buildEditHandles();
+      });
+    }
+
+    function updateCableEditEndpointInfo() {
+      var el = document.getElementById("cableEditEndpointInfo");
+      if (!el) return;
+      if (!editingCable || !editPoints.length) {
+        el.textContent = "";
+        return;
+      }
+      var ends = endpointsForPoints(editPoints);
+      el.textContent = "Start: " + (ends.fromName || "free point") + " / End: " + (ends.toName || "free point");
+    }
+
+    function buildEditHandles() {
+      editVertexMarkers.forEach(function (m) {
+        if (map.hasLayer(m)) map.removeLayer(m);
+      });
+      editVertexMarkers = [];
+      editMidMarkers.forEach(function (m) {
+        if (map.hasLayer(m)) map.removeLayer(m);
+      });
+      editMidMarkers = [];
+      if (!editingCable) return;
+      var editColor = editingCable.color || "#2563eb";
+
+      editPoints.forEach(function (ll, idx) {
+        var isEnd = idx === 0 || idx === editPoints.length - 1;
+        var vertex;
+        if (isEnd) {
+          vertex = cableEndHandle(
+            ll,
+            editColor,
+            idx === 0 ? "Start point - drag to reposition the cable end" : "End point - drag to reposition the cable end",
+            true
+          ).addTo(map);
+        } else {
+          vertex = L.circleMarker(ll, {
+            radius: 7,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: editColor,
+            fillOpacity: 1,
+            bubblingMouseEvents: false
+          }).addTo(map);
+          vertex.bindTooltip("Bend point - drag to move", { direction: "top", opacity: 0.95, className: "node-label-tooltip" });
+        }
+        vertex.on("mousedown", function (mdEvent) {
+          if (mdEvent.originalEvent) {
+            mdEvent.originalEvent.preventDefault();
+            mdEvent.originalEvent.stopPropagation();
+          }
+          manualDragLatLng(function (moveLl) {
+            var target = isEnd ? snapPointToNode(moveLl) : moveLl;
+            editPoints[idx] = target;
+            vertex.setLatLng(target);
+            if (editLine) editLine.setLatLngs(editPoints);
+            updateCableEditEndpointInfo();
+          }, function (finalLl) {
+            editPoints[idx] = isEnd ? snapPointToNode(finalLl) : finalLl;
+            if (editLine) editLine.setLatLngs(editPoints);
+            buildEditHandles();
+          });
+        });
+        vertex.on("dblclick", function () {
+          if (editPoints.length > 2) {
+            editPoints.splice(idx, 1);
+            if (editLine) editLine.setLatLngs(editPoints);
+            buildEditHandles();
+          } else {
+            cableToast("warning", "A cable line needs at least 2 points.");
+          }
+        });
+        editVertexMarkers.push(vertex);
+      });
+
+      for (var seg = 0; seg < editPoints.length - 1; seg++) {
+        (function (segIndex) {
+          var a = editPoints[segIndex];
+          var b = editPoints[segIndex + 1];
+          var mid = L.latLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2);
+          var midMarker = L.circleMarker(mid, {
+            radius: 4,
+            color: "#111827",
+            weight: 1.5,
+            fillColor: "#ffffff",
+            fillOpacity: 1,
+            bubblingMouseEvents: false
+          }).addTo(map);
+          midMarker.bindTooltip("Drag to bend the cable here", { direction: "top", opacity: 0.95, className: "node-label-tooltip" });
+          midMarker.on("mousedown", function (mdEvent) {
+            if (mdEvent.originalEvent) {
+              mdEvent.originalEvent.preventDefault();
+              mdEvent.originalEvent.stopPropagation();
+            }
+            var insertAt = segIndex + 1;
+            editPoints.splice(insertAt, 0, mid);
+            if (editLine) editLine.setLatLngs(editPoints);
+            buildEditHandles();
+            startManualPointDrag(insertAt);
+          });
+          editMidMarkers.push(midMarker);
+        })(seg);
+      }
+      updateCableEditEndpointInfo();
+    }
+
+    function startWholeCableDrag(startLatLng) {
+      var container = map.getContainer();
+      var original = editPoints.map(function (ll) { return L.latLng(ll.lat, ll.lng); });
+      map.dragging.disable();
+      function onMove(moveEvent) {
+        var ll = map.mouseEventToLatLng(moveEvent);
+        var dLat = ll.lat - startLatLng.lat;
+        var dLng = ll.lng - startLatLng.lng;
+        editPoints = original.map(function (p) { return L.latLng(p.lat + dLat, p.lng + dLng); });
+        if (editLine) editLine.setLatLngs(editPoints);
+      }
+      function onUp() {
+        container.removeEventListener("mousemove", onMove);
+        container.removeEventListener("mouseup", onUp);
+        map.dragging.enable();
+        buildEditHandles();
+      }
+      container.addEventListener("mousemove", onMove);
+      container.addEventListener("mouseup", onUp);
+    }
+
+    function startCableEdit(cable) {
+      if (!cable || !canManageCables) return;
+      if (addingCable) setAddingCable(false);
+      if (editingCable) cancelCableEdit();
+      map.closePopup();
+      editingCable = cable;
+      editPoints = routeToLatLngs(cable.route);
+      removeFiberCableLayer(cable.id);
+      editLine = L.polyline(editPoints, {
+        color: cable.color || "#2563eb",
+        weight: 5,
+        opacity: 0.95,
+        lineCap: "round",
+        lineJoin: "round"
+      }).addTo(map);
+      editLine.on("mousedown", function (lineEvent) {
+        if (!editingCable || !lineEvent.latlng) return;
+        startWholeCableDrag(lineEvent.latlng);
+      });
+      buildEditHandles();
+      var editBar = document.getElementById("cableEditBar");
+      if (editBar) editBar.classList.remove("d-none");
+      map.doubleClickZoom.disable();
+    }
+
+    function endCableEdit(rerender) {
+      var finished = editingCable;
+      clearEditLayers();
+      editingCable = null;
+      editPoints = [];
+      updateCableEditEndpointInfo();
+      var editBar = document.getElementById("cableEditBar");
+      if (editBar) editBar.classList.add("d-none");
+      map.doubleClickZoom.enable();
+      if (finished && rerender !== false) renderFiberCable(finished);
+    }
+
+    function cancelCableEdit() {
+      endCableEdit(true);
+    }
+
+    function replaceMapCable(updated) {
+      for (var ui = 0; ui < mapCables.length; ui++) {
+        if (parseInt(mapCables[ui].id, 10) === parseInt(updated.id, 10)) {
+          mapCables[ui] = updated;
+          return;
+        }
+      }
+      mapCables.push(updated);
+    }
+
+    function saveCableRoute(cable, latlngs, onSuccess, onFailure, onFinally) {
+      var ends = endpointsForPoints(latlngs);
+      var fd = new FormData();
+      fd.append("csrf_token", cableCsrfToken());
+      fd.append("id", cable.id);
+      fd.append("code", cable.code || "");
+      fd.append("fiber_count", cable.core_count);
+      fd.append("line_color", cable.color || "#2563eb");
+      fd.append("route_json", JSON.stringify(latLngsToRoute(latlngs)));
+      fd.append("core_colors_json", cable.core_colors && cable.core_colors.length ? JSON.stringify(cable.core_colors) : "");
+      fd.append("from_node_id", ends.fromId || "");
+      fd.append("to_node_id", ends.toId || "");
+      fd.append("status", parseInt(cable.is_active, 10) === 1 ? "active" : "inactive");
+      fd.append("notes", cable.notes || "");
+
+      fetch("../../ajax/networks/cable_save.php", { method: "POST", body: fd, credentials: "same-origin" })
+        .then(function (response) { return response.json(); })
+        .then(function (res) {
+          if (!res || !res.success) {
+            if (onFailure) onFailure((res && res.message) || "Failed to save cable position.");
+            return;
+          }
+          var updated = {
+            id: res.id,
+            code: res.code || "",
+            name: res.code || ("Fiber Cable #" + res.id),
+            core_count: res.fiber_count,
+            color: res.line_color,
+            core_colors: res.core_colors || [],
+            route: res.route || latLngsToRoute(latlngs),
+            from_node_id: res.from_node_id,
+            to_node_id: res.to_node_id,
+            from_name: ends.fromName,
+            to_name: ends.toName,
+            is_active: res.status === "active" ? 1 : 0,
+            notes: res.notes || ""
+          };
+          if (onSuccess) onSuccess(updated, res);
+        })
+        .catch(function () {
+          if (onFailure) onFailure("Failed to save cable position. Please try again.");
+        })
+        .finally(function () {
+          if (onFinally) onFinally();
+        });
+    }
+
+    function saveCablePosition() {
+      if (!editingCable) return;
+      var cable = editingCable;
+      var saveBtnPos = document.getElementById("btnSaveCablePosition");
+      if (saveBtnPos) saveBtnPos.disabled = true;
+      saveCableRoute(cable, editPoints, function (updated, res) {
+        replaceMapCable(updated);
+        endCableEdit(false);
+        renderFiberCable(updated);
+        cableToast("success", res.message || "Cable position saved.");
+      }, function (message) {
+        cableToast("error", message || "Failed to save cable position.");
+      }, function () {
+        if (saveBtnPos) saveBtnPos.disabled = false;
+      });
+    }
+
+    // Directly reposition one cable end on the idle map: drag a white end
+    // handle, release to save (snaps to a nearby node when close).
+    function startIdleCableEndDrag(cable, pointIndex, marker, line, label) {
+      var dragPoints = routeToLatLngs(cable.route);
+      var originalRoute = JSON.stringify(latLngsToRoute(dragPoints));
+      manualDragLatLng(function (moveLl) {
+        var target = snapPointToNode(moveLl);
+        dragPoints[pointIndex] = target;
+        marker.setLatLng(target);
+        line.setLatLngs(dragPoints);
+        if (label) label.setLatLng(cableMidpointLatLng(dragPoints));
+      }, function (finalLl) {
+        dragPoints[pointIndex] = snapPointToNode(finalLl);
+        if (JSON.stringify(latLngsToRoute(dragPoints)) === originalRoute) {
+          renderFiberCable(cable);
+          return;
+        }
+        saveCableRoute(cable, dragPoints, function (updated) {
+          replaceMapCable(updated);
+          renderFiberCable(updated);
+          cableToast("success", "Cable end repositioned and saved.");
+        }, function (message) {
+          renderFiberCable(cable);
+          cableToast("error", message || "Failed to reposition cable end.");
+        });
+      });
+    }
+
+    // ------------------------------------------------ cable details modal
+    function getCableModal() {
+      var modalEl = document.getElementById("cableModal");
+      if (!modalEl || typeof bootstrap === "undefined") return null;
+      return bootstrap.Modal.getOrCreateInstance(modalEl);
+    }
+
+    function showCableError(message) {
+      var el = document.getElementById("mapCableError");
+      if (!el) return;
+      el.textContent = message;
+      el.classList.remove("d-none");
+    }
+
+    function hideCableError() {
+      var el = document.getElementById("mapCableError");
+      if (!el) return;
+      el.textContent = "";
+      el.classList.add("d-none");
+    }
+
+    function currentCoreColorValues() {
+      var container = document.getElementById("mapCableCoreColors");
+      if (!container) return [];
+      var inputs = container.querySelectorAll(".cable-core-color-input");
+      var values = [];
+      for (var ii = 0; ii < inputs.length; ii++) values.push(String(inputs[ii].value || ""));
+      return values;
+    }
+
+    function buildCoreColorInputs(count, existingValues) {
+      var container = document.getElementById("mapCableCoreColors");
+      if (!container) return;
+      while (container.firstChild) container.removeChild(container.firstChild);
+      var n = parseInt(count, 10);
+      if (isNaN(n) || n < 1) {
+        var placeholder = document.createElement("span");
+        placeholder.className = "text-muted-c small";
+        placeholder.textContent = "Enter the number of cores above, then assign a color per core here.";
+        container.appendChild(placeholder);
+        return;
+      }
+      if (n > 999) n = 999;
+      var colorEl = document.getElementById("mapCableColor");
+      var fallback = colorEl && /^#[0-9a-fA-F]{6}$/.test(colorEl.value) ? colorEl.value : "#2563eb";
+      for (var idx = 0; idx < n; idx++) {
+        var row = document.createElement("div");
+        row.className = "cable-core-color-row";
+        var label = document.createElement("label");
+        label.className = "form-label mb-0 small";
+        label.style.minWidth = "64px";
+        label.textContent = "Core " + (idx + 1);
+        var input = document.createElement("input");
+        input.type = "color";
+        input.className = "form-control form-control-color cable-core-color-input";
+        var existing = existingValues && existingValues[idx] ? String(existingValues[idx]) : "";
+        input.value = /^#[0-9a-fA-F]{6}$/.test(existing) ? existing : fallback;
+        input.title = "Core " + (idx + 1) + " color";
+        row.appendChild(label);
+        row.appendChild(input);
+        container.appendChild(row);
+      }
+    }
+
+    function openCableModal(cable, routeLatLngs) {
+      var form = document.getElementById("mapCableForm");
+      if (!form) return;
+      form.reset();
+      cableModalRoute = routeLatLngs ? routeLatLngs.slice() : routeToLatLngs(cable ? cable.route : []);
+      coreColorsCleared = false;
+      cableModalSaved = false;
+
+      var ends = cable
+        ? { fromId: cable.from_node_id || "", toId: cable.to_node_id || "", fromName: cable.from_name || "", toName: cable.to_name || "" }
+        : endpointsForPoints(cableModalRoute);
+
+      function setVal(id, value) {
+        var el = document.getElementById(id);
+        if (el) el.value = value === null || value === undefined ? "" : String(value);
+      }
+      setVal("mapCableId", cable ? cable.id : "");
+      setVal("mapCableCode", cable ? (cable.code || "") : "");
+      setVal("mapCableCoreCount", cable ? cable.core_count : "");
+      var cableColor = cable && cable.color ? cable.color : "#2563eb";
+      setVal("mapCableColor", cableColor);
+      setVal("mapCableColorHex", cableColor);
+      setVal("mapCableFromNode", ends.fromId || "");
+      setVal("mapCableToNode", ends.toId || "");
+      setVal("mapCableEndpointInfo", cableEndpointText(ends.fromName, ends.toName));
+      setVal("mapCableNotes", cable ? (cable.notes || "") : "");
+
+      var activeEl = document.getElementById("mapCableActive");
+      if (activeEl) activeEl.checked = cable ? parseInt(cable.is_active, 10) === 1 : true;
+
+      buildCoreColorInputs(cable ? cable.core_count : "", cable ? (cable.core_colors || []) : []);
+
+      var titleEl = document.getElementById("mapCableModalTitle");
+      if (titleEl) titleEl.textContent = cable ? "Edit Fiber Cable" : "Add Fiber Cable";
+      var saveBtnEl = document.getElementById("mapCableSaveBtn");
+      if (saveBtnEl) saveBtnEl.textContent = cable ? "Update Cable" : "Save Cable";
+
+      hideCableError();
+      var modal = getCableModal();
+      if (modal) modal.show();
+    }
+
+    if (canManageCables) {
+      var btnAddCable = document.getElementById("btnAddCable");
+      if (btnAddCable) {
+        btnAddCable.addEventListener("click", function () {
+          if (addingCable) {
+            setAddingCable(false);
+          } else {
+            setAddingCable(true);
+          }
+        });
+      }
+
+      var btnCancelCable = document.getElementById("btnCancelCable");
+      if (btnCancelCable) btnCancelCable.addEventListener("click", function () { setAddingCable(false); });
+
+      var btnUndoCablePoint = document.getElementById("btnUndoCablePoint");
+      if (btnUndoCablePoint) {
+        btnUndoCablePoint.addEventListener("click", function () {
+          if (draftPoints.length) {
+            draftPoints.pop();
+            renderDraft();
+          }
+        });
+      }
+
+      var btnFinishCable = document.getElementById("btnFinishCable");
+      if (btnFinishCable) {
+        btnFinishCable.addEventListener("click", function () {
+          if (draftPoints.length < 2) {
+            cableToast("warning", "Click at least 2 points on the map for the cable line.");
+            return;
+          }
+          openCableModal(null, draftPoints);
+        });
+      }
+
+      var btnCancelCableEdit = document.getElementById("btnCancelCableEdit");
+      if (btnCancelCableEdit) btnCancelCableEdit.addEventListener("click", function () { cancelCableEdit(); });
+
+      var btnSaveCablePosition = document.getElementById("btnSaveCablePosition");
+      if (btnSaveCablePosition) btnSaveCablePosition.addEventListener("click", function () { saveCablePosition(); });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape") return;
+        if (editingCable) {
+          cancelCableEdit();
+        } else if (addingCable) {
+          setAddingCable(false);
+        }
+      });
+
+      document.addEventListener("click", function (e) {
+        var routeBtn = e.target && e.target.closest ? e.target.closest(".map-edit-cable-route-btn") : null;
+        var detailsBtn = e.target && e.target.closest ? e.target.closest(".map-edit-cable-details-btn") : null;
+        var deleteBtn = e.target && e.target.closest ? e.target.closest(".map-delete-cable-btn") : null;
+
+        if (routeBtn) {
+          var routeCable = findCableById(routeBtn.getAttribute("data-cable-id"));
+          if (routeCable) startCableEdit(routeCable);
+          return;
+        }
+        if (detailsBtn) {
+          var detailsCable = findCableById(detailsBtn.getAttribute("data-cable-id"));
+          if (detailsCable) {
+            map.closePopup();
+            openCableModal(detailsCable, routeToLatLngs(detailsCable.route));
+          }
+          return;
+        }
+        if (deleteBtn) {
+          var deleteId = parseInt(deleteBtn.getAttribute("data-cable-id"), 10);
+          var doDelete = function () {
+            var fd = new FormData();
+            fd.append("csrf_token", cableCsrfToken());
+            fd.append("id", deleteId);
+            fd.append("remarks", "Deleted from live map");
+            fetch("../../ajax/networks/cable_delete.php", { method: "POST", body: fd, credentials: "same-origin" })
+              .then(function (response) { return response.json(); })
+              .then(function (res) {
+                if (!res || !res.success) {
+                  cableToast("error", (res && res.message) || "Failed to delete cable.");
+                  return;
+                }
+                mapCables = mapCables.filter(function (c) { return parseInt(c.id, 10) !== deleteId; });
+                removeFiberCableLayer(deleteId);
+                refreshCableCountHint();
+                cableToast("success", res.message || "Fiber cable deleted.");
+              })
+              .catch(function () {
+                cableToast("error", "Failed to delete cable. Please try again.");
+              });
+          };
+          if (typeof window.Swal !== "undefined" && window.Swal) {
+            window.Swal.fire({
+              icon: "warning",
+              title: "Delete this fiber cable line?",
+              text: "The cable will be removed from the live map (soft delete).",
+              showCancelButton: true,
+              confirmButtonText: "Delete",
+              cancelButtonText: "Cancel"
+            }).then(function (result) {
+              if (result && result.isConfirmed) doDelete();
+            });
+          } else if (window.confirm("Delete this fiber cable line?")) {
+            doDelete();
+          }
+        }
+      });
+
+      // Cable color picker <-> hex sync (same pattern as the node color).
+      var cableColorEl = document.getElementById("mapCableColor");
+      var cableColorHexEl = document.getElementById("mapCableColorHex");
+      if (cableColorEl && cableColorHexEl) {
+        cableColorEl.addEventListener("input", function () {
+          cableColorHexEl.value = cableColorEl.value;
+        });
+        cableColorHexEl.addEventListener("change", function () {
+          if (/^#[0-9a-fA-F]{6}$/.test(cableColorHexEl.value)) {
+            cableColorEl.value = cableColorHexEl.value;
+          }
+        });
+      }
+
+      var coreCountEl = document.getElementById("mapCableCoreCount");
+      if (coreCountEl) {
+        coreCountEl.addEventListener("input", function () {
+          var preserved = currentCoreColorValues();
+          coreColorsCleared = false;
+          buildCoreColorInputs(coreCountEl.value, preserved);
+        });
+      }
+
+      var btnStandardColors = document.getElementById("btnCableStandardColors");
+      if (btnStandardColors) {
+        btnStandardColors.addEventListener("click", function () {
+          var container = document.getElementById("mapCableCoreColors");
+          if (!container) return;
+          var inputs = container.querySelectorAll(".cable-core-color-input");
+          if (!inputs.length) {
+            cableToast("warning", "Enter the number of cores first.");
+            return;
+          }
+          coreColorsCleared = false;
+          for (var si = 0; si < inputs.length; si++) {
+            inputs[si].value = standardFiberColors[si % standardFiberColors.length];
+          }
+        });
+      }
+
+      var btnColorAllCores = document.getElementById("btnCableColorAllCores");
+      if (btnColorAllCores) {
+        btnColorAllCores.addEventListener("click", function () {
+          var container = document.getElementById("mapCableCoreColors");
+          var colorInput = document.getElementById("mapCableColor");
+          if (!container || !colorInput) return;
+          var inputs = container.querySelectorAll(".cable-core-color-input");
+          if (!inputs.length) {
+            cableToast("warning", "Enter the number of cores first.");
+            return;
+          }
+          coreColorsCleared = false;
+          for (var ai = 0; ai < inputs.length; ai++) inputs[ai].value = colorInput.value;
+        });
+      }
+
+      var btnClearCoreColors = document.getElementById("btnCableClearCoreColors");
+      if (btnClearCoreColors) {
+        btnClearCoreColors.addEventListener("click", function () {
+          coreColorsCleared = true;
+          buildCoreColorInputs("", []);
+        });
+      }
+
+      var cableForm = document.getElementById("mapCableForm");
+      var cableSaveBtn = document.getElementById("mapCableSaveBtn");
+      var cableModalEl = document.getElementById("cableModal");
+      if (cableModalEl) {
+        cableModalEl.addEventListener("hidden.bs.modal", function () {
+          if (!cableModalSaved && addingCable) {
+            // Details were cancelled: keep the draft points so drawing can resume.
+            renderDraft();
+          }
+        });
+        cableModalEl.addEventListener("shown.bs.modal", function () {
+          var codeEl = document.getElementById("mapCableCode");
+          if (codeEl) codeEl.focus();
+        });
+      }
+
+      if (cableForm) {
+        cableForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          hideCableError();
+
+          var coreCount = parseInt(document.getElementById("mapCableCoreCount").value, 10);
+          var colorValue = String(document.getElementById("mapCableColor").value || "").trim();
+          if (isNaN(coreCount) || coreCount < 1 || coreCount > 999) {
+            showCableError("Number of cores must be between 1 and 999.");
+            return;
+          }
+          if (!/^#[0-9a-fA-F]{6}$/.test(colorValue)) {
+            showCableError("Cable color is required.");
+            return;
+          }
+          if (!cableModalRoute || cableModalRoute.length < 2) {
+            showCableError("Draw at least 2 points for the cable line, then save.");
+            return;
+          }
+
+          var routeEl = document.getElementById("mapCableRoute");
+          if (routeEl) routeEl.value = JSON.stringify(latLngsToRoute(cableModalRoute));
+
+          var coreValues = currentCoreColorValues();
+          var mainColor = colorValue.toLowerCase();
+          var hasDistinctCoreColor = coreValues.some(function (v) { return String(v).toLowerCase() !== mainColor; });
+          var coreJsonEl = document.getElementById("mapCableCoreColorsJson");
+          if (coreJsonEl) {
+            coreJsonEl.value = (!coreColorsCleared && coreValues.length && hasDistinctCoreColor) ? JSON.stringify(coreValues) : "";
+          }
+
+          var fd = new FormData(cableForm);
+          if (cableSaveBtn) cableSaveBtn.disabled = true;
+
+          fetch("../../ajax/networks/cable_save.php", { method: "POST", body: fd, credentials: "same-origin" })
+            .then(function (response) { return response.json(); })
+            .then(function (res) {
+              if (!res || !res.success) {
+                showCableError((res && res.message) || "Failed to save cable.");
+                return;
+              }
+              var endsNow = endpointsForPoints(cableModalRoute);
+              var savedCable = {
+                id: res.id,
+                code: res.code || "",
+                name: res.code || ("Fiber Cable #" + res.id),
+                core_count: res.fiber_count,
+                color: res.line_color,
+                core_colors: res.core_colors || [],
+                route: res.route || latLngsToRoute(cableModalRoute),
+                from_node_id: res.from_node_id,
+                to_node_id: res.to_node_id,
+                from_name: endsNow.fromName,
+                to_name: endsNow.toName,
+                is_active: res.status === "active" ? 1 : 0,
+                notes: res.notes || ""
+              };
+              var existingIndex = -1;
+              for (var ui2 = 0; ui2 < mapCables.length; ui2++) {
+                if (parseInt(mapCables[ui2].id, 10) === parseInt(savedCable.id, 10)) existingIndex = ui2;
+              }
+              if (existingIndex >= 0) {
+                mapCables[existingIndex] = savedCable;
+              } else {
+                mapCables.push(savedCable);
+              }
+              renderFiberCable(savedCable);
+              refreshCableCountHint();
+              cableModalSaved = true;
+              var modal = getCableModal();
+              if (modal) modal.hide();
+              if (addingCable) setAddingCable(false);
+              cableToast("success", res.message || "Fiber cable saved.");
+            })
+            .catch(function () {
+              showCableError("Failed to save cable. Please try again.");
+            })
+            .finally(function () {
+              if (cableSaveBtn) cableSaveBtn.disabled = false;
+            });
+        });
+      }
+    }
+
+    mapCables.forEach(function (cable) {
+      renderFiberCable(cable);
+    });
+    refreshCableCountHint();
 
     if (canAddNode && addForm) {
       addForm.addEventListener("submit", function (e) {

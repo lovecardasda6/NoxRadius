@@ -25,6 +25,80 @@ $naps = db_fetch_all(
 
 $total = count($naps);
 
+// Fiber cable lines drawn on this map (existing cables.fiber_count = number of
+// cores; line_color / route_json / core_colors_json come from migration
+// 20261215002818_alter_cables_add_color_route_and_core_colors).
+$mapCables = [];
+$cableRows = db_fetch_all(
+    'SELECT c.id, c.code, c.fiber_count, c.line_color, c.core_colors_json, c.route_json,
+            c.from_node_id, c.to_node_id, c.status, c.notes,
+            fn.name AS from_name, tn.name AS to_name
+     FROM cables c
+     LEFT JOIN nodes fn ON fn.id = c.from_node_id AND fn.deleted_at IS NULL
+     LEFT JOIN nodes tn ON tn.id = c.to_node_id AND tn.deleted_at IS NULL
+     WHERE c.deleted_at IS NULL AND c.route_json IS NOT NULL AND c.route_json <> \'\'
+     ORDER BY c.code, c.id'
+);
+foreach ($cableRows as $cableRow) {
+    $decodedRoute = json_decode((string) $cableRow['route_json'], true);
+    if (!is_array($decodedRoute) || count($decodedRoute) < 2) {
+        continue;
+    }
+    $route = [];
+    $routeValid = true;
+    foreach ($decodedRoute as $point) {
+        if (!is_array($point)) {
+            $routeValid = false;
+            break;
+        }
+        $lat = isset($point['lat']) ? $point['lat'] : ($point[0] ?? null);
+        $lng = isset($point['lng']) ? $point['lng'] : ($point[1] ?? null);
+        if (!is_numeric($lat) || !is_numeric($lng)) {
+            $routeValid = false;
+            break;
+        }
+        $lat = (float) $lat;
+        $lng = (float) $lng;
+        if (!is_finite($lat) || !is_finite($lng) || $lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
+            $routeValid = false;
+            break;
+        }
+        $route[] = [$lat, $lng];
+    }
+    if (!$routeValid || count($route) < 2) {
+        continue;
+    }
+    $coreColors = [];
+    $decodedCoreColors = json_decode((string) ($cableRow['core_colors_json'] ?? ''), true);
+    if (is_array($decodedCoreColors)) {
+        foreach ($decodedCoreColors as $coreColor) {
+            $coreColor = trim((string) $coreColor);
+            if (preg_match('/^#[0-9a-fA-F]{6}$/', $coreColor)) {
+                $coreColors[] = strtolower($coreColor);
+            }
+        }
+    }
+    $cableColor = strtolower(trim((string) ($cableRow['line_color'] ?? '#2563eb')));
+    if (!preg_match('/^#[0-9a-fA-F]{6}$/', $cableColor)) {
+        $cableColor = '#2563eb';
+    }
+    $mapCables[] = [
+        'id' => (int) $cableRow['id'],
+        'code' => $cableRow['code'] !== null ? (string) $cableRow['code'] : '',
+        'name' => $cableRow['code'] !== null && (string) $cableRow['code'] !== '' ? (string) $cableRow['code'] : 'Fiber Cable #' . (int) $cableRow['id'],
+        'core_count' => (int) $cableRow['fiber_count'],
+        'color' => $cableColor,
+        'core_colors' => $coreColors,
+        'route' => $route,
+        'from_node_id' => $cableRow['from_node_id'] !== null ? (int) $cableRow['from_node_id'] : null,
+        'to_node_id' => $cableRow['to_node_id'] !== null ? (int) $cableRow['to_node_id'] : null,
+        'from_name' => $cableRow['from_name'] !== null ? (string) $cableRow['from_name'] : '',
+        'to_name' => $cableRow['to_name'] !== null ? (string) $cableRow['to_name'] : '',
+        'is_active' => ($cableRow['status'] ?? 'active') === 'active' ? 1 : 0,
+        'notes' => $cableRow['notes'] !== null ? (string) $cableRow['notes'] : '',
+    ];
+}
+
 $pageTitle = 'Live Map';
 $activePage = 'live-map';
 
@@ -101,6 +175,73 @@ if ($focusId < 0) {
         }
         #liveMap.adding-node {
             cursor: crosshair !important;
+        }
+        #liveMap.adding-cable {
+            cursor: crosshair !important;
+        }
+        .fiber-cable-mid-label {
+            background: transparent;
+            border: none;
+        }
+        .fiber-cable-mid-label span {
+            display: inline-block;
+            transform: translate(-50%, -50%);
+            background: #111827;
+            color: #ffffff;
+            border: 1px solid #ffffff;
+            border-radius: 999px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+            font-family: 'Inter', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 1;
+            padding: 2px 6px;
+            white-space: nowrap;
+        }
+        .fiber-cable-end-marker {
+            background: transparent;
+            border: none;
+        }
+        .fiber-cable-end-marker span {
+            display: block;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 3px solid #2563eb;
+            box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+            cursor: grab;
+        }
+        .fiber-cable-end-marker.is-edit span {
+            background: #111827;
+            border-color: #ffffff;
+            outline: 2px solid #111827;
+        }
+        .cable-core-colors {
+            max-height: 190px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 8px;
+        }
+        .cable-core-color-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 2px 0;
+        }
+        .cable-core-color-row .form-control-color {
+            width: 52px;
+            flex: 0 0 auto;
+        }
+        .cable-core-dot {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1px solid rgba(0, 0, 0, 0.35);
+            vertical-align: middle;
+            margin-right: 2px;
         }
         .node-label-tooltip {
             background: #ffffff;
@@ -219,6 +360,29 @@ if ($focusId < 0) {
             </select>
         </div>
         <?php if ($canManage): ?>
+            <div id="mapCableBar" class="d-flex flex-wrap align-items-center gap-1 mb-2" role="group" aria-label="Fiber cable lines">
+                <span class="fw-semibold small"><i class="bi bi-bezier2 me-1"></i>Fiber Cables:</span>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btnAddCable"><i class="bi bi-plus-lg me-1"></i>Add Fiber Cable</button>
+                <span id="mapCableCountHint" class="text-muted-c small"><?= count($mapCables) ?> cable line(s) on map</span>
+            </div>
+            <div id="cableDrawBar" class="alert alert-primary d-flex flex-wrap align-items-center gap-2 py-2 mb-2 d-none" role="alert">
+                <span class="fw-semibold"><i class="bi bi-bezier2 me-1"></i>Click the map to add bend points along the cable route. Drag a point to bend/move it, double-click a point to remove it. (<span id="cableDrawHintCount">0</span> point(s), Esc to cancel)</span>
+                <span class="ms-auto d-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnUndoCablePoint">Undo Point</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCancelCable">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="btnFinishCable">Done: Enter Cable Details</button>
+                </span>
+            </div>
+            <div id="cableEditBar" class="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2 mb-2 d-none" role="alert">
+                <span class="fw-semibold"><i class="bi bi-bezier2 me-1"></i>Editing cable route: drag points to bend/move, drag the dark start/end points to reposition the cable ends (they snap to a nearby node), click a midpoint dot to add a bend there, drag the line itself to move the whole cable, double-click a point to remove it.</span>
+                <span id="cableEditEndpointInfo" class="badge bg-dark"></span>
+                <span class="ms-auto d-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCancelCableEdit">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="btnSaveCablePosition">Save Position</button>
+                </span>
+            </div>
+        <?php endif; ?>
+        <?php if ($canManage): ?>
             <div id="addNodeTypeBar" class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2 mb-2 d-none" role="alert">
                 <span class="fw-semibold"><i class="bi bi-geo-alt me-1"></i>Click on the map to place the <span id="addNodeTypeHintType">NAP</span> pin, then fill in the details.</span>
                 <span class="text-muted-c">(Esc to cancel)</span>
@@ -324,6 +488,77 @@ if ($focusId < 0) {
 </div>
 <?php endif; ?>
 
+<?php if ($canManage): ?>
+<div class="modal fade" id="cableModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <form class="modal-content" id="mapCableForm" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" id="mapCableId" value="">
+            <input type="hidden" name="route_json" id="mapCableRoute" value="">
+            <input type="hidden" name="core_colors_json" id="mapCableCoreColorsJson" value="">
+            <input type="hidden" name="from_node_id" id="mapCableFromNode" value="">
+            <input type="hidden" name="to_node_id" id="mapCableToNode" value="">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mapCableModalTitle">Add Fiber Cable</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="mapCableError" class="alert alert-danger d-none" role="alert"></div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="mapCableCode" class="form-label">Cable Name / Code</label>
+                        <input type="text" class="form-control" id="mapCableCode" name="code" maxlength="50" placeholder="e.g. FC-MAIN-12C (auto-generated if blank)">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="mapCableCoreCount" class="form-label">Number of Cores <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="mapCableCoreCount" name="fiber_count" min="1" max="999" step="1" required placeholder="e.g. 12">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="mapCableColor" class="form-label">Cable Color <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="color" class="form-control form-control-color" id="mapCableColor" name="line_color" value="#2563eb" required>
+                            <input type="text" class="form-control" id="mapCableColorHex" value="#2563eb" maxlength="7">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Endpoints</label>
+                        <input type="text" class="form-control" id="mapCableEndpointInfo" value="Free route (no node snap)" readonly>
+                        <div class="form-text">Start/end points placed on a node are snapped and saved as From/To node.</div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Color per Core (optional)</label>
+                        <div class="cable-core-colors" id="mapCableCoreColors">
+                            <span class="text-muted-c small">Enter the number of cores above, then assign a color per core here.</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1 mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCableStandardColors">Standard fiber colors</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCableColorAllCores">Use cable color for all cores</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" id="btnCableClearCoreColors">Clear per-core colors</button>
+                        </div>
+                        <div class="form-text">One color per fiber core. Leave empty to store no per-core colors.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mt-4">
+                            <input class="form-check-input" type="checkbox" id="mapCableActive" name="is_active" value="1" checked>
+                            <label class="form-check-label" for="mapCableActive">Is Active</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label for="mapCableNotes" class="form-label">Notes</label>
+                        <textarea class="form-control" id="mapCableNotes" name="notes" rows="2"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="mapCableSaveBtn">Save Cable</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<?php endif; ?>
+
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -334,6 +569,7 @@ if ($focusId < 0) {
     window.NX_FOCUS = <?= json_encode(['lat' => $focusLat, 'lng' => $focusLng, 'name' => $focusName, 'type' => $focusType, 'id' => $focusId]) ?>;
     window.NX_CAN_ADD_NODE = <?= json_encode($canManage) ?>;
     window.NX_ADD_NODE_TYPES = <?= json_encode($addNodeTypes) ?>;
+    window.NX_MAP_CABLES = <?= json_encode($mapCables, JSON_UNESCAPED_UNICODE) ?>;
 </script>
 <script src="../../assets/js/live-map.js?v=<?= (int) filemtime(__DIR__ . '/../../assets/js/live-map.js') ?>"></script>
 </body>

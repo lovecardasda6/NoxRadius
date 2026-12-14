@@ -330,6 +330,33 @@ switch ($field) {
         $after['client_type'] = $value;
         break;
 
+    case 'billing_start_date':
+        $label = 'billing start date';
+        $value = trim($input['billing_start_date'] ?? '');
+        if ($value !== '') {
+            $date = DateTime::createFromFormat('Y-m-d', $value);
+            if ($date === false || $date->format('Y-m-d') !== $value) {
+                json_response(false, 'Invalid billing start date.');
+            }
+        }
+        $before['billing_start_date'] = $subscriber['billing_start_date'];
+        $after['billing_start_date'] = $value === '' ? null : $value;
+        break;
+
+    case 'billing_day_of_month':
+        $label = 'billing day of month';
+        $rawDay = trim($input['billing_day_of_month'] ?? '');
+        $billingDay = null;
+        if ($rawDay !== '') {
+            if (!preg_match('/^\d{1,2}$/', $rawDay) || (int) $rawDay < 1 || (int) $rawDay > 31) {
+                json_response(false, 'Billing day must be between 1 and 31.');
+            }
+            $billingDay = (int) $rawDay;
+        }
+        $before['billing_day_of_month'] = $subscriber['billing_day_of_month'];
+        $after['billing_day_of_month'] = $billingDay;
+        break;
+
     case 'location':
         $label = 'location';
         $lat = trim($input['latitude'] ?? '');

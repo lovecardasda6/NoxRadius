@@ -119,6 +119,12 @@ $napNodes = db_fetch_all(
      ORDER BY name'
 );
 
+$gpsFallbackNode = db_fetch_one(
+    'SELECT latitude, longitude FROM nodes
+     WHERE deleted_at IS NULL AND latitude IS NOT NULL AND longitude IS NOT NULL
+     ORDER BY id LIMIT 1'
+);
+
 $nasList = db_fetch_all(
     'SELECT id, nasname, shortname FROM nas
      WHERE deleted_at IS NULL
@@ -298,6 +304,43 @@ $billingTotalPaid = round($billingTotalPaid, 2);
 $billingBalance = round($billingMonthlyFee - $billingTotalPaid, 2);
 $billingIsPaid = $billingBalance <= 0;
 
+$billingStartDate = !empty($s['billing_start_date']) ? (string) $s['billing_start_date'] : null;
+$billingDayOfMonth = !empty($s['billing_day_of_month']) ? (int) $s['billing_day_of_month'] : null;
+$billingDayOrdinal = static function (int $day): string {
+    $suffix = 'th';
+    if ($day % 100 < 11 || $day % 100 > 13) {
+        $suffix = match ($day % 10) {
+            1 => 'st',
+            2 => 'nd',
+            3 => 'rd',
+            default => 'th',
+        };
+    }
+    return $day . $suffix;
+};
+$billingNextDate = null;
+if ($billingDayOfMonth !== null) {
+    $billingToday = new DateTimeImmutable('today');
+    $billingMakeDate = static function (DateTimeImmutable $monthStart) use ($billingDayOfMonth): DateTimeImmutable {
+        $day = min($billingDayOfMonth, (int) $monthStart->format('t'));
+        return $monthStart->setDate((int) $monthStart->format('Y'), (int) $monthStart->format('m'), $day);
+    };
+    $billingFirstOfMonth = $billingToday->modify('first day of this month');
+    $billingCandidate = $billingMakeDate($billingFirstOfMonth);
+    if ($billingCandidate < $billingToday) {
+        $billingCandidate = $billingMakeDate($billingFirstOfMonth->modify('+1 month'));
+    }
+    if ($billingStartDate !== null) {
+        $billingStart = DateTimeImmutable::createFromFormat('Y-m-d', $billingStartDate);
+        if ($billingStart !== false && $billingCandidate < $billingStart) {
+            $billingCandidate = $billingStart;
+        }
+    }
+    $billingNextDate = $billingCandidate->format('Y-m-d');
+} elseif ($billingStartDate !== null) {
+    $billingNextDate = $billingStartDate;
+}
+
 $h = function (mixed $value): string {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 };
@@ -321,9 +364,15 @@ $row = function (string $label, string $value): string {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="../../assets/css/dashboard.css" rel="stylesheet">
+    <?php if ($canManage): ?>
+    <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+    <?php endif; ?>
     <style>
         @keyframes spin { to { transform: rotate(360deg); } }
         .spin { display: inline-block; animation: spin 0.7s linear infinite; }
+        #gpsPinMap { height: 420px; width: 100%; z-index: 1; border-radius: 6px; }
+        .gps-pin-marker-div { background: transparent; border: none; }
+        .gps-pin-marker-div i { font-size: 34px; line-height: 34px; color: #dc2626; text-shadow: 0 2px 4px rgba(0,0,0,.45); }
     </style>
 </head>
 <body>
@@ -440,7 +489,10 @@ $row = function (string $label, string $value): string {
                                 <?php endif; ?>
                             </div>
                             <?php if ($canManage): ?>
-                                <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="location"><i class="bi bi-pencil"></i></button>
+                                <span class="d-flex gap-1">
+                                    <button type="button" class="btn btn-sm btn-outline-danger" id="btnPinGps" title="Pin location on map"><i class="bi bi-pin-map me-1"></i>Pin</button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary btn-quick" data-field="location"><i class="bi bi-pencil"></i></button>
+                                </span>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -673,6 +725,12 @@ $row = function (string $label, string $value): string {
                                     <label for="longitude" class="form-label">Longitude</label>
                                     <input type="text" class="form-control" id="longitude" name="longitude" value="<?= $h($s['longitude'] ?? '') ?>" placeholder="e.g. 120.9842"<?= $ro ?>>
                                 </div>
+                                <?php if ($canManage): ?>
+                                <div class="col-12">
+                                    <button type="button" class="btn btn-sm btn-outline-danger" id="btnPinGpsForm"><i class="bi bi-pin-map me-1"></i>Pin on Map</button>
+                                    <span class="form-text ms-2">Pick the exact pin location on the map, then Save.</span>
+                                </div>
+                                <?php endif; ?>
                                 <div class="col-12">
                                     <label for="general_address" class="form-label">General Address</label>
                                     <input type="text" class="form-control" id="general_address" name="general_address" value="<?= $h($s['general_address']) ?>"<?= $ro ?>>
@@ -989,6 +1047,36 @@ $row = function (string $label, string $value): string {
             </div>
 
             <div class="tab-pane fade<?= $activeTab === 'billing' ? ' show active' : '' ?>" id="pane-billing" role="tabpanel" tabindex="0">
+                <div class="card mb-4">
+                    <div class="card-header"><i class="bi bi-calendar-event me-1"></i> Billing Schedule</div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <div class="text-muted-c small text-uppercase">Start Billing Date</div>
+                                <div class="fw-semibold" id="billingStartDateDisplay"><?= $billingStartDate !== null ? $h(date('M j, Y', strtotime($billingStartDate))) : '<span class="text-muted-c">Not set</span>' ?></div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="text-muted-c small text-uppercase">Billing Date</div>
+                                <div class="fw-semibold" id="billingDayDisplay"><?= $billingDayOfMonth !== null ? 'Every ' . $h($billingDayOrdinal($billingDayOfMonth)) . ' day of the month' : '<span class="text-muted-c">Not set</span>' ?></div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="text-muted-c small text-uppercase">Next Billing Date</div>
+                                <div class="fw-semibold" id="billingNextDateDisplay"><?= $billingNextDate !== null ? $h(date('M j, Y', strtotime($billingNextDate))) : '<span class="text-muted-c">Not set</span>' ?></div>
+                            </div>
+                        </div>
+                        <?php if ($canManage): ?>
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="btnAddBillingStartDate" data-bs-toggle="modal" data-bs-target="#billingStartModal">
+                                    <i class="bi bi-calendar-plus me-1"></i><?= $billingStartDate !== null ? 'Edit Start Billing Date' : 'Add Start Billing Date' ?>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="btnBillingDay" data-bs-toggle="modal" data-bs-target="#billingDayModal">
+                                    <i class="bi bi-calendar2-week me-1"></i><?= $billingDayOfMonth !== null ? 'Billing Date: Every ' . $h($billingDayOrdinal($billingDayOfMonth)) . ' Day' : 'Billing Date: Every nth Day of the Month' ?>
+                                </button>
+                            </div>
+                        <?php endif; ?>
+                        <div class="form-text mt-2">The billing day repeats every month (days beyond a month's length fall on its last day). If the start date is in the future, it is used as the first billing date.</div>
+                    </div>
+                </div>
                 <div class="card mb-4">
                     <div class="card-header d-flex align-items-center justify-content-between">
                         <span><i class="bi bi-receipt me-1"></i> Transactions</span>
@@ -1365,6 +1453,92 @@ $row = function (string $label, string $value): string {
     </div>
 </div>
 
+<?php if ($canManage): ?>
+<div class="modal fade" id="billingStartModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" id="billingStartForm" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
+            <input type="hidden" name="field" value="billing_start_date">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-calendar-plus me-1"></i> Start Billing Date</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <label for="billingStartDateInput" class="form-label">Start Billing Date <span class="text-danger">*</span></label>
+                <input type="date" class="form-control" id="billingStartDateInput" name="billing_start_date" required>
+                <div class="form-text">Billing for this subscriber starts on this date.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-danger me-auto d-none" id="btnClearBillingStartDate"><i class="bi bi-trash me-1"></i>Clear</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="billingStartSaveBtn">Save Start Date</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="billingDayModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" id="billingDayForm" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
+            <input type="hidden" name="field" value="billing_day_of_month">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-calendar2-week me-1"></i> Billing Date — Every nth Day of the Month</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <label for="billingDayInput" class="form-label">Billing Day of the Month (1–31) <span class="text-danger">*</span></label>
+                <input type="number" class="form-control" id="billingDayInput" name="billing_day_of_month" min="1" max="31" step="1" required placeholder="e.g. 15">
+                <div class="form-text">The bill is generated every month on this day. Days beyond a month's length fall on its last day (e.g. 31 → Feb 28/29).</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-danger me-auto d-none" id="btnClearBillingDay"><i class="bi bi-trash me-1"></i>Clear</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="billingDaySaveBtn">Save Billing Day</button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php if ($canManage): ?>
+<div class="modal fade" id="gpsPinModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-pin-map me-1"></i> Pin Subscriber Location on Map</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="gpsPinError" class="alert alert-danger d-none" role="alert"></div>
+                <p class="form-text mt-0">Click the map to drop the pin, then drag the pin to adjust the exact location.</p>
+                <div id="gpsPinMap"></div>
+                <div class="row g-2 mt-2 align-items-end">
+                    <div class="col-md-5">
+                        <label for="gpsPinLat" class="form-label mb-1">Selected Latitude</label>
+                        <input type="text" class="form-control" id="gpsPinLat" readonly>
+                    </div>
+                    <div class="col-md-5">
+                        <label for="gpsPinLng" class="form-label mb-1">Selected Longitude</label>
+                        <input type="text" class="form-control" id="gpsPinLng" readonly>
+                    </div>
+                    <div class="col-md-2">
+                        <span class="form-text d-block pb-1" id="gpsPinCoords">Click the map to drop the pin</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-danger me-auto d-none" id="btnClearGpsPin"><i class="bi bi-trash me-1"></i>Clear Pin</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btnUseGpsPin" disabled><i class="bi bi-pin-map me-1"></i>Use This Pin</button>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <div class="modal fade" id="logoutHistoryModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -1440,6 +1614,9 @@ $row = function (string $label, string $value): string {
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="../../assets/js/dashboard.js"></script>
+<?php if ($canManage): ?>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<?php endif; ?>
 <script>
     window.NX_CSRF = <?= json_encode(csrf_token()) ?>;
     var previousPppoeUsername = <?= json_encode((string) ($s['pppoe_username'] ?? '')) ?>;
@@ -1452,9 +1629,15 @@ $row = function (string $label, string $value): string {
             client_type: <?= json_encode($s['client_type']) ?>,
             latitude: <?= json_encode($s['latitude']) ?>,
             longitude: <?= json_encode($s['longitude']) ?>,
+            billing_start_date: <?= json_encode($s['billing_start_date'] ?? null) ?>,
+            billing_day_of_month: <?= json_encode($s['billing_day_of_month'] ?? null) ?>,
             node_id: <?= json_encode($s['node_id']) ?>,
             port_number: <?= json_encode($s['port_number']) ?>,
             node_name: <?= json_encode($s['node_name']) ?>,
+            node_latitude: <?= json_encode($s['node_latitude'] ?? null) ?>,
+            node_longitude: <?= json_encode($s['node_longitude'] ?? null) ?>,
+            fallback_latitude: <?= json_encode($gpsFallbackNode['latitude'] ?? null) ?>,
+            fallback_longitude: <?= json_encode($gpsFallbackNode['longitude'] ?? null) ?>,
             first_name: <?= json_encode($s['first_name']) ?>,
             middle_name: <?= json_encode($s['middle_name']) ?>,
             last_name: <?= json_encode($s['last_name']) ?>,
@@ -1692,6 +1875,318 @@ $row = function (string $label, string $value): string {
                     btn.prop("disabled", false);
                 });
         });
+
+        <?php if ($canManage): ?>
+        // ---------------------------------------------------------- GPS pin picker
+        // Modes: "save" (header GPS Coordinate button) saves immediately via
+        // quick_update.php field=location; "form" (Installation Address
+        // button) only fills the latitude/longitude inputs for the profile
+        // Save.
+        var gpsPinMap = null;
+        var gpsPinMarker = null;
+        var gpsPinLatLng = null;
+        var gpsPinMode = "save";
+
+        function gpsPinFormat(value) {
+            return parseFloat(Number(value).toFixed(7)).toString();
+        }
+
+        function gpsPinReadout() {
+            if (!gpsPinLatLng) {
+                $("#gpsPinCoords").text("Click the map to drop the pin");
+                $("#gpsPinLat").val("");
+                $("#gpsPinLng").val("");
+                return;
+            }
+            var lat = gpsPinFormat(gpsPinLatLng.lat);
+            var lng = gpsPinFormat(gpsPinLatLng.lng);
+            $("#gpsPinCoords").text(lat + ", " + lng);
+            $("#gpsPinLat").val(lat);
+            $("#gpsPinLng").val(lng);
+            $("#btnUseGpsPin").prop("disabled", false);
+        }
+
+        function gpsPinSet(latlng) {
+            gpsPinLatLng = latlng;
+            if (!gpsPinMap) return;
+            if (!gpsPinMarker) {
+                gpsPinMarker = L.marker(latlng, {
+                    icon: L.divIcon({
+                        className: "gps-pin-marker-div",
+                        html: '<i class="bi bi-geo-alt-fill"></i>',
+                        iconSize: [34, 34],
+                        iconAnchor: [17, 32]
+                    }),
+                    draggable: true,
+                    keyboard: false
+                }).addTo(gpsPinMap);
+                gpsPinMarker.on("drag", function () {
+                    gpsPinLatLng = gpsPinMarker.getLatLng();
+                    gpsPinReadout();
+                });
+                gpsPinMarker.on("dragend", function () {
+                    gpsPinLatLng = gpsPinMarker.getLatLng();
+                    gpsPinReadout();
+                });
+            } else {
+                gpsPinMarker.setLatLng(latlng);
+            }
+            gpsPinReadout();
+        }
+
+        function gpsPinInitMap() {
+            if (gpsPinMap || typeof L === "undefined") return;
+            gpsPinMap = L.map("gpsPinMap");
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(gpsPinMap);
+            gpsPinMap.on("click", function (e) {
+                gpsPinSet(e.latlng);
+            });
+        }
+
+        function gpsPinCurrentCoords() {
+            var lat = gpsPinMode === "form" ? $("#latitude").val() : (subData.latitude == null ? "" : subData.latitude);
+            var lng = gpsPinMode === "form" ? $("#longitude").val() : (subData.longitude == null ? "" : subData.longitude);
+            lat = parseFloat(lat);
+            lng = parseFloat(lng);
+            if (!isNaN(lat) && !isNaN(lng)) return L.latLng(lat, lng);
+            return null;
+        }
+
+        function openGpsPinModal(mode) {
+            gpsPinMode = mode;
+            $("#gpsPinError").addClass("d-none").text("");
+            $("#btnUseGpsPin").prop("disabled", true);
+            $("#btnClearGpsPin").toggleClass("d-none", !(mode === "save" && subData.latitude != null && subData.longitude != null));
+            $("#gpsPinModal").modal("show");
+            setTimeout(function () {
+                if (typeof L === "undefined") {
+                    $("#gpsPinError").removeClass("d-none").text("Map library failed to load. Check your connection and try again.");
+                    return;
+                }
+                gpsPinInitMap();
+                if (!gpsPinMap) return;
+                gpsPinMap.invalidateSize();
+                var own = gpsPinCurrentCoords();
+                var center = own;
+                var zoom = 16;
+                if (!center) {
+                    var nodeLat = parseFloat(subData.node_latitude);
+                    var nodeLng = parseFloat(subData.node_longitude);
+                    if (!isNaN(nodeLat) && !isNaN(nodeLng)) {
+                        center = L.latLng(nodeLat, nodeLng);
+                        zoom = 15;
+                    } else if (!isNaN(parseFloat(subData.fallback_latitude)) && !isNaN(parseFloat(subData.fallback_longitude))) {
+                        center = L.latLng(parseFloat(subData.fallback_latitude), parseFloat(subData.fallback_longitude));
+                        zoom = 14;
+                    } else {
+                        center = L.latLng(12.8797, 121.774);
+                        zoom = 6;
+                    }
+                }
+                gpsPinMap.setView(center, zoom);
+                gpsPinLatLng = null;
+                if (gpsPinMarker) {
+                    gpsPinMap.removeLayer(gpsPinMarker);
+                    gpsPinMarker = null;
+                }
+                if (own) {
+                    gpsPinSet(own);
+                } else {
+                    gpsPinReadout();
+                }
+            }, 350);
+        }
+
+        function gpsPinSave(lat, lng, done) {
+            $.ajax({
+                url: "../../ajax/subscribers/quick_update.php",
+                method: "POST",
+                data: {
+                    csrf_token: window.NX_CSRF || "",
+                    id: <?= (int) $s['id'] ?>,
+                    field: "location",
+                    latitude: lat,
+                    longitude: lng
+                },
+                dataType: "json"
+            })
+                .done(function (res) {
+                    if (res && res.success) {
+                        done(true, res.message || "Location saved!");
+                    } else {
+                        done(false, (res && res.message) || "Failed to save pin.");
+                    }
+                })
+                .fail(function () {
+                    done(false, "Failed to save pin. Please try again.");
+                });
+        }
+
+        $("#btnUseGpsPin").on("click", function () {
+            if (!gpsPinLatLng) return;
+            var lat = gpsPinFormat(gpsPinLatLng.lat);
+            var lng = gpsPinFormat(gpsPinLatLng.lng);
+            if (gpsPinMode === "form") {
+                $("#latitude").val(lat);
+                $("#longitude").val(lng);
+                $("#qe_latitude").val(lat);
+                $("#qe_longitude").val(lng);
+                subData.latitude = lat;
+                subData.longitude = lng;
+                $("#gpsPinModal").modal("hide");
+                Swal.fire({ icon: "success", title: "Pin set at " + lat + ", " + lng + ". Click Save to store it.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                return;
+            }
+            var btn = $(this);
+            btn.prop("disabled", true);
+            $("#gpsPinError").addClass("d-none");
+            gpsPinSave(lat, lng, function (ok, message) {
+                btn.prop("disabled", false);
+                if (ok) {
+                    $("#gpsPinModal").modal("hide");
+                    Swal.fire({ icon: "success", title: message, toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                    setTimeout(reloadWithTab, 700);
+                } else {
+                    $("#gpsPinError").removeClass("d-none").text(message);
+                }
+            });
+        });
+
+        $("#btnClearGpsPin").on("click", function () {
+            Swal.fire({
+                title: "Clear the GPS pin?",
+                text: "This removes the subscriber's saved latitude and longitude.",
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonText: "Clear Pin",
+                cancelButtonText: "Cancel"
+            }).then(function (result) {
+                if (!result.isConfirmed) return;
+                gpsPinSave("", "", function (ok, message) {
+                    if (ok) {
+                        $("#gpsPinModal").modal("hide");
+                        Swal.fire({ icon: "success", title: message, toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        setTimeout(reloadWithTab, 700);
+                    } else {
+                        $("#gpsPinError").removeClass("d-none").text(message);
+                    }
+                });
+            });
+        });
+
+        $("#btnPinGps").on("click", function () {
+            openGpsPinModal("save");
+        });
+
+        $("#btnPinGpsForm").on("click", function () {
+            openGpsPinModal("form");
+        });
+
+        // ---------------------------------------------------------- billing schedule
+        function submitBillingField(formSelector, modalSelector, saveBtnSelector) {
+            var form = $(formSelector);
+            var btn = $(saveBtnSelector);
+            btn.prop("disabled", true);
+            $.ajax({
+                url: "../../ajax/subscribers/quick_update.php",
+                method: "POST",
+                data: form.serialize(),
+                dataType: "json"
+            })
+                .done(function (res) {
+                    if (res && res.success) {
+                        $(modalSelector).modal("hide");
+                        Swal.fire({ icon: "success", title: res.message || "Saved!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        setTimeout(reloadWithTab, 700);
+                    } else {
+                        Swal.fire({ icon: "error", title: (res && res.message) || "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        btn.prop("disabled", false);
+                    }
+                })
+                .fail(function () {
+                    Swal.fire({ icon: "error", title: "Failed to save.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                    btn.prop("disabled", false);
+                });
+        }
+
+        function clearBillingField(field, valueKey, modalSelector, titleText) {
+            Swal.fire({
+                title: titleText,
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonText: "Clear",
+                cancelButtonText: "Cancel"
+            }).then(function (result) {
+                if (!result.isConfirmed) return;
+                var data = {
+                    csrf_token: window.NX_CSRF || "",
+                    id: <?= (int) $s['id'] ?>,
+                    field: field
+                };
+                data[valueKey] = "";
+                $.ajax({
+                    url: "../../ajax/subscribers/quick_update.php",
+                    method: "POST",
+                    data: data,
+                    dataType: "json"
+                })
+                    .done(function (res) {
+                        if (res && res.success) {
+                            $(modalSelector).modal("hide");
+                            Swal.fire({ icon: "success", title: res.message || "Cleared!", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                            setTimeout(reloadWithTab, 700);
+                        } else {
+                            Swal.fire({ icon: "error", title: (res && res.message) || "Failed to clear.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                        }
+                    })
+                    .fail(function () {
+                        Swal.fire({ icon: "error", title: "Failed to clear.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                    });
+            });
+        }
+
+        $("#billingStartModal").on("shown.bs.modal", function () {
+            $("#billingStartDateInput").val(subData.billing_start_date || "");
+            $("#btnClearBillingStartDate").toggleClass("d-none", !subData.billing_start_date);
+            $("#billingStartDateInput").focus();
+        });
+
+        $("#billingStartForm").on("submit", function (e) {
+            e.preventDefault();
+            if (!$("#billingStartDateInput").val()) {
+                Swal.fire({ icon: "warning", title: "Please choose a start billing date.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                return;
+            }
+            submitBillingField("#billingStartForm", "#billingStartModal", "#billingStartSaveBtn");
+        });
+
+        $("#btnClearBillingStartDate").on("click", function () {
+            clearBillingField("billing_start_date", "billing_start_date", "#billingStartModal", "Clear the start billing date?");
+        });
+
+        $("#billingDayModal").on("shown.bs.modal", function () {
+            $("#billingDayInput").val(subData.billing_day_of_month == null ? "" : subData.billing_day_of_month);
+            $("#btnClearBillingDay").toggleClass("d-none", subData.billing_day_of_month == null);
+            $("#billingDayInput").focus();
+        });
+
+        $("#billingDayForm").on("submit", function (e) {
+            e.preventDefault();
+            var day = parseInt($("#billingDayInput").val(), 10);
+            if (isNaN(day) || day < 1 || day > 31) {
+                Swal.fire({ icon: "warning", title: "Billing day must be between 1 and 31.", toast: true, position: "top-end", timer: 2500, showConfirmButton: false, timerProgressBar: true });
+                return;
+            }
+            submitBillingField("#billingDayForm", "#billingDayModal", "#billingDaySaveBtn");
+        });
+
+        $("#btnClearBillingDay").on("click", function () {
+            clearBillingField("billing_day_of_month", "billing_day_of_month", "#billingDayModal", "Clear the billing day?");
+        });
+        <?php endif; ?>
 
         if (subData.node_id && subData.node_name) {
             $("#network_node_id").val(String(subData.node_id));
