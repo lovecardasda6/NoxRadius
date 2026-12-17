@@ -112,7 +112,14 @@ $activePage = 'acs-devices';
         </div>
 
         <div class="card mb-4">
-            <div class="card-header"><i class="bi bi-sliders me-1"></i> Parameters <span class="badge text-bg-secondary ms-1"><?= count($parameters) ?></span></div>
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-sliders me-1"></i> Parameters <span class="badge text-bg-secondary ms-1"><?= count($parameters) ?></span></span>
+                <?php if ($canManage): ?>
+                    <button class="btn btn-primary btn-sm" id="btnAddParameter">
+                        <i class="bi bi-plus-lg"></i> Add Parameter
+                    </button>
+                <?php endif; ?>
+            </div>
             <div class="card-body p-4">
                 <div class="table-responsive">
                     <table id="acsParametersTable" class="table table-hover align-middle mb-0 w-100">
@@ -123,6 +130,7 @@ $activePage = 'acs-devices';
                                 <th>Value</th>
                                 <th>Type</th>
                                 <th>Updated</th>
+                                <?php if ($canManage): ?><th style="width: 90px;">Actions</th><?php endif; ?>
                             </tr>
                         </thead>
                         <tbody>
@@ -134,6 +142,15 @@ $activePage = 'acs-devices';
                                     <td title="<?= $e($fullValue) ?>"><?= $e(mb_strimwidth($fullValue, 0, 120, '…')) ?></td>
                                     <td><?= $parameter['data_type'] !== null ? $e($parameter['data_type']) : '<span class="text-muted-c">&mdash;</span>' ?></td>
                                     <td><?= $e($parameter['updated_at']) ?></td>
+                                    <?php if ($canManage): ?>
+                                        <td>
+                                            <button class="icon-btn btn-edit-parameter" title="Edit / push value"
+                                                    data-name="<?= $e($parameter['name']) ?>"
+                                                    data-value="<?= $e($fullValue) ?>">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                        </td>
+                                    <?php endif; ?>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -301,6 +318,38 @@ $activePage = 'acs-devices';
         </form>
     </div>
 </div>
+
+<div class="modal fade" id="parameterModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" id="parameterForm" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="device_id" value="<?= (int) $device['id'] ?>">
+            <div class="modal-header">
+                <h5 class="modal-title" id="parameterModalTitle">Add Parameter</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="parameterName" class="form-label">Parameter Name <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="parameterName" maxlength="255" placeholder="InternetGatewayDevice.ManagementServer.PeriodicInformInterval">
+                    <div class="form-text">The exact TR-069 parameter path. Cannot be changed when editing an existing parameter.</div>
+                </div>
+                <div class="mb-3">
+                    <label for="parameterValue" class="form-label">Value</label>
+                    <textarea class="form-control" id="parameterValue" rows="3" placeholder="300"></textarea>
+                    <div class="form-text">Sent as <code>xsd:string</code> in a SetParameterValues task. Must be a single line.</div>
+                </div>
+                <div class="alert alert-info mb-0">
+                    <i class="bi bi-info-circle"></i> This queues a <strong>Set Parameter Values</strong> task - it runs on the device's next CWMP session. The stored value here updates when the ONU responds.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="parameterSaveBtn">Queue Push</button>
+            </div>
+        </form>
+    </div>
+</div>
 <?php endif; ?>
 
 <div id="nxToast"></div>
@@ -370,6 +419,66 @@ $activePage = 'acs-devices';
                 toast("error", "Failed to queue task.");
                 btn.prop("disabled", false);
             });
+        });
+
+        $("#parameterForm").off("submit").on("submit", function (event) {
+            event.preventDefault();
+            var name = $.trim($("#parameterName").val() || "");
+            var value = $("#parameterValue").val() || "";
+            if (name === "") {
+                toast("error", "Parameter name is required.");
+                return;
+            }
+            if (/[\r\n]/.test(value)) {
+                toast("error", "Value must be a single line.");
+                return;
+            }
+            var btn = $("#parameterSaveBtn").prop("disabled", true);
+            $.ajax({
+                url: "../../ajax/networks/acs_task_save.php",
+                method: "POST",
+                data: {
+                    csrf_token: window.NX_CSRF,
+                    device_id: $("#parameterForm input[name=device_id]").val(),
+                    task_type: "set_parameter_values",
+                    parameter_values: name + "=" + value
+                },
+                dataType: "json"
+            }).done(function (res) {
+                if (res && res.success) {
+                    $("#parameterModal").modal("hide");
+                    toast("success", res.message);
+                    setTimeout(function () { location.reload(); }, 700);
+                } else {
+                    toast("error", (res && res.message) || "Failed to queue task.");
+                    btn.prop("disabled", false);
+                }
+            }).fail(function () {
+                toast("error", "Failed to queue task.");
+                btn.prop("disabled", false);
+            });
+        });
+
+        function openParameterModal(name, value) {
+            $("#parameterModalTitle").text(name ? "Edit Parameter" : "Add Parameter");
+            // attr() instead of data() so numeric-looking values ("00123") keep their exact text
+            $("#parameterName").val(name || "").prop("readonly", !!name);
+            $("#parameterValue").val(value || "");
+            $("#parameterModal").modal("show");
+        }
+
+        $("#btnAddParameter").on("click", function () {
+            openParameterModal("", "");
+        });
+
+        $("#acsParametersTable").on("click", ".btn-edit-parameter", function () {
+            openParameterModal($(this).attr("data-name") || "", $(this).attr("data-value") || "");
+        });
+
+        $("#parameterModal").on("hidden.bs.modal", function () {
+            $("#parameterForm")[0].reset();
+            $("#parameterName").prop("readonly", false);
+            $("#parameterSaveBtn").prop("disabled", false);
         });
 
         $("#btnConnectionRequest").on("click", function () {
