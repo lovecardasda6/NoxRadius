@@ -43,7 +43,9 @@ require_once NX_ROOT . '/helpers/auth.php';
 require_once NX_ROOT . '/helpers/audit.php';
 require_once NX_ROOT . '/helpers/company.php';
 
-if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
+// CPE-facing endpoints (e.g. the TR-069 ACS) are machine-to-machine and can
+// opt out of the PHP session by defining NX_SKIP_SESSION before requiring this file.
+if (!defined('NX_SKIP_SESSION') && PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
     $basePath = parse_url((string) ($GLOBALS['nx_config']['base_url'] ?? '/'), PHP_URL_PATH);
     $basePath = is_string($basePath) && $basePath !== '' ? $basePath : '/';
 

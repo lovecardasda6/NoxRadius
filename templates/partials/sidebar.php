@@ -51,6 +51,7 @@ $sidebarNav = [
         ['page' => 'topology-tree', 'label' => 'Topology Tree', 'href' => BASE_URL . '/pages/networks/topology-tree.php', 'icon' => 'bi bi-bezier2'],
         ['page' => 'live-map', 'label' => 'Live Map', 'href' => BASE_URL . '/pages/networks/live-map.php', 'icon' => 'bi bi-map', 'permission' => 'networks.view'],
         ['page' => 'health-monitoring', 'label' => 'Health Monitoring', 'href' => BASE_URL . '/pages/networks/health-monitoring.php', 'icon' => 'bi bi-heart-pulse'],
+        ['page' => 'acs-devices', 'label' => 'ACS (TR-069)', 'href' => BASE_URL . '/pages/networks/acs-devices.php', 'icon' => 'bi bi-cloud-check', 'permission' => 'networks.view'],
     ]],
     ['page' => 'inventory', 'label' => 'Inventory', 'href' => BASE_URL . '/pages/inventory/index.php', 'icon' => 'bi bi-box-seam', 'permission' => null],
     ['section' => 'Ticket', 'icon' => 'bi bi-life-preserver', 'items' => [
